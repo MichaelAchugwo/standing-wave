@@ -123,7 +123,44 @@ test.describe('phone foundations', () => {
       await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    const scaledText = page.locator('header p, h1, .chapter, .tagline, .introduction, button, #status, #help, footer');
+    const originalFontSizes = await scaledText.evaluateAll((elements) => elements.map((element) => parseFloat(getComputedStyle(element).fontSize)));
+    await page.locator('html').evaluate((element) => {
+      element.style.fontSize = `${parseFloat(getComputedStyle(element).fontSize) * 2}px`;
+    });
+    const scaledFontSizes = await scaledText.evaluateAll((elements) => elements.map((element) => parseFloat(getComputedStyle(element).fontSize)));
+    expect(scaledFontSizes).toEqual(originalFontSizes.map((size) => size * 2));
+    const scaledHorizontalOverflowCssPx = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(scaledHorizontalOverflowCssPx).toBe(0);
+    for (const control of [page.getByRole('heading', { name: strings.title }), page.getByRole('button', { name: strings.check })]) {
+      await control.scrollIntoViewIfNeeded();
+      const bounds = await control.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.y).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(844);
+      expect(await control.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const textBounds = await control.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Array.from(range.getClientRects(), (rect) => ({ x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom }));
+      });
+      for (const rect of textBounds) {
+        expect(rect.x).toBeGreaterThanOrEqual(0);
+        expect(rect.y).toBeGreaterThanOrEqual(0);
+        expect(rect.right).toBeLessThanOrEqual(390);
+        expect(rect.bottom).toBeLessThanOrEqual(844);
+      }
+    }
+    await page.getByRole('button', { name: strings.check }).tap();
+    await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+    await page.locator('html').evaluate((element) => { element.style.removeProperty('font-size'); });
+    // Foundation screen re-entry only; simulation/audio lifecycle is an M3 check.
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+    await page.evaluate(() => { scrollTo(0, 0); });
     await page.screenshot({ path: 'docs/shots/m0-phone.png', fullPage: true });
-    await testInfo.attach('phone-layout', { body: JSON.stringify({ minTouchTargetCssPx, horizontalOverflowCssPx }), contentType: 'application/json' });
+    await testInfo.attach('phone-layout', { body: JSON.stringify({ minTouchTargetCssPx, horizontalOverflowCssPx, textScale: 2, originalFontSizes, scaledFontSizes, scaledHorizontalOverflowCssPx }), contentType: 'application/json' });
   });
 });
