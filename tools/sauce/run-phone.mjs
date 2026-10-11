@@ -45,7 +45,7 @@ function safeObject(value) {
 function log(value) { console.log(JSON.stringify(safeObject(value))); }
 function parseArgs() {
   const result = {};
-  const known = new Set(['device', 'platform', 'standard', 'quick', 'components', 'backends', 'out', 'manifest', 'delivery']);
+  const known = new Set(['device', 'platform', 'standard', 'quick', 'components', 'backends', 'kernel', 'out', 'manifest', 'delivery']);
   for (let index = 2; index < process.argv.length; index++) {
     const argument = process.argv[index];
     if (!argument.startsWith('--')) throw new Error('Use named --device, --components, --backends and --out arguments.');
@@ -129,7 +129,9 @@ try {
   const components = String(args.components ?? (standard ? '3' : '1,3')).split(',').map(Number);
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
     || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
-  const options = { backends, components, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device };
+  const kernel = String(args.kernel ?? 'baseline');
+  if (!['baseline', 'fused'].includes(kernel)) throw new Error('Invalid kernel selection.');
+  const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
   const manifestPath = resolve(args.manifest ?? 'artifacts/perf-preflight/dist/build-info.json');

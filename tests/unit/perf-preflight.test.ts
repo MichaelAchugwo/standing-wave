@@ -1,7 +1,23 @@
 import { describe, expect, test } from 'vitest';
 import { compareState, cpuSteps, initialState, percentiles } from '../../tools/perf-preflight/model';
+import { packScalarPlanes, unpackScalarPlanes } from '../../tools/perf-preflight/layout';
 
 describe('exploratory GPU preflight oracle', () => {
+  test('scalar-plane storage preserves every field and source component exactly across rows and edges', () => {
+    for (const components of [1, 3] as const) {
+      const config = { width: 19, height: 13, components, lambda: 0.25 };
+      const original = initialState(config);
+      const packed = packScalarPlanes(config, original);
+      expect(packed.p.length).toBe(19 * 13 * components);
+      expect(unpackScalarPlanes(config, packed)).toEqual(original);
+      const lanes = components === 1 ? 1 : 4;
+      // Opposite corners and adjacent colour-plane edges cannot alias.
+      for (let k = 0; k < components; k++) {
+        expect(packed.p[k * 19]).toBe(original.p[k]);
+        expect(packed.p[12 * 19 * components + k * 19 + 18]).toBe(original.p[(12 * 19 + 18) * lanes + k]);
+      }
+    }
+  });
   test('a pressure impulse creates four outward fluxes and conserves its pressure sum for one step', () => {
     const config = { width: 3, height: 3, components: 1 as const, lambda: 0.25 };
     const state = { p: new Float32Array(9), vx: new Float32Array(9), vy: new Float32Array(9) };

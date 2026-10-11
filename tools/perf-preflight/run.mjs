@@ -22,6 +22,8 @@ const noSandbox = process.env.SW_COLAB_NO_SANDBOX === '1';
 if (noSandbox && !hardware) throw new Error('Sandbox opt-out is limited to the Colab hardware environment.');
 const backends = String(args['--backends'] ?? 'webgpu,webgl2').split(',');
 const components = String(args['--components'] ?? '1,3').split(',').map(Number);
+const kernel = String(args['--kernel'] ?? 'baseline');
+if (!['baseline', 'fused'].includes(kernel)) throw new Error('Invalid kernel selection.');
 if (backends.some((x) => !['webgpu', 'webgl2'].includes(x)) || components.some((x) => ![1, 3].includes(x))) throw new Error('Invalid workload selection.');
 const root = resolve('artifacts/perf-preflight/dist');
 const output = resolve(String(args['--out'] ?? `artifacts/perf-preflight/${profile}-${quick ? 'quick' : 'standard'}-${Date.now()}.json`));
@@ -62,7 +64,7 @@ try {
   await page.waitForFunction(() => typeof window.runPreflight === 'function');
   // The page preserves partial cases and exposes them if an outer process is interrupted.
   report = await page.evaluate(async (options) => window.runPreflight(options), {
-    backends, components, warmupSeconds: quick ? 1 : 10, measuredSeconds: quick ? 2 : 60,
+    backends, components, kernel, warmupSeconds: quick ? 1 : 10, measuredSeconds: quick ? 2 : 60,
     runs: quick ? 1 : 3, deviceLabel: String(args['--label'] ?? profile),
   });
   const gpuAfter = (await session.send('SystemInfo.getInfo')).gpu;

@@ -1,4 +1,5 @@
-export interface FieldConfig { width: number; height: number; components: 1 | 3; lambda: number }
+export type Kernel = 'baseline' | 'fused';
+export interface FieldConfig { width: number; height: number; components: 1 | 3; lambda: number; kernel?: Kernel }
 export interface FieldState { p: Float32Array; vx: Float32Array; vy: Float32Array }
 export interface FrameTiming { submitMs: number; completionMs: number; gpuMs: number | null }
 export interface SolverBackend {

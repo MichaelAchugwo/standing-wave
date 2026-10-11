@@ -1,5 +1,6 @@
 /** Bare, rigid-boundary FDTD cost only: no materials, PML, sources, sensors, or scene drawing. */
-type Config = { width: number; height: number; components: 1 | 3; lambda: number };
+import type { FieldConfig as Config } from './types';
+import { packScalarPlanes, unpackScalarPlanes } from './layout';
 type State = { p: Float32Array; vx: Float32Array; vy: Float32Array };
 type Timing = { submitMs: number; completionMs: number; gpuMs: number | null };
 type TimerExtension = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
@@ -9,7 +10,10 @@ const TIMEOUT_MS = 15_000;
 
 export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Config, initial: State) {
   const { width, height, components, lambda } = config;
+  const fused = config.kernel === 'fused';
   const lanes = components === 1 ? 1 : 4;
+  const textureLanes = fused ? 1 : lanes;
+  const textureWidth = fused ? width * components : width;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
     || ![1, 3].includes(components) || !Number.isFinite(lambda) || lambda <= 0 || lambda > Math.SQRT1_2) {
     throw new Error('Invalid WebGL FDTD dimensions, components, or Courant number.');
@@ -19,7 +23,7 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       throw new Error('WebGL FDTD initial state has the wrong length or a nonfinite value.');
     }
   }
-  canvas.width = width;
+  canvas.width = textureWidth;
   canvas.height = height;
   const context = canvas.getContext('webgl2', {
     antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false,
@@ -76,9 +80,9 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
 
   try {
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float is required.');
-    if (Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) < Math.max(width, height)
-      || Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)) < 2
-      || Number(gl.getParameter(gl.MAX_COLOR_ATTACHMENTS)) < 2) {
+    if (Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) < Math.max(textureWidth, height)
+      || Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)) < (fused ? 3 : 2)
+      || Number(gl.getParameter(gl.MAX_COLOR_ATTACHMENTS)) < (fused ? 3 : 2)) {
       throw new Error('WebGL2 limits cannot fit the full FDTD grid and velocity MRT.');
     }
     const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExtension | null;
@@ -86,17 +90,18 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
     const vendor = String(gl.getParameter(debug?.UNMASKED_VENDOR_WEBGL ?? gl.VENDOR));
     const renderer = String(gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
     const softwarePattern = /swiftshader|software|llvmpipe|softpipe|basic render|\bwarp\b/i;
-    const hardwarePattern = /nvidia|geforce|radeon|\bamd\b|\bintel\b|\bapple\b|adreno|\bmali\b|powervr/i;
+    const hardwarePattern = /nvidia|geforce|radeon|\bamd\b|\bintel\b|\bapple\b|adreno|\bmali\b|powervr|\bxclipse\b/i;
     const description = `${vendor} ${renderer}`;
     const metadata: Record<string, unknown> = {
       vendor, renderer, software: softwarePattern.test(description) ? true : hardwarePattern.test(description) ? false : null,
       api: String(gl.getParameter(gl.VERSION)), shadingLanguage: String(gl.getParameter(gl.SHADING_LANGUAGE_VERSION)),
-      textureFormat: components === 1 ? 'R32F' : 'RGBA32F', activeComponents: components, storageLanes: lanes,
+      textureFormat: textureLanes === 1 ? 'R32F' : 'RGBA32F', activeComponents: components, storageLanes: fused ? components : lanes,
+      kernel: fused ? 'fused' : 'baseline', textureWidth, storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
       timerQueryAvailable: timer !== null, completionMethod: 'fenceSync/clientWaitSync with asynchronous polling',
-      substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * 2, renderTargetsInVelocityPass: 2,
+      substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * (fused ? 1 : 2), renderTargetsInVelocityPass: fused ? 3 : 2,
       maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)),
       maxDrawBuffers: Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)),
-      logicalTrafficNote: 'Nominal interior: 10 texture fetches and 3 texture writes per cell-step; excludes caches, attachment traffic, and all game features.',
+      logicalTrafficNote: fused ? 'Nominal interior per component: 9 scalar fetches and 3 scalar writes per cell-step; excludes caches, attachment traffic, and game features.' : 'Nominal interior: 10 texture fetches and 3 texture writes per cell-step; excludes caches, attachment traffic, and all game features.',
     };
     function makeTexture(data: Float32Array | null) {
       const texture = gl.createTexture();
@@ -107,14 +112,14 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, lanes === 1 ? gl.R32F : gl.RGBA32F, width, height, 0,
-        lanes === 1 ? gl.RED : gl.RGBA, gl.FLOAT, data);
+      gl.texImage2D(gl.TEXTURE_2D, 0, textureLanes === 1 ? gl.R32F : gl.RGBA32F, textureWidth, height, 0,
+        textureLanes === 1 ? gl.RED : gl.RGBA, gl.FLOAT, data);
       return texture;
     }
     function makeState(data: State | null): TextureState {
       return { p: makeTexture(data?.p ?? null), vx: makeTexture(data?.vx ?? null), vy: makeTexture(data?.vy ?? null) };
     }
-    const states: [TextureState, TextureState] = [makeState(initial), makeState(null)];
+    const states: [TextureState, TextureState] = [makeState(fused ? packScalarPlanes(config, initial) : initial), makeState(null)];
     function framebuffer(attachments: WebGLTexture[]) {
       const result = gl.createFramebuffer();
       if (!result) throw new Error('Could not allocate WebGL FDTD framebuffer.');
@@ -129,7 +134,7 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       }
       return result;
     }
-    const outputs = states.map((state) => ({ velocity: framebuffer([state.vx, state.vy]), pressure: framebuffer([state.p]) }));
+    const outputs = states.map((state) => ({ velocity: framebuffer([state.vx, state.vy, ...(fused ? [state.p] : [])]), pressure: framebuffer([state.p]) }));
     const readFramebuffer = framebuffer([states[0].p]);
     function shader(type: number, source: string) {
       const result = gl.createShader(type);
@@ -177,7 +182,25 @@ uniform ivec2 gridSize;
       gl.uniform2i(gl.getUniformLocation(result, 'gridSize'), width, height);
       return result;
     }
-    const velocityProgram = program(`${header}
+    const velocityProgram = program(fused ? `${header}
+layout(location=0) out float nextX;
+layout(location=1) out float nextY;
+layout(location=2) out float nextPressure;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  int x = at.x % gridSize.x;
+  float center = texelFetch(pressure, at, 0).r;
+  float right = x + 1 < gridSize.x
+    ? texelFetch(velocityX, at, 0).r - lambda * (texelFetch(pressure, at + ivec2(1, 0), 0).r - center) : 0.0;
+  float down = at.y + 1 < gridSize.y
+    ? texelFetch(velocityY, at, 0).r - lambda * (texelFetch(pressure, at + ivec2(0, 1), 0).r - center) : 0.0;
+  float left = x > 0
+    ? texelFetch(velocityX, at - ivec2(1, 0), 0).r - lambda * (center - texelFetch(pressure, at - ivec2(1, 0), 0).r) : 0.0;
+  float up = at.y > 0
+    ? texelFetch(velocityY, at - ivec2(0, 1), 0).r - lambda * (center - texelFetch(pressure, at - ivec2(0, 1), 0).r) : 0.0;
+  nextX = right; nextY = down;
+  nextPressure = center - lambda * ((right - left) + (down - up));
+}` : `${header}
 layout(location=0) out ${valueType} nextX;
 layout(location=1) out ${valueType} nextY;
 void main() {
@@ -202,7 +225,7 @@ void main() {
     vao = gl.createVertexArray();
     if (!vao) throw new Error('Could not allocate WebGL FDTD vertex array.');
     gl.bindVertexArray(vao);
-    gl.viewport(0, 0, width, height);
+    gl.viewport(0, 0, textureWidth, height);
     gl.disable(gl.DITHER);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
@@ -243,6 +266,7 @@ void main() {
           gl.bindFramebuffer(gl.FRAMEBUFFER, output.velocity);
           bindInputs(source.p, source.vx, source.vy);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
+          if (fused) { current = next; continue; }
           gl.useProgram(pressureProgram);
           gl.bindFramebuffer(gl.FRAMEBUFFER, output.pressure);
           bindInputs(source.p, target.vx, target.vy);
@@ -284,22 +308,23 @@ void main() {
           gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
           gl.readBuffer(gl.COLOR_ATTACHMENT0);
           // RGBA/FLOAT is the portable float attachment read pair; compact scalar R32F on the CPU.
-          const rgba = new Float32Array(width * height * 4);
-          gl.readPixels(0, 0, width, height, gl.RGBA, gl.FLOAT, rgba);
+          const rgba = new Float32Array(textureWidth * height * 4);
+          gl.readPixels(0, 0, textureWidth, height, gl.RGBA, gl.FLOAT, rgba);
           check('float state readback');
-          if (lanes === 4) return rgba;
-          const scalar = new Float32Array(width * height);
+          if (textureLanes === 4) return rgba;
+          const scalar = new Float32Array(textureWidth * height);
           for (let index = 0; index < scalar.length; index += 1) scalar[index] = rgba[index * 4] ?? Number.NaN;
           return scalar;
         };
         const state = states[current];
-        return { p: read(state.p), vx: read(state.vx), vy: read(state.vy) };
+        const result = { p: read(state.p), vx: read(state.vx), vy: read(state.vy) };
+        return fused ? unpackScalarPlanes(config, result) : result;
       } finally { busy = false; }
     }
     return {
       name: 'webgl2' as const, metadata,
-      stateBytes: 6 * width * height * lanes * Float32Array.BYTES_PER_ELEMENT,
-      logicalBytesPerCellStep: 52 * lanes,
+      stateBytes: 6 * textureWidth * height * textureLanes * Float32Array.BYTES_PER_ELEMENT,
+      logicalBytesPerCellStep: fused ? 48 * components : 52 * lanes,
       stepFrame, readState, dispose,
     };
   } catch (error) {

@@ -1,5 +1,6 @@
 import { SUBSTEPS as SUBSTEPS_PER_FRAME } from './types';
 import type { FieldConfig, FieldState, FrameTiming, SolverBackend } from './types';
+import { packScalarPlanes, unpackScalarPlanes } from './layout';
 
 /** Bare, homogeneous staggered-grid compute only; this does not measure the full game. */
 const OPERATION_TIMEOUT_MS = 15_000;
@@ -53,6 +54,7 @@ ${invocation}
   nextVx[i] = x;
   nextVy[i] = y;
 }
+
 `,
     pressure: `${constants}
 @group(0) @binding(0) var<storage, read> p: array<${valueType}>;
@@ -72,6 +74,35 @@ ${invocation}
   };
 }
 
+function fusedKernel(config: FieldConfig): string {
+  return `
+const WIDTH: u32 = ${config.width}u;
+const STRIDE: u32 = ${config.width * config.components}u;
+const HEIGHT: u32 = ${config.height}u;
+const LAMBDA: f32 = ${Math.fround(config.lambda).toExponential(9)};
+@group(0) @binding(0) var<storage, read> p: array<f32>;
+@group(0) @binding(1) var<storage, read> vx: array<f32>;
+@group(0) @binding(2) var<storage, read> vy: array<f32>;
+@group(0) @binding(3) var<storage, read_write> nextVx: array<f32>;
+@group(0) @binding(4) var<storage, read_write> nextVy: array<f32>;
+@group(0) @binding(5) var<storage, read_write> nextP: array<f32>;
+@compute @workgroup_size(${WORKGROUP_SIZE}, ${WORKGROUP_SIZE})
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= STRIDE || id.y >= HEIGHT) { return; }
+  let x = id.x % WIDTH;
+  let i = id.y * STRIDE + id.x;
+  let center = p[i];
+  var right = 0.0; var down = 0.0; var left = 0.0; var up = 0.0;
+  if (x + 1u < WIDTH) { right = vx[i] - LAMBDA * (p[i + 1u] - center); }
+  if (id.y + 1u < HEIGHT) { down = vy[i] - LAMBDA * (p[i + STRIDE] - center); }
+  if (x > 0u) { left = vx[i - 1u] - LAMBDA * (center - p[i - 1u]); }
+  if (id.y > 0u) { up = vy[i - STRIDE] - LAMBDA * (center - p[i - STRIDE]); }
+  nextVx[i] = right;
+  nextVy[i] = down;
+  nextP[i] = center - LAMBDA * ((right - left) + (down - up));
+}`;
+}
+
 export async function createWebGPUBackend(
   canvas: HTMLCanvasElement,
   config: FieldConfig,
@@ -80,13 +111,15 @@ export async function createWebGPUBackend(
   // The common backend contract accepts a canvas; this benchmark has no render pass.
   void canvas;
   const { width, height, components, lambda } = config;
+  const fused = config.kernel === 'fused';
+  const dispatchWidth = fused ? width * components : width;
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1
     || (components !== 1 && components !== 3) || !Number.isFinite(lambda) || lambda <= 0) {
     throw new Error('Invalid WebGPU preflight grid configuration.');
   }
   const lanes = components === 1 ? 1 : 4;
   const valueCount = width * height * lanes;
-  const fieldBytes = valueCount * Float32Array.BYTES_PER_ELEMENT;
+  const fieldBytes = width * height * (fused ? components : lanes) * Float32Array.BYTES_PER_ELEMENT;
   if (!Number.isSafeInteger(fieldBytes)) throw new Error('The grid is too large.');
   for (const [field, values] of Object.entries(initial)) {
     if (!(values instanceof Float32Array) || values.length !== valueCount) {
@@ -104,7 +137,7 @@ export async function createWebGPUBackend(
   const adapter = await requestWithDeadline(navigator.gpu.requestAdapter(), 'WebGPU adapter request');
   if (!adapter) throw new Error('No WebGPU adapter is available.');
   if (fieldBytes > adapter.limits.maxStorageBufferBindingSize || fieldBytes > adapter.limits.maxBufferSize
-    || Math.ceil(width / WORKGROUP_SIZE) > adapter.limits.maxComputeWorkgroupsPerDimension
+    || Math.ceil(dispatchWidth / WORKGROUP_SIZE) > adapter.limits.maxComputeWorkgroupsPerDimension
     || Math.ceil(height / WORKGROUP_SIZE) > adapter.limits.maxComputeWorkgroupsPerDimension) {
     throw new Error('The requested grid exceeds this WebGPU adapter’s limits.');
   }
@@ -209,15 +242,16 @@ export async function createWebGPUBackend(
         vx: allocate(`vx-${index}`, fieldBytes, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST),
         vy: allocate(`vy-${index}`, fieldBytes, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST),
       })) as [{ p: GPUBuffer; vx: GPUBuffer; vy: GPUBuffer }, { p: GPUBuffer; vx: GPUBuffer; vy: GPUBuffer }];
+      const uploaded = fused ? packScalarPlanes(config, initial) : initial;
       for (const field of ['p', 'vx', 'vy'] as const) {
         // Copy into an ArrayBuffer-backed view accepted by WebGPU's source type.
-        device.queue.writeBuffer(state[0][field], 0, new Float32Array(initial[field]));
+        device.queue.writeBuffer(state[0][field], 0, new Float32Array(uploaded[field]));
       }
       const code = kernels(config);
       const [velocityPipeline, pressurePipeline] = await bounded(Promise.all([
         device.createComputePipelineAsync({
           label: 'staggered-velocity', layout: 'auto',
-          compute: { module: device.createShaderModule({ code: code.velocity }), entryPoint: 'main' },
+          compute: { module: device.createShaderModule({ code: fused ? fusedKernel(config) : code.velocity }), entryPoint: 'main' },
         }),
         device.createComputePipelineAsync({
           label: 'staggered-pressure', layout: 'auto',
@@ -230,7 +264,7 @@ export async function createWebGPUBackend(
         return {
           velocity: device.createBindGroup({
             layout: velocityPipeline.getBindGroupLayout(0),
-            entries: [source.p, source.vx, source.vy, destination.vx, destination.vy]
+            entries: [source.p, source.vx, source.vy, destination.vx, destination.vy, ...(fused ? [destination.p] : [])]
               .map((buffer, binding) => ({ binding, resource: { buffer } })),
           }),
           pressure: device.createBindGroup({
@@ -260,18 +294,19 @@ export async function createWebGPUBackend(
           device: adapterInfo.device, description: adapterInfo.description,
           isFallbackAdapter: adapterInfo.isFallbackAdapter,
         },
-        components, storageLanes: lanes, width, height, lambda: Math.fround(lambda),
+        components, storageLanes: fused ? components : lanes, width, height, lambda: Math.fround(lambda),
+        kernel: fused ? 'fused' : 'baseline', storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
         workgroup: [WORKGROUP_SIZE, WORKGROUP_SIZE], substepsPerFrame: SUBSTEPS_PER_FRAME,
-        computeDispatchesPerFrame: SUBSTEPS_PER_FRAME * 2,
+        computeDispatchesPerFrame: SUBSTEPS_PER_FRAME * (fused ? 1 : 2),
         timestampQuery: timestamps,
         timestampAuxiliaryBufferBytes: timestamps ? 272 : 0,
         submitTiming: 'CPU command encoding and queue.submit wall time',
         completionTiming: 'wall time from encoding start through queue.onSubmittedWorkDone; includes submitMs',
-        gpuTiming: timestamps ? 'GPU timestamp interval spanning all 28 compute passes, in milliseconds' : 'unavailable',
+        gpuTiming: timestamps ? `GPU timestamp interval spanning all ${fused ? 14 : 28} compute passes, in milliseconds` : 'unavailable',
         workload: 'homogeneous staggered-grid compute only; no rendering, PML, materials, sensors, or gameplay',
       } satisfies Record<string, unknown>,
       stateBytes: 6 * fieldBytes,
-      logicalBytesPerCellStep: components === 1 ? 52 : 208,
+      logicalBytesPerCellStep: fused ? 48 * components : components === 1 ? 52 : 208,
       async stepFrame(): Promise<FrameTiming> {
         ensureAvailable();
         if (busy) throw new Error('WebGPU benchmark operations must run sequentially.');
@@ -283,12 +318,16 @@ export async function createWebGPUBackend(
             for (let step = 0; step < SUBSTEPS_PER_FRAME; step++) {
               const velocityPass = encoder.beginComputePass({
                 label: `velocity-${step}`,
-                ...(querySet && step === 0 ? { timestampWrites: { querySet, beginningOfPassWriteIndex: 0 } } : {}),
+                ...(querySet && (step === 0 || (fused && step === SUBSTEPS_PER_FRAME - 1)) ? { timestampWrites: {
+                  querySet, ...(step === 0 ? { beginningOfPassWriteIndex: 0 } : {}),
+                  ...(fused && step === SUBSTEPS_PER_FRAME - 1 ? { endOfPassWriteIndex: 1 } : {}),
+                } } : {}),
               });
               velocityPass.setPipeline(setup.velocityPipeline);
               velocityPass.setBindGroup(0, setup.bindings[current].velocity);
-              velocityPass.dispatchWorkgroups(Math.ceil(width / WORKGROUP_SIZE), Math.ceil(height / WORKGROUP_SIZE));
+              velocityPass.dispatchWorkgroups(Math.ceil(dispatchWidth / WORKGROUP_SIZE), Math.ceil(height / WORKGROUP_SIZE));
               velocityPass.end();
+              if (fused) { current = current === 0 ? 1 : 0; continue; }
               // A separate pass ensures all updated velocities are visible to pressure.
               const pressurePass = encoder.beginComputePass({
                 label: `pressure-${step}`,
@@ -345,7 +384,8 @@ export async function createWebGPUBackend(
             device.queue.submit([encoder.finish()]);
             await bounded(Promise.all(staging.map((buffer) => buffer.mapAsync(GPUMapMode.READ))), 'WebGPU state readback');
             const values = staging.map((buffer) => new Float32Array(buffer.getMappedRange().slice(0)));
-            return { p: values[0]!, vx: values[1]!, vy: values[2]! };
+            const result = { p: values[0]!, vx: values[1]!, vy: values[2]! };
+            return fused ? unpackScalarPlanes(config, result) : result;
           });
         } finally {
           for (const buffer of staging) {

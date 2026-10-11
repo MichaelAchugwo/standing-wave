@@ -6,6 +6,8 @@ Run this investigation **before committing to the M1 state layout**. It asks whe
 
 ## What the fixture executes
 
+The table below describes the original selectable `baseline`. The new `--kernel=fused` candidate uses the same physical update with scalar component planes and fourteen passes; its derivation, validation and results are tracked in [SOLVER_OPTIMIZATION.md](SOLVER_OPTIMIZATION.md). Kernel selection is recorded in every new report.
+
 The code is separate from the production acoustics implementation. `model.ts` provides a short Float32 reference, `webgpu.ts` executes WGSL compute, `webgl.ts` executes float-texture fragment passes, and `main.ts` drives validation, measurement and JSON export.
 
 | Property | Current fixture |
@@ -22,7 +24,7 @@ The code is separate from the production acoustics implementation. `model.ts` pr
 
 Three source components are an attribution-cost experiment. They do not authorize three independent physical worlds or a different phone simulation. The eventual source-component sum and all auxiliary state still need the full correctness contract.
 
-Before each backend/component case, the page compares **28 steps on a 32 × 24 grid** against the local reference. Its exploratory maximum absolute error is normalized by the nonzero reference peak over pressure/velocity; tolerance is `1e-4`. It then checks finite, nonzero state after each full-size trial. This is not the M1 physics suite, the 1,000-step release parity check, or a long-term energy proof.
+Before each backend/component case, the current page compares **1,008 steps on a 19 × 13 grid** against the local reference. Original baseline evidence used 28 steps on 32 × 24; reports preserve that distinction. Exploratory maximum absolute error is normalized by the nonzero reference peak over pressure/velocity; tolerance remains `1e-4`. It then checks finite, nonzero state after each full-size trial. This is not the complete M1 physics suite, release parity check, or a long-term energy proof.
 
 ## Padding, state storage and logical traffic
 
