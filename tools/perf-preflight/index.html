@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Standing Wave — GPU feasibility</title></head>
+<body><main>
+<h1>GPU feasibility preflight</h1>
+<p>A bare 704 × 576 pressure/velocity solver at 14 substeps per frame. Compare one sound field with three packed colour components. This does not include materials, absorbing boundaries, sources, sensors, audio or drawing.</p>
+<p><strong>Passing here does not establish game performance.</strong> The target remains 60 fps on the required PC and phone hardware. Export device-side timings; streamed video smoothness is not a timing measurement.</p>
+<label>Backend <select id="backend"><option value="all">Both</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL2</option></select></label>
+<label>Components <select id="components"><option value="all">One and three</option><option value="1">One</option><option value="3">Three</option></select></label>
+<label>Duration <select id="mode"><option value="standard">Standard: 3 × (10 s warm-up + 60 s measurement)</option><option value="quick">Quick diagnostic: 1 s warm-up + 2 s measurement</option></select></label>
+<label>Device / provider / OS (record actual model) <input id="device-label" maxlength="200" placeholder="Unidentified until recorded"></label>
+<button id="run">Run selected workload</button><button id="stop" disabled>Stop after this GPU batch</button><button id="download" disabled>Download report</button>
+<p id="status" role="status">Ready. Keep this page visible and disable remote screen streaming during measurements where possible.</p>
+<pre id="results"></pre><div id="canvases"></div>
+</main><script type="module" src="/main.ts"></script></body></html>
+

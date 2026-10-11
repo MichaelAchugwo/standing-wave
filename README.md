@@ -15,6 +15,8 @@ Foundations are implemented: a static capability screen, real WebGPU/WebGL2 nume
 - [Accepted requirements](docs/REQUIREMENTS.md): later user instructions, including full phone support, take precedence over the original desktop-first brief.
 - [Verification](docs/VERIFICATION.md): exact gates, evidence and scoped reporting.
 - [Colab testing](docs/COLAB_TESTING.md): remote GPU setup, evidence, limitations and troubleshooting, with an [operator runbook](tools/colab/README.md).
+- [Early GPU feasibility](docs/PERFORMANCE_PREFLIGHT.md): a full-size bare-solver benchmark before M1, with explicit performance limits.
+- [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.
 
 ## Run and test
 
@@ -41,6 +43,8 @@ Individual commands: `npm run lint`, `npm run typecheck`, `npm test`, `npm run b
 Current coverage: Windows Chrome 154 with software WebGPU/WebGL2, Linux Chrome 155 on a Colab NVIDIA G4 GPU, and Chrome-emulated phone layouts. Physical Android Chrome, iPhone Safari, desktop Firefox/Edge/Safari and representative hardware performance have **not been tested**. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
 
 Optional [Colab verification](tools/colab/README.md) runs a clean committed checkout through both M0 and full-release verification and downloads checksummed evidence. Actual G4 CUDA, hardware WebGPU compute and WebGL2 float readback have passed. H100 allocation returned HTTP 503; always try H100 first in future attempts. See the [testing record](docs/COLAB_TESTING.md) for suite outcomes and startup limitations. Server GPU results do not establish phone or target-PC performance.
+
+The separate developer benchmark runs a 704 × 576 homogeneous GPU solver with 14 substeps per batch, comparing one and three sound components on WebGPU and WebGL2. Build with `npm run bench:build`, then use `npm run bench:serve` for manual device testing or `npm run bench:run -- --quick` for a short local diagnostic. The default automated run takes about 14 minutes. Its numerical checks and timing results are exploratory; they do not pass the full solver or game performance gates. See the [benchmark guide](docs/PERFORMANCE_PREFLIGHT.md) before interpreting results.
 
 ## Static deployment
 

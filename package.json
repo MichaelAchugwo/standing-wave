@@ -16,6 +16,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "bench:build": "vite build --config tools/perf-preflight/vite.config.ts",
+    "bench:serve": "vite preview --config tools/perf-preflight/vite.config.ts --host 127.0.0.1 --port 4175",
+    "bench:run": "node tools/perf-preflight/run.mjs",
     "verify": "tsx tools/verify.ts"
   },
   "devDependencies": {

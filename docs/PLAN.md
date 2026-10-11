@@ -1,6 +1,6 @@
 # Standing Wave implementation plan
 
-Planning date: 2026-10-11. Status: **M0 foundation scope implemented and verified from a clean checkout; full release incomplete. Next: M1 CPU physics.**
+Planning date: 2026-10-11. Status: **M0 foundation scope implemented and verified from a clean checkout; full release incomplete. Next: early performance preflight before committing to the M1 state layout.**
 
 This plan was prepared in response to the user's planning request, followed by authorization to initialize the private repository and start implementation using SwiftShader for testing. The user subsequently required the full game on both PC and phone; phone support is now part of the baseline. [SPEC.md](SPEC.md) remains an exact copy of the original attachment. [REQUIREMENTS.md](REQUIREMENTS.md) records authoritative user amendments, including those that supersede the original desktop-first and M8 phone scope. Proposed interpretations below do not independently amend either source. [DECISIONS.md](DECISIONS.md) contains reasoning, calculations, sources, and unresolved questions. [PROGRESS.md](PROGRESS.md) records what has actually been done.
 
@@ -10,13 +10,14 @@ Build a small, delightful acoustic toy on a proven simulation, then a fair oppon
 
 Critical path:
 
-**Contract definitions → M0 tooling → M1 CPU physics → M2 both GPU backends and performance → M3 Listening Room → user review → M4 monster → M5 chapters 1–3 → user review → M6 chapters 4–9 → M7 release → optional M8.**
+**Contract definitions → M0 tooling → early solver performance preflight → M1 CPU physics → M2 complete GPU backends and performance → M3 Listening Room → user review → M4 monster → M5 chapters 1–3 → user review → M6 chapters 4–9 → M7 release → optional M8.**
 
-The first three technical stop conditions are:
+The first technical stop conditions are:
 
-1. Every M1 physics gate must pass before gameplay work begins.
-2. Both GPU solvers must be numerically faithful, and the complete maximum-size pipeline must be measured before the toy is polished. Include phone GPU, memory and sustained-performance feasibility in M2. Rendering quality cannot fix an over-budget solver.
-3. The field-derived sound must be useful and directionally intelligible before the Listening Room is called ready for review.
+1. Before freezing the M1 state layout, measure the proposed maximum-grid bare solver with one and three source components on both GPU paths. Separate SwiftShader diagnostics, Colab hardware coverage, and representative PC/phone measurements. Investigate an over-budget bare solver immediately; a missing target leaves feasibility unresolved. See [PERFORMANCE_PREFLIGHT.md](PERFORMANCE_PREFLIGHT.md).
+2. Every M1 physics gate must pass before gameplay work begins. The exploratory preflight's short CPU comparison does not satisfy those gates.
+3. Both complete GPU solvers must be numerically faithful, and the maximum-size pipeline must be measured before the toy is polished. Include phone GPU, memory and sustained-performance feasibility in M2. Rendering quality cannot fix an over-budget solver, and a bare-kernel pass cannot establish complete-game performance.
+4. The field-derived sound must be useful and directionally intelligible before the Listening Room is called ready for review.
 
 There is no reliable delivery estimate yet. M1 must measure CPU verification throughput; M2 must measure GPU throughput and readback latency. Use those results to estimate later work. A full CPU campaign replay and hundreds of seeded trials may dominate verification time.
 
@@ -33,7 +34,7 @@ These are proposed resolutions, not accepted changes. Work that does not depend 
 | The monster has no privileged state but must pathfind. | Allow its own pose and a restricted route service toward its acoustic belief, with no player/source identities or shared world object. | M4 module interfaces |
 | Offline after first load and play with all storage denied. | Cache the release when the browser permits it; guarantee active-session play with memory-only state when storage fails. Offline reload cannot be promised if the browser refuses persistent storage. | Platform acceptance definition |
 | Slowed sound is described as something players can outrun. | Keep comfortable movement speeds provisionally. If literal wavefront outrunning is required, reconcile it with the proposed 30 m/s field before movement is frozen. | M3 movement tuning |
-| The user selected current midrange phones with Android Chrome and iPhone Safari; exact representative devices and a separate phone performance target remain unspecified. | Measure real devices in the selected current-midrange class during M2, report capabilities and sustained results, and record the representative device matrix and numerical phone performance criterion from that evidence. Preserve the existing desktop 1080p/60 fps gate; do not invent or silently relax a separate phone target. | Phone feasibility decision in M2 and complete release evidence in M7 |
+| The user selected current midrange phones with Android Chrome and iPhone Safari; exact representative devices remain unspecified. | Select actual devices with a dated current-midrange rationale. Begin bare-solver measurements in the pre-M1 preflight and measure the complete pipeline in M2. The phone target is already 60 fps with p95 ≤16.7 ms; preserve it alongside the independent desktop 1080p requirement. | Early feasibility investigation before M1 layout decisions, complete pipeline in M2, full release evidence in M7 |
 
 Measurement ambiguities also need written definitions before tuning: pulse speed, the energy invariant and numerical trend criterion, double-slit peak error, parity normalization, trial duration, and the broadband loading profile. Preserve every numerical threshold in the brief.
 
@@ -47,7 +48,7 @@ Controls follow the same seven input groups on PC and phone. Keyboard/mouse and 
 
 Support portrait and landscape from the start. Keep controls, status and menus reachable within safe areas and away from browser chrome, provide comfortably sized and separated touch targets, and preserve useful room visibility around thumbs. Use the current visual viewport and device pixel ratio for presentation without changing the physical domain. Suppress context menus, scrolling and browser gestures only in the active game control surface; keep normal page and settings navigation usable. The full Listening Room and campaign must work by touch, rather than treating a responsive menu as phone support.
 
-The selected phone baseline is current midrange hardware using Android Chrome and iPhone Safari. Select and document representative devices within that class for validation; do not substitute a flagship-only matrix or emulated desktop browsers. Exact model names and a separate numeric phone frame-time target have not been specified.
+The selected phone baseline is current midrange hardware using Android Chrome and iPhone Safari. Select and document representative devices within that class for validation; do not substitute a flagship-only matrix or emulated desktop browsers. Exact model names remain to be chosen; the required target remains 60 fps with p95 frame time ≤16.7 ms on both phone classes.
 
 Every new mechanic receives a safe room, then a room combining it with already learned actions. Checkpoints reset acoustics, mechanisms, inventory and AI coherently; load/reset must take at most two seconds. Author routes with no more than 90 seconds of play between checkpoints and validate that with replay timing and human playtests.
 
@@ -140,6 +141,17 @@ Checkboxes indicate implementation completion, not planning completion. Each com
 
 Exit: a responsive static build that starts with desktop or touch input and accurately reports capability; no playable game or full phone-support claim. Full future gates remain outstanding under the agreed reporting policy, and emulation is not recorded as real phone evidence.
 
+### Before M1 — Early performance preflight
+
+The standalone fixture exists under `tools/perf-preflight/`. Its measurement and evidence review are in progress; a measured Colab outcome and representative phone results are not yet recorded here. This investigation introduces no weaker release gate and does not mark M1 physics or M2 GPU implementation complete.
+
+- [ ] PF.1 Validate the standalone rigid-boundary 704 × 576 solver's actual compute/draw/readback on both WebGPU and WebGL2, comparing one active component with three components stored in four lanes. Preserve the proposal's 14 substeps per batch and report the storage/traffic cost of padding.
+- [ ] PF.2 Run local SwiftShader diagnostics and an independently identified Colab hardware run. Save raw reports, source/build identity, failures, submission/completion/GPU timing distinctions, and the omitted-work list. Neither environment is representative phone performance evidence.
+- [ ] PF.3 Run the same built page on actual current-midrange Android Chrome and iPhone Safari, and seek the required representative PC hardware. Use trusted origins, verify the actual backend and adapter, and record missing or unavailable paths explicitly. Cloud trial access and owned-device routes are documented in [REAL_DEVICE_TESTING.md](REAL_DEVICE_TESTING.md).
+- [ ] PF.4 Review standard-duration results before committing to the M1 layout. If the bare solver is over budget, investigate layout, pass count, memory traffic and synchronization overhead while retaining identical physics, precision, timestep and full phone scope. Keep the 60 fps / p95 ≤16.7 ms target. Any contract change requires a separate explicit decision.
+
+Exit: a documented early feasibility decision with reproducible measurements and unresolved target access stated explicitly. No full-game or T2 pass is possible here. Independent derivation/oracle work can proceed while hardware access is pending, but an unmeasured layout must not be described as target-feasible. M2 still implements and measures materials, absorption, sources, sensors, rendering and the full pipeline.
+
 ### M1 — Physics core
 
 - [ ] M1.1 Write the mathematical/update-order note and analytical dispersion/CFL checks; freeze fixture measurement definitions before tuning.
@@ -160,12 +172,12 @@ Exit: every section 9.1 gate passes. No gameplay until this is true.
 - [ ] M2.2 Pass the unchanged 1,000-step WebGPU parity gate on available PC and real phone WebGPU paths; investigate spatial error, coefficient order and arithmetic differences instead of relaxing tolerance. Record missing hardware/backend evidence explicitly.
 - [ ] M2.3 Implement WebGL2 float ping-pong passes and pass its independent parity gate on available PC and real phone fallback paths. Cover material edits, cavities and absorption in supplementary cases.
 - [ ] M2.4 Add all attribution channels and substep probe history. Implement pooled asynchronous staging/PBO readback and fixed-tick consumption; test late, reordered and missing packets.
-- [ ] M2.5 Build `/bench.html` with full-size fields, attribution, sources, sensor work, material changes and the required desktop 1080p rendering profile. Add exportable portrait/landscape measurements on the selected current-midrange phone class with declared viewport, pixel ratio, render resolution, device/browser/backend and memory limits. Record the representative device matrix and unresolved numerical phone-performance criterion rather than inventing either.
+- [ ] M2.5 Build `/bench.html` with full-size fields, attribution, sources, sensor work, material changes and the required desktop 1080p rendering profile. Extend the early preflight's evidence workflow to this complete workload. Add exportable portrait/landscape measurements on the selected current-midrange phone class with declared viewport, pixel ratio, render resolution, device/browser/backend and memory limits. Record actual representative devices and enforce the unchanged phone 60 fps / p95 ≤16.7 ms requirement.
 - [ ] M2.6 Add rendering-only quality tiers for PC and phone. Profile buffer/texture layouts, pass count, solid interiors, source injection, allocation pressure and sustained device behavior; retain field dimensions, timestep and precision. A phone must run the same level and physical simulation.
 - [ ] M2.7 Run local SwiftShader functional tests and benchmarks, identifying software execution explicitly. Collect separate hardware parity and sustained-performance evidence on real iOS Safari and Android Chrome, plus the required Iris Xe/M1 desktop class. Emulators do not establish mobile GPU capability, thermal behavior or playable performance; never convert unavailable hardware into a pass.
 - [ ] M2.8 Test GPU/context loss, backend initialization failure and recovery to a valid checkpoint, including mobile background/foreground transitions, screen lock, page suspension and orientation/viewport changes. Re-run clean-checkout verification and freeze numerical defaults only with evidence.
 
-Exit: honest parity evidence for each available backend and measured PC/phone feasibility decisions. A measured failure is a failure; a missing adapter is an explicitly permitted environment skip, not evidence of backend correctness. Do not progress as if desktop or phone target performance were proven when it is not; record unresolved real-device access and exact phone-performance criteria within the selected current-midrange class.
+Exit: honest parity evidence for each available backend and measured PC/phone feasibility decisions. A measured failure is a failure; a missing adapter is an explicitly permitted environment skip, not evidence of backend correctness. Do not progress as if desktop or phone target performance were proven when it is not; record unresolved real-device access and failures against the fixed 60 fps / p95 ≤16.7 ms phone requirement.
 
 ### M3 — Listening Room toy; first mandatory user checkpoint
 
@@ -252,7 +264,7 @@ The cumulative activation below is implemented through explicit scoped verificat
 | P5 Stability | M1 | Nonzero rigid closed box, no absorption, 100,000 steps; energy drift <1%, no upward trend and no non-finite state. Freeze invariant/trend procedure before tuning. |
 | P6 Materials | M1 | Normal pressure-amplitude reflection: stone ≥0.9 and moss ≤0.3. Publish measured values. |
 | R1/R2 GPU parity | M2 | Independently for WebGPU and WebGL2: 1,000 steps, maximum error ≤0.1% of a fixed nonzero CPU reference peak. Exercise available real desktop and phone paths. Missing adapter gets an explicit reason, never a pass. |
-| R3 Performance | M2 onward | Preserve the desktop 1080p gate with representative full simulation and p95 total frame time ≤16.7 ms; report simulation/render timing and timing-method limits. Record real-phone measurements on the user-selected current-midrange class separately, with exact mobile performance criteria still to be resolved; do not invent a mobile threshold or count SwiftShader/emulation as phone hardware evidence. |
+| R3 Performance | M2 onward | Preserve the desktop 1080p gate with representative full simulation and p95 total frame time ≤16.7 ms; report simulation/render timing and timing-method limits. Record real-phone measurements on the user-selected current-midrange class separately at the same 60 fps / p95 ≤16.7 ms target. The pre-M1 bare-solver preflight cannot pass R3 or T2; SwiftShader/emulation cannot count as phone hardware evidence. |
 | A1 Direction | M4 | Open room, source ≥10 dB over measured noise floor, 200 trials, median angular error ≤10°. |
 | A2 Echoes | M4 | Matched echo hall median direction error ≥2× open-room median. Publish both medians; do not worsen the open-room method artificially. |
 | A3 Masking | M4 | Same footstep detected alone and undetected with the loud physical machine. |
@@ -282,11 +294,13 @@ Frozen tests issue no movement or source actions, use normal gameplay state, and
 
 ### Benchmark protocol
 
+Before M1 layout decisions, use the isolated bare-solver protocol in [PERFORMANCE_PREFLIGHT.md](PERFORMANCE_PREFLIGHT.md) to expose throughput and storage risks early. Its uncapped, fenced batches and omitted game features make its results exploratory. The following protocol still applies to the complete pipeline and release acceptance.
+
 Start with 10 seconds of warm-up followed by 60 seconds of measured steady play, with three recorded runs per backend/tier. Fix scene, source schedule, canvas size, domain, sensor count and browser visibility. Record p50/p95/p99 frame time, missed tick deadlines, readback latency, audio underruns, CPU submission and GPU timings when available. Threshold remains p95 ≤16.7 ms, not average FPS. A run also fails if smooth rendering is obtained by slowing simulation, dropping steps, accumulating backlog or increasing sensor latency. Verify 60 world ticks and 840 acoustic steps per real second over the measurement window, accounting for fixed pipeline latency and window boundaries rather than excusing sustained lost time.
 
 Optional GPU timing facilities may be absent. Report that explicitly and use clearly labeled end-to-end/fenced measurements for phase estimates; never present CPU submission duration as GPU execution duration. The benchmark page should export a report the user can run on target hardware.
 
-For phone runs, record the actual device, OS/browser version, backend, orientation, viewport, device pixel ratio, render resolution, memory limits and sustained behavior. Keep physical grid, source schedule, substeps and sensor latency identical to the corresponding desktop scene. Measure after warm-up and during sustained play so startup speed cannot hide thermal slowdown. Use representative current-midrange phones as selected by the user; publish measured results and unresolved numerical acceptance criteria rather than inventing a phone model or frame-rate target. Release validation requires actual iOS Safari and Android Chrome hardware.
+For phone runs, record the actual device, OS/browser version, backend, orientation, viewport, device pixel ratio, render resolution, memory limits and sustained behavior. Keep physical grid, source schedule, substeps and sensor latency identical to the corresponding desktop scene. Measure after warm-up and during sustained play so startup speed cannot hide thermal slowdown. Use representative current-midrange phones as selected by the user and publish actual results against 60 fps / p95 ≤16.7 ms. Do not invent tested device models or lower the target. Release validation requires actual iOS Safari and Android Chrome hardware.
 
 ## 8. Campaign outline and playtest questions
 

@@ -10,7 +10,7 @@ export const strings = {
   ready: 'This device is ready.',
   software: 'This device can enter, but may run slowly.',
   unsupported: 'This browser cannot open the halls yet.',
-  unsupportedHelp: 'Try a recent browser on a computer with graphics support enabled.',
+  unsupportedHelp: 'Try an up-to-date browser on your phone or computer with graphics support enabled.',
   readyHelp: 'Headphones recommended. Keep a little quiet around you.',
   development: 'The Listening Room is still being built.',
   footer: 'Below the tide. Beyond the last bell.',
