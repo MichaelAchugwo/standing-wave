@@ -1,0 +1,149 @@
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdir, readFile, writeFile, copyFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { platform, arch, release } from 'node:os';
+import { auditBuild } from './audit';
+import { createVerificationReport, MILESTONES, reportExitCode } from './gates';
+import type { GateEvidence, GateResult, Milestone } from './gates';
+
+interface UnitReport {
+  numTotalTests: number;
+  numPassedTests: number;
+  numPendingTests: number;
+  testResults: { assertionResults: { fullName: string; status: string }[] }[];
+}
+interface BrowserResult {
+  status: string;
+  attachments: { name: string; body?: string }[];
+}
+interface BrowserSpec { title: string; tests: { results: BrowserResult[] }[] }
+interface BrowserSuite { specs?: BrowserSpec[]; suites?: BrowserSuite[] }
+interface BrowserReport { suites: BrowserSuite[]; stats: { expected: number; unexpected: number; skipped: number } }
+interface BrowserAudit { consoleErrors: string[]; crossOriginRequests: string[]; failedRequests: string[]; browser?: string }
+
+const args = process.argv.slice(2);
+const scope = args.find((arg) => arg.startsWith('--milestone='))?.split('=')[1];
+if (args.some((arg) => !arg.startsWith('--milestone=')) || args.length > 1 || (scope !== undefined && !MILESTONES.includes(scope as Milestone))) {
+  throw new Error('Usage: npm run verify [-- --milestone=M0]. Omitting scope checks the full release.');
+}
+const start = Date.now();
+const runDirectory = `artifacts/verification/${new Date(start).toISOString().replaceAll(':', '-')}`;
+await mkdir(runDirectory, { recursive: true });
+const git = (...parameters: string[]) => execFileSync('git', parameters, { encoding: 'utf8', windowsHide: true }).trim();
+const commit = git('rev-parse', 'HEAD');
+const dirty = git('status', '--porcelain').length > 0;
+async function fingerprint() {
+  const sourcePaths = git('ls-files', '-co', '--exclude-standard', '-z').split('\0').filter(Boolean).sort();
+  const hasher = createHash('sha256');
+  for (const path of sourcePaths) hasher.update(path).update('\0').update(await readFile(path)).update('\0');
+  return { sourcePaths, fixtureHash: hasher.digest('hex') };
+}
+const { sourcePaths, fixtureHash } = await fingerprint();
+await writeFile(`${runDirectory}/inputs.json`, JSON.stringify({ commit, dirty, fixtureHash, sourcePaths }, null, 2));
+
+const npmCli = process.env.npm_execpath;
+if (!npmCli) throw new Error('Run this verifier through npm run verify.');
+async function run(name: string, parameters: string[]): Promise<number> {
+  console.log(`Running ${name}…`);
+  let output = '';
+  const code = await new Promise<number>((resolve) => {
+    const child = spawn(process.execPath, [npmCli!, ...parameters], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+    child.stderr.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+    child.on('error', (error) => { output += error.message; resolve(1); });
+    child.on('close', (exitCode) => { resolve(exitCode ?? 1); });
+  });
+  await writeFile(`${runDirectory}/${name}.log`, output);
+  console.log(`${name}: ${code === 0 ? 'passed' : `failed (${code})`}`);
+  if (code !== 0) console.log(output.slice(-8000));
+  return code;
+}
+
+const lintExitCode = await run('lint', ['run', 'lint']);
+const typecheckExitCode = await run('typecheck', ['run', 'typecheck']);
+await rm('artifacts/unit.json', { force: true });
+const unitExitCode = await run('unit', ['run', 'test', '--', '--reporter=json', '--outputFile=artifacts/unit.json']);
+const buildExitCode = await run('build', ['run', 'build']);
+await rm('artifacts/playwright.json', { force: true });
+const browserExitCode = buildExitCode === 0 ? await run('browser', ['run', 'test:browser']) : 1;
+const results: GateResult[] = [];
+let unit: UnitReport | undefined;
+let browser: BrowserReport | undefined;
+try { unit = JSON.parse(await readFile('artifacts/unit.json', 'utf8')) as UnitReport; await copyFile('artifacts/unit.json', `${runDirectory}/unit.json`); } catch { /* Missing evidence cannot pass below. */ }
+if (buildExitCode === 0) {
+  try { browser = JSON.parse(await readFile('artifacts/playwright.json', 'utf8')) as BrowserReport; await copyFile('artifacts/playwright.json', `${runDirectory}/browser.json`); } catch { /* Missing evidence cannot pass below. */ }
+}
+const assertions = unit?.testResults.flatMap((file) => file.assertionResults) ?? [];
+function unitGroupPassed(prefix: string): boolean {
+  const group = assertions.filter((assertion) => assertion.fullName.startsWith(prefix));
+  return unitExitCode === 0 && group.length > 0 && group.every((assertion) => assertion.status === 'passed');
+}
+function flatten(suites: BrowserSuite[]): BrowserSpec[] {
+  return suites.flatMap((suite) => [...(suite.specs ?? []), ...flatten(suite.suites ?? [])]);
+}
+const browserSpecs = flatten(browser?.suites ?? []);
+function browserTestPassed(title: string): boolean {
+  const spec = browserSpecs.find((entry) => entry.title === title);
+  return browserExitCode === 0 && !!spec && spec.tests.length > 0 && spec.tests.every((test) => test.results.length === 1 && test.results[0]?.status === 'passed');
+}
+const audits = browserSpecs.flatMap((spec) => spec.tests.flatMap((test) => test.results.flatMap((result) => result.attachments.filter((attachment) => attachment.name === 'browser-audit' && attachment.body).map((attachment) => JSON.parse(Buffer.from(attachment.body!, 'base64').toString('utf8')) as BrowserAudit))));
+const auditComplete = browserExitCode === 0 && browser?.stats.skipped === 0 && browser.stats.unexpected === 0 && browserSpecs.length > 0 && browserSpecs.every((spec) =>
+  spec.tests.length > 0 && spec.tests.every((test) => test.results.length === 1 && test.results[0]?.status === 'passed' &&
+    test.results[0].attachments.filter((attachment) => attachment.name === 'browser-audit' && attachment.body).length === 1));
+const consoleErrors = auditComplete ? audits.reduce((sum, audit) => sum + audit.consoleErrors.length, 0) : -1;
+const crossOriginRequests = auditComplete ? audits.reduce((sum, audit) => sum + audit.crossOriginRequests.length, 0) : -1;
+
+function result(id: string, passed: boolean, measured: NonNullable<GateEvidence['measured']>, reason: string): void {
+  results.push({
+    id, status: passed ? 'passed' : 'failed', ...(passed ? {} : { reason }),
+    evidence: {
+      fixtureHash, seedCorpusHash: 'not-applicable', machine: `${platform()} ${release()} ${arch()}`,
+      browser: audits.find((audit) => audit.browser)?.browser ?? 'Chrome via Playwright; see browser artifact',
+      backend: 'CPU / WebGPU SwiftShader / software WebGL2', rendererKind: 'software', hardwareAccelerated: false,
+      measured, durationMs: Date.now() - start, artifacts: [`${runDirectory}/inputs.json`, `${runDirectory}/unit.json`, `${runDirectory}/browser.json`, `${runDirectory}/build-audit.json`],
+    },
+  });
+}
+result('F1', lintExitCode === 0 && typecheckExitCode === 0 && unitExitCode === 0 && !!unit && unit.numTotalTests > 0 && unit.numPassedTests === unit.numTotalTests && unit.numPendingTests === 0,
+  { lintExitCode, typecheckExitCode, unitExitCode, testsPassed: unit?.numPassedTests ?? 0 }, 'Toolchain or unit checks failed, were skipped, or produced no evidence.');
+result('F2', browserExitCode === 0, {
+  webgpuPathTested: browserTestPassed('WebGPU performs float compute through SwiftShader') && browserTestPassed('automatic selection falls back when WebGPU is unavailable'),
+  webgl2PathTested: browserTestPassed('WebGL2 draws into a float framebuffer and reads back'),
+  unsupportedPathTested: browserTestPassed('neither backend available gives a useful message') && browserTestPassed('forced unavailable path stays explicit'),
+}, 'Required real browser capability cases did not all pass.');
+result('F3', buildExitCode === 0 && browserExitCode === 0, { buildExitCode, nestedPathPassed: browserTestPassed('nested static hosting, storage denial and keyboard retry work') }, 'Static build or nested hosting check failed.');
+result('F4', browserExitCode === 0 && auditComplete, { browserExitCode, consoleErrors }, 'Browser suite or complete console evidence failed.');
+result('F5', unitExitCode === 0, {
+  clockTestsPassed: unitGroupPassed('integer simulation clock'), rngTestsPassed: unitGroupPassed('seeded random state'),
+  replaySchemaTestsPassed: unitGroupPassed('versioned replay boundary') && unitGroupPassed('normalized seven-input commands'),
+  levelSchemaTestsPassed: unitGroupPassed('level and material schema boundary'),
+}, 'Required deterministic foundation suites did not all pass.');
+const phonePassed = browserTestPassed('phone portrait and landscape support touch and readable layout');
+const phoneAttachment = browserSpecs.flatMap((spec) => spec.tests.flatMap((test) => test.results.flatMap((result) => result.attachments))).find((attachment) => attachment.name === 'phone-layout' && attachment.body);
+const phoneMeasurements = phoneAttachment?.body ? JSON.parse(Buffer.from(phoneAttachment.body, 'base64').toString('utf8')) as { minTouchTargetCssPx: number; horizontalOverflowCssPx: number } : undefined;
+result('F6', phonePassed && !!phoneMeasurements, {
+  touchPortraitPassed: phonePassed, touchLandscapePassed: phonePassed,
+  minTouchTargetCssPx: phoneMeasurements?.minTouchTargetCssPx ?? 0,
+  horizontalOverflowCssPx: phoneMeasurements?.horizontalOverflowCssPx ?? -1,
+}, 'Emulated phone touch and orientation evidence failed or is missing; actual phone gameplay remains a later gate.');
+try {
+  if (buildExitCode !== 0) throw new Error('Build failed; stale dist is not eligible for an audit.');
+  const buildAudit = await auditBuild();
+  await writeFile(`${runDirectory}/build-audit.json`, JSON.stringify(buildAudit, null, 2));
+  result('U1', buildAudit.bannedMatches === 0 && browserTestPassed('built visible and accessible copy uses the audited catalog'), { bannedMatches: buildAudit.bannedMatches, stringFieldsAudited: buildAudit.stringFieldsAudited }, 'Built player text audit failed.');
+  result('U2', buildAudit.bundleBytes <= 15_000_000 && auditComplete, { bundleBytes: buildAudit.bundleBytes, crossOriginRequests }, 'Release size or runtime network audit failed.');
+} catch (error) {
+  for (const id of ['U1', 'U2']) results.push({ id, status: 'failed', reason: String(error) });
+}
+if ((await fingerprint()).fixtureHash !== fixtureHash || git('rev-parse', 'HEAD') !== commit) {
+  const foundation = results.find((entry) => entry.id === 'F1');
+  if (foundation) { foundation.status = 'failed'; foundation.reason = 'Source files or revision changed during verification; rerun on stable inputs.'; }
+}
+const report = createVerificationReport({ ...(scope ? { milestone: scope as Milestone } : {}), build: { commit, dirty, nodeVersion: process.version, recordedAt: new Date().toISOString() }, results });
+await writeFile(`${runDirectory}/report.json`, JSON.stringify(report, null, 2));
+await writeFile('artifacts/verification.json', JSON.stringify(report, null, 2));
+for (const gate of report.gates) console.log(`${gate.id.padEnd(3)} ${gate.status.padEnd(23)} ${gate.title}`);
+console.log(`\nScope ${report.scope}: ${report.scopePassed ? 'passed' : 'incomplete or failed'}. Full release: ${report.releaseStatus}. Clean checkout: ${String(report.cleanCheckout)}.`);
+for (const problem of report.problems) console.log(problem);
+console.log(`Report: ${runDirectory}/report.json`);
+process.exitCode = reportExitCode(report);
