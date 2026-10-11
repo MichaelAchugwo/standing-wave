@@ -80,6 +80,9 @@ def child_environment(args, run_directory):
         "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY",
     )
     environment = {key: os.environ[key] for key in permitted if key in os.environ}
+    if args.browser_profile == "colab-hardware":
+        environment.pop("DISPLAY", None)
+        environment.pop("WAYLAND_DISPLAY", None)
     if args.node_bin:
         environment["PATH"] = str(args.node_bin.resolve()) + os.pathsep + environment.get("PATH", os.defpath)
     home = run_directory / "home"
@@ -97,6 +100,16 @@ def child_environment(args, run_directory):
     if args.colab_no_sandbox:
         environment["SW_COLAB_NO_SANDBOX"] = "1"
     return environment
+
+
+def suite_command_prefix(browser_profile, environment):
+    """Create X11 authentication inside the filtered subprocess environment."""
+    if browser_profile != "colab-hardware":
+        return []
+    for executable in ("xvfb-run", "xauth"):
+        if shutil.which(executable, path=environment.get("PATH", os.defpath)) is None:
+            raise RuntimeError("The colab-hardware profile requires " + executable + "; run the Colab provisioner first.")
+    return ["xvfb-run", "-a", "-s", "-screen 0 1440x1000x24"]
 
 
 def stop_process_group(process):
@@ -203,12 +216,12 @@ def classify_report(report, command, scope, commit):
             "verifier_problems": report.get("problems", []), "release_passed": report.get("releasePassed") is True}
 
 
-def run_suite(scope, source, environment, args, evidence):
+def run_suite(scope, source, environment, args, evidence, command_prefix):
     label = "m0" if scope == "M0" else "release"
     latest_report = source / "artifacts" / "verification.json"
     latest_report.unlink(missing_ok=True)
     prior_runs = set((source / "artifacts" / "verification").glob("*"))
-    command = ["npm", "run", "verify"]
+    command = [*command_prefix, "npm", "run", "verify"]
     if scope != "release":
         command += ["--", "--milestone=" + scope]
     result = run_command(label, command, source, environment, args.suite_timeout, evidence)
@@ -254,6 +267,8 @@ def main():
     source = run_directory / "source"
     summary = {"schema_version": 1, "started_at": datetime.now(timezone.utc).isoformat(),
                "requested_commit": args.commit, "browser_profile": args.browser_profile,
+               "display_mode": "authenticated-xvfb-1440x1000x24" if args.browser_profile == "colab-hardware" else "profile-default",
+               "display_preflight_passed": False,
                "browser_sandbox_disabled": args.colab_no_sandbox, "status": "setup-failed",
                "implemented_checks_passed": False, "complete_release_passed": False,
                "physical_phone_acceptance": "Not established by Colab or phone emulation.",
@@ -261,6 +276,8 @@ def main():
     exit_code = 1
     try:
         environment = child_environment(args, run_directory)
+        command_prefix = suite_command_prefix(args.browser_profile, environment)
+        summary["display_preflight_passed"] = True
         summary["bundle_sha256"] = sha256_file(args.bundle)
         git = ["git", "-c", "core.hooksPath=/dev/null"]
         require_success(run_command("clone", git + ["clone", "--no-checkout", "--", str(args.bundle.resolve()), str(source)],
@@ -280,8 +297,8 @@ def main():
                 raise RuntimeError(name + " version does not match the checked-in toolchain requirement.")
         require_success(run_command("npm-ci", ["npm", "ci", "--no-audit", "--no-fund"], source, environment,
                                     args.install_timeout, evidence), "Locked dependency installation")
-        summary["m0"] = run_suite("M0", source, environment, args, evidence)
-        summary["release"] = run_suite("release", source, environment, args, evidence)
+        summary["m0"] = run_suite("M0", source, environment, args, evidence, command_prefix)
+        summary["release"] = run_suite("release", source, environment, args, evidence, command_prefix)
         require_success(run_command("final-status", git + ["status", "--porcelain"], source, environment, 20, evidence), "Final status")
         if (evidence / "final-status.log").read_text().strip():
             raise RuntimeError("Source changed during verification; results are not accepted.")

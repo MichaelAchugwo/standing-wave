@@ -110,7 +110,7 @@ def main(argv=None):
     print("Installing generic graphics and archive dependencies", flush=True)
     run(["apt-get", "update"], 300, apt_env)
     apt_install(["ca-certificates", "curl", "xz-utils", "binutils", "libvulkan1",
-                 "vulkan-tools", "libglvnd0", "libegl1"], apt_env)
+                 "vulkan-tools", "libglvnd0", "libegl1", "xvfb", "xauth"], apt_env)
 
     print("Installing Google Chrome from Google's HTTPS package", flush=True)
     chrome_deb = downloads / "google-chrome-stable_current_amd64.deb"
