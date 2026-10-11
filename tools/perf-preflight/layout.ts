@@ -28,3 +28,23 @@ export function unpackScalarPlanes(config: FieldConfig, state: FieldState): Fiel
   };
   return { p: unpack(state.p), vx: unpack(state.vx), vy: unpack(state.vy) };
 }
+
+/** One p/vx/vy/zero vector per physical component cell, in horizontal component planes. */
+export function packStateVectors(config: FieldConfig, state: FieldState): Float32Array {
+  const planes = packScalarPlanes(config, state);
+  const output = new Float32Array(planes.p.length * 4);
+  for (let i = 0; i < planes.p.length; i++) {
+    output[i * 4] = planes.p[i]!; output[i * 4 + 1] = planes.vx[i]!; output[i * 4 + 2] = planes.vy[i]!;
+  }
+  return output;
+}
+
+export function unpackStateVectors(config: FieldConfig, packed: Float32Array): FieldState {
+  const count = config.width * config.height * config.components;
+  if (packed.length !== count * 4) throw new Error('Invalid vector-state layout length.');
+  const planes = { p: new Float32Array(count), vx: new Float32Array(count), vy: new Float32Array(count) };
+  for (let i = 0; i < count; i++) {
+    planes.p[i] = packed[i * 4]!; planes.vx[i] = packed[i * 4 + 1]!; planes.vy[i] = packed[i * 4 + 2]!;
+  }
+  return unpackScalarPlanes(config, planes);
+}

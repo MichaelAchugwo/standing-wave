@@ -23,7 +23,7 @@ if (noSandbox && !hardware) throw new Error('Sandbox opt-out is limited to the C
 const backends = String(args['--backends'] ?? 'webgpu,webgl2').split(',');
 const components = String(args['--components'] ?? '1,3').split(',').map(Number);
 const kernel = String(args['--kernel'] ?? 'baseline');
-if (!['baseline', 'fused', 'temporal'].includes(kernel)) throw new Error('Invalid kernel selection.');
+if (!['baseline', 'fused', 'temporal', 'temporal-packed'].includes(kernel)) throw new Error('Invalid kernel selection.');
 if (backends.some((x) => !['webgpu', 'webgl2'].includes(x)) || components.some((x) => ![1, 3].includes(x))) throw new Error('Invalid workload selection.');
 const root = resolve('artifacts/perf-preflight/dist');
 const output = resolve(String(args['--out'] ?? `artifacts/perf-preflight/${profile}-${quick ? 'quick' : 'standard'}-${Date.now()}.json`));

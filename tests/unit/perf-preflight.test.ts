@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { compareState, cpuSteps, initialState, percentiles } from '../../tools/perf-preflight/model';
-import { packScalarPlanes, unpackScalarPlanes } from '../../tools/perf-preflight/layout';
+import { packScalarPlanes, unpackScalarPlanes, packStateVectors, unpackStateVectors } from '../../tools/perf-preflight/layout';
 
 describe('exploratory GPU preflight oracle', () => {
   test('scalar-plane storage preserves every field and source component exactly across rows and edges', () => {
@@ -10,6 +10,9 @@ describe('exploratory GPU preflight oracle', () => {
       const packed = packScalarPlanes(config, original);
       expect(packed.p.length).toBe(19 * 13 * components);
       expect(unpackScalarPlanes(config, packed)).toEqual(original);
+      const vectors = packStateVectors(config, original);
+      expect(unpackStateVectors(config, vectors)).toEqual(original);
+      for (let i = 3; i < vectors.length; i += 4) expect(vectors[i]).toBe(0);
       const lanes = components === 1 ? 1 : 4;
       // Opposite corners and adjacent colour-plane edges cannot alias.
       for (let k = 0; k < components; k++) {

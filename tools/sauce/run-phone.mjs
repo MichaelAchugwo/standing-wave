@@ -130,7 +130,7 @@ try {
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
     || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
   const kernel = String(args.kernel ?? 'baseline');
-  if (!['baseline', 'fused', 'temporal'].includes(kernel)) throw new Error('Invalid kernel selection.');
+  if (!['baseline', 'fused', 'temporal', 'temporal-packed'].includes(kernel)) throw new Error('Invalid kernel selection.');
   const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);

@@ -1,7 +1,7 @@
 /** Bare, rigid-boundary FDTD cost only: no materials, PML, sources, sensors, or scene drawing. */
 import type { FieldConfig as Config } from './types';
-import { packScalarPlanes, unpackScalarPlanes } from './layout';
-import { temporalWebGL } from './temporal';
+import { packScalarPlanes, unpackScalarPlanes, packStateVectors, unpackStateVectors } from './layout';
+import { temporalWebGL, temporalPackedWebGL } from './temporal';
 type State = { p: Float32Array; vx: Float32Array; vy: Float32Array };
 type Timing = { submitMs: number; completionMs: number; gpuMs: number | null };
 type TimerExtension = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
@@ -11,11 +11,12 @@ const TIMEOUT_MS = 15_000;
 
 export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Config, initial: State) {
   const { width, height, components, lambda } = config;
-  const temporal = config.kernel === 'temporal';
+  const packed = config.kernel === 'temporal-packed';
+  const temporal = config.kernel === 'temporal' || packed;
   const fused = config.kernel === 'fused' || temporal;
   const stepsPerPass = temporal ? 2 : 1;
   const lanes = components === 1 ? 1 : 4;
-  const textureLanes = fused ? 1 : lanes;
+  const textureLanes = packed ? 4 : fused ? 1 : lanes;
   const textureWidth = fused ? width * components : width;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
     || ![1, 3].includes(components) || !Number.isFinite(lambda) || lambda <= 0 || lambda > Math.SQRT1_2) {
@@ -84,8 +85,8 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
   try {
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float is required.');
     if (Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) < Math.max(textureWidth, height)
-      || Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)) < (fused ? 3 : 2)
-      || Number(gl.getParameter(gl.MAX_COLOR_ATTACHMENTS)) < (fused ? 3 : 2)) {
+      || Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)) < (packed ? 1 : fused ? 3 : 2)
+      || Number(gl.getParameter(gl.MAX_COLOR_ATTACHMENTS)) < (packed ? 1 : fused ? 3 : 2)) {
       throw new Error('WebGL2 limits cannot fit the full FDTD grid and velocity MRT.');
     }
     const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExtension | null;
@@ -98,13 +99,13 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
     const metadata: Record<string, unknown> = {
       vendor, renderer, software: softwarePattern.test(description) ? true : hardwarePattern.test(description) ? false : null,
       api: String(gl.getParameter(gl.VERSION)), shadingLanguage: String(gl.getParameter(gl.SHADING_LANGUAGE_VERSION)),
-      textureFormat: textureLanes === 1 ? 'R32F' : 'RGBA32F', activeComponents: components, storageLanes: fused ? components : lanes,
-      kernel: config.kernel ?? 'baseline', textureWidth, stepsPerPass, storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
+      textureFormat: textureLanes === 1 ? 'R32F' : 'RGBA32F', activeComponents: components, storageLanes: packed ? 4 : fused ? components : lanes,
+      kernel: config.kernel ?? 'baseline', textureWidth, stepsPerPass, storageLayout: packed ? 'p/vx/vy/zero vectors in component planes' : fused ? 'scalar component planes' : 'padded component vectors',
       timerQueryAvailable: timer !== null, completionMethod: 'fenceSync/clientWaitSync with asynchronous polling',
-      substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * (fused ? 1 : 2) / stepsPerPass, renderTargetsInVelocityPass: fused ? 3 : 2,
+      substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * (fused ? 1 : 2) / stepsPerPass, renderTargetsInVelocityPass: packed ? 1 : fused ? 3 : 2,
       maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)),
       maxDrawBuffers: Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)),
-      logicalTrafficNote: temporal ? 'Upper source-level count per two-step component update: 45 scalar fetches and 3 writes, before compiler dead-code/common-expression elimination and caches; not measured bandwidth.' : fused ? 'Nominal interior per component: 9 scalar fetches and 3 scalar writes per cell-step; excludes caches, attachment traffic, and game features.' : 'Nominal interior: 10 texture fetches and 3 texture writes per cell-step; excludes caches, attachment traffic, and all game features.',
+      logicalTrafficNote: packed ? 'Upper source-level count per two-step component update: 25 RGBA fetches and 1 RGBA write before compiler common-expression elimination and caches; not measured bandwidth.' : temporal ? 'Upper source-level count per two-step component update: 45 scalar fetches and 3 writes, before compiler dead-code/common-expression elimination and caches; not measured bandwidth.' : fused ? 'Nominal interior per component: 9 scalar fetches and 3 scalar writes per cell-step; excludes caches, attachment traffic, and game features.' : 'Nominal interior: 10 texture fetches and 3 texture writes per cell-step; excludes caches, attachment traffic, and all game features.',
     };
     function makeTexture(data: Float32Array | null) {
       const texture = gl.createTexture();
@@ -120,9 +121,13 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       return texture;
     }
     function makeState(data: State | null): TextureState {
+      if (packed) {
+        const texture = makeTexture(data ? packStateVectors(config, data) : null);
+        return { p: texture, vx: texture, vy: texture };
+      }
       return { p: makeTexture(data?.p ?? null), vx: makeTexture(data?.vx ?? null), vy: makeTexture(data?.vy ?? null) };
     }
-    const states: [TextureState, TextureState] = [makeState(fused ? packScalarPlanes(config, initial) : initial), makeState(null)];
+    const states: [TextureState, TextureState] = [makeState(fused && !packed ? packScalarPlanes(config, initial) : initial), makeState(null)];
     function framebuffer(attachments: WebGLTexture[]) {
       const result = gl.createFramebuffer();
       if (!result) throw new Error('Could not allocate WebGL FDTD framebuffer.');
@@ -137,7 +142,7 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       }
       return result;
     }
-    const outputs = states.map((state) => ({ velocity: framebuffer([state.vx, state.vy, ...(fused ? [state.p] : [])]), pressure: framebuffer([state.p]) }));
+    const outputs = states.map((state) => ({ velocity: framebuffer(packed ? [state.p] : [state.vx, state.vy, ...(fused ? [state.p] : [])]), pressure: framebuffer([state.p]) }));
     const readFramebuffer = framebuffer([states[0].p]);
     function shader(type: number, source: string) {
       const result = gl.createShader(type);
@@ -185,7 +190,7 @@ uniform ivec2 gridSize;
       gl.uniform2i(gl.getUniformLocation(result, 'gridSize'), width, height);
       return result;
     }
-    const velocityProgram = program(temporal ? header + temporalWebGL : fused ? `${header}
+    const velocityProgram = program(packed ? header + temporalPackedWebGL : temporal ? header + temporalWebGL : fused ? `${header}
 layout(location=0) out float nextX;
 layout(location=1) out float nextY;
 layout(location=2) out float nextPressure;
@@ -320,14 +325,15 @@ void main() {
           return scalar;
         };
         const state = states[current];
+        if (packed) return unpackStateVectors(config, read(state.p));
         const result = { p: read(state.p), vx: read(state.vx), vy: read(state.vy) };
         return fused ? unpackScalarPlanes(config, result) : result;
       } finally { busy = false; }
     }
     return {
       name: 'webgl2' as const, metadata,
-      stateBytes: 6 * textureWidth * height * textureLanes * Float32Array.BYTES_PER_ELEMENT,
-      logicalBytesPerCellStep: temporal ? 96 * components : fused ? 48 * components : 52 * lanes,
+      stateBytes: (packed ? 2 : 6) * textureWidth * height * textureLanes * Float32Array.BYTES_PER_ELEMENT,
+      logicalBytesPerCellStep: packed ? 208 * components : temporal ? 96 * components : fused ? 48 * components : 52 * lanes,
       stepFrame, readState, dispose,
     };
   } catch (error) {

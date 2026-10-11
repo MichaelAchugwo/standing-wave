@@ -112,7 +112,8 @@ export async function createWebGPUBackend(
   // The common backend contract accepts a canvas; this benchmark has no render pass.
   void canvas;
   const { width, height, components, lambda } = config;
-  const temporal = config.kernel === 'temporal';
+  const temporal = config.kernel === 'temporal' || config.kernel === 'temporal-packed';
+  const tile = config.kernel === 'temporal-packed' ? 16 : WORKGROUP_SIZE;
   const fused = config.kernel === 'fused' || temporal;
   const stepsPerPass = temporal ? 2 : 1;
   const dispatchWidth = fused ? width * components : width;
@@ -299,8 +300,8 @@ export async function createWebGPUBackend(
         },
         components, storageLanes: fused ? components : lanes, width, height, lambda: Math.fround(lambda),
         kernel: config.kernel ?? 'baseline', storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
-        stepsPerPass, workgroupStorageBytes: temporal ? 4608 : 0,
-        workgroup: [WORKGROUP_SIZE, WORKGROUP_SIZE], substepsPerFrame: SUBSTEPS_PER_FRAME,
+        stepsPerPass, workgroupStorageBytes: temporal ? (tile + 4) ** 2 * 16 * 2 : 0,
+        workgroup: [tile, tile], substepsPerFrame: SUBSTEPS_PER_FRAME,
         computeDispatchesPerFrame: SUBSTEPS_PER_FRAME * (fused ? 1 : 2) / stepsPerPass,
         timestampQuery: timestamps,
         timestampAuxiliaryBufferBytes: timestamps ? 272 : 0,
@@ -310,7 +311,7 @@ export async function createWebGPUBackend(
         workload: 'homogeneous staggered-grid compute only; no rendering, PML, materials, sensors, or gameplay',
       } satisfies Record<string, unknown>,
       stateBytes: 6 * fieldBytes,
-      logicalBytesPerCellStep: temporal ? 19.5 * components : fused ? 48 * components : components === 1 ? 52 : 208,
+      logicalBytesPerCellStep: temporal ? (((tile + 4) ** 2 + tile ** 2) * 12 / (tile ** 2 * 2)) * components : fused ? 48 * components : components === 1 ? 52 : 208,
       async stepFrame(): Promise<FrameTiming> {
         ensureAvailable();
         if (busy) throw new Error('WebGPU benchmark operations must run sequentially.');
@@ -329,7 +330,7 @@ export async function createWebGPUBackend(
               });
               velocityPass.setPipeline(setup.velocityPipeline);
               velocityPass.setBindGroup(0, setup.bindings[current].velocity);
-              velocityPass.dispatchWorkgroups(Math.ceil((temporal ? width : dispatchWidth) / WORKGROUP_SIZE), Math.ceil(height / WORKGROUP_SIZE), temporal ? components : 1);
+              velocityPass.dispatchWorkgroups(Math.ceil((temporal ? width : dispatchWidth) / tile), Math.ceil(height / tile), temporal ? components : 1);
               velocityPass.end();
               if (fused) { current = current === 0 ? 1 : 0; continue; }
               // A separate pass ensures all updated velocities are visible to pressure.

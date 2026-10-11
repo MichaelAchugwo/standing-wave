@@ -59,3 +59,15 @@ WebGL2 has no workgroup memory. Its fragment program recomputes the first-step c
 The second candidate passed local software execution with zero error on both smooth and fixed broadband 1,008-step fixtures across both APIs and component counts. The current validation uses broadband initial pressure/velocity at 19 × 13 cells and the same `1e-4` tolerance. Full-grid finite/nonzero readbacks and browser audits passed. Reports: ignored `temporal-first-local.json` and `temporal-broadband-local.json` under `artifacts/perf-preflight/`. Phone performance is pending at this entry.
 
 Future production integration must evaluate sources, material/PML terms and sensors at **each** original substep, including the intermediate state inside a temporally blocked pass. Batching is not permission to halve source/sensor frequency or alter gameplay timing. Those features remain unimplemented in this bare preflight and are still mandatory before release.
+
+### Candidate 2 phone diagnostics
+
+Clean source `211b220` passed broadband numerical validation and cleanup on both phones. Android WebGL2 reached **63.6 batches/s, p95 16.5 ms** in quick mode. iPhone regressed: WebGPU **50.9 batches/s, p95 20 ms** (GPU p95 18.290 ms), WebGL2 **41.0 batches/s, p95 27 ms**. These results are retained as `temporal-android-quick.json` and `temporal-iphone-quick.json`. A quick Android pass does not compensate for iPhone failure or establish sustained phone acceptance.
+
+## Candidate 3: larger compute tile and packed WebGL state
+
+The `temporal-packed` selection still performs two original substeps per pass. WebGPU increases the output tile to **16 × 16**, loading a 20 × 20 halo tile and computing an 18 × 18 intermediate region. This reduces redundant halo computation and workgroup count; shared storage is 12,800 bytes. Scalar persistent state is unchanged. Interior global-buffer traffic is 15.375 bytes per component/cell/substep, excluding shared-memory accesses.
+
+WebGL2 instead packs each component's **p, vx, vy, zero** into one RGBA32F texel, with a single render target. It still retains three distinct component planes. Two textures replace the six scalar textures, with 38,928,384 bytes of persistent state: more than candidate 2, equal to the original three-colour baseline. The two-substep stencil recomputes intermediate neighbors from those vectors. Its upper source-level traffic count is 25 RGBA fetches plus one RGBA write per two-step component update, before compiler elimination and caching. The purpose is fewer texture instructions and render-target transitions, not an assumed reduction in DRAM traffic.
+
+Both candidate-3 APIs and component counts passed the local broadband 1,008-step comparison with **zero error**, finite/nonzero full-grid state and empty browser audits (`temporal-packed-local.json`). A field-vector packing round-trip check supplements the scalar-plane layout test. Physical-phone timing is pending.
