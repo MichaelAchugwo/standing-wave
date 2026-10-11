@@ -35,3 +35,27 @@ Use `--standard` in place of `--quick` for the unchanged three 10-second warm-up
 Local first-candidate SwiftShader checks completed all four API/component cases with **zero oracle error after 1,008 steps**, finite/nonzero full-grid states, and empty browser console/page/network audits. Report: ignored `artifacts/perf-preflight/fused-first-local.json`, built from the development working tree. This proves local execution only. Phone performance is pending at this entry.
 
 The Samsung Xclipse renderer is now recognized by the hardware classifier. Earlier `software: null` reports are preserved unchanged. The original two-pass implementation remains available for comparisons with the longer validation sequence.
+
+### Candidate 1 phone diagnostics
+
+Clean source `8507ceb` was tested on the same trial phone models. Numerical checks passed and owned-session cleanup was confirmed. These are **quick diagnostics only**, not sustained acceptance:
+
+| Phone / API | Batches/s | Completion p95 | GPU p95 |
+| --- | ---: | ---: | ---: |
+| Galaxy S23 FE / WebGL2 | 56.2 | 21 ms | Unavailable |
+| iPhone 15 / WebGPU | 72.6 | 18 ms | 15.136 ms |
+| iPhone 15 / WebGL2 | 59.8 | 23 ms | Unavailable |
+
+All three missed at least one part of the unchanged bare-budget criterion. Reports are retained under ignored `artifacts/perf-preflight/fused-android-quick.json` and `fused-iphone-quick.json`. The improvement warrants further work, not a 60 fps claim.
+
+## Candidate 2: two-substep temporal blocking
+
+The `temporal` selection performs **two consecutive original staggered updates per pass**, seven passes per batch. It keeps the candidate-1 scalar planes and all fourteen substeps; this does not double the timestep. State at the first substep is explicitly computed and used to compute the second.
+
+WebGPU uses an 8 × 8 output tile with a two-cell halo: load a 12 × 12 tile of old p/v into workgroup memory, synchronize, compute the inner 10 × 10 first-step state, synchronize, then compute the central 8 × 8 second-step state. Invalid physical cells are zero-filled, exterior face velocities remain zero, and halos never cross component boundaries. All invocations reach both barriers, including partial workgroups on odd grid sizes. Two `array<vec3f, 144>` workgroup arrays occupy 4,608 bytes. The nominal interior global-buffer traffic is 19.5 bytes per component/cell/substep; this excludes workgroup memory traffic and differs from counting shader arithmetic.
+
+WebGL2 has no workgroup memory. Its fragment program recomputes the first-step center and neighbor states from float textures, then produces the second-step p/v in three R32F outputs. This trades extra arithmetic and cached texture fetches for fewer framebuffer transitions and full-field writes. A conservative source-level count is 45 scalar fetches plus three writes per two-step component update, before compiler common-expression elimination and caches. It must be measured independently from WebGPU.
+
+The second candidate passed local software execution with zero error on both smooth and fixed broadband 1,008-step fixtures across both APIs and component counts. The current validation uses broadband initial pressure/velocity at 19 × 13 cells and the same `1e-4` tolerance. Full-grid finite/nonzero readbacks and browser audits passed. Reports: ignored `temporal-first-local.json` and `temporal-broadband-local.json` under `artifacts/perf-preflight/`. Phone performance is pending at this entry.
+
+Future production integration must evaluate sources, material/PML terms and sensors at **each** original substep, including the intermediate state inside a temporally blocked pass. Batching is not permission to halve source/sensor frequency or alter gameplay timing. Those features remain unimplemented in this bare preflight and are still mandatory before release.

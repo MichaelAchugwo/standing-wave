@@ -1,6 +1,7 @@
 /** Bare, rigid-boundary FDTD cost only: no materials, PML, sources, sensors, or scene drawing. */
 import type { FieldConfig as Config } from './types';
 import { packScalarPlanes, unpackScalarPlanes } from './layout';
+import { temporalWebGL } from './temporal';
 type State = { p: Float32Array; vx: Float32Array; vy: Float32Array };
 type Timing = { submitMs: number; completionMs: number; gpuMs: number | null };
 type TimerExtension = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
@@ -10,7 +11,9 @@ const TIMEOUT_MS = 15_000;
 
 export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Config, initial: State) {
   const { width, height, components, lambda } = config;
-  const fused = config.kernel === 'fused';
+  const temporal = config.kernel === 'temporal';
+  const fused = config.kernel === 'fused' || temporal;
+  const stepsPerPass = temporal ? 2 : 1;
   const lanes = components === 1 ? 1 : 4;
   const textureLanes = fused ? 1 : lanes;
   const textureWidth = fused ? width * components : width;
@@ -96,12 +99,12 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       vendor, renderer, software: softwarePattern.test(description) ? true : hardwarePattern.test(description) ? false : null,
       api: String(gl.getParameter(gl.VERSION)), shadingLanguage: String(gl.getParameter(gl.SHADING_LANGUAGE_VERSION)),
       textureFormat: textureLanes === 1 ? 'R32F' : 'RGBA32F', activeComponents: components, storageLanes: fused ? components : lanes,
-      kernel: fused ? 'fused' : 'baseline', textureWidth, storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
+      kernel: config.kernel ?? 'baseline', textureWidth, stepsPerPass, storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
       timerQueryAvailable: timer !== null, completionMethod: 'fenceSync/clientWaitSync with asynchronous polling',
-      substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * (fused ? 1 : 2), renderTargetsInVelocityPass: fused ? 3 : 2,
+      substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * (fused ? 1 : 2) / stepsPerPass, renderTargetsInVelocityPass: fused ? 3 : 2,
       maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)),
       maxDrawBuffers: Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)),
-      logicalTrafficNote: fused ? 'Nominal interior per component: 9 scalar fetches and 3 scalar writes per cell-step; excludes caches, attachment traffic, and game features.' : 'Nominal interior: 10 texture fetches and 3 texture writes per cell-step; excludes caches, attachment traffic, and all game features.',
+      logicalTrafficNote: temporal ? 'Upper source-level count per two-step component update: 45 scalar fetches and 3 writes, before compiler dead-code/common-expression elimination and caches; not measured bandwidth.' : fused ? 'Nominal interior per component: 9 scalar fetches and 3 scalar writes per cell-step; excludes caches, attachment traffic, and game features.' : 'Nominal interior: 10 texture fetches and 3 texture writes per cell-step; excludes caches, attachment traffic, and all game features.',
     };
     function makeTexture(data: Float32Array | null) {
       const texture = gl.createTexture();
@@ -182,7 +185,7 @@ uniform ivec2 gridSize;
       gl.uniform2i(gl.getUniformLocation(result, 'gridSize'), width, height);
       return result;
     }
-    const velocityProgram = program(fused ? `${header}
+    const velocityProgram = program(temporal ? header + temporalWebGL : fused ? `${header}
 layout(location=0) out float nextX;
 layout(location=1) out float nextY;
 layout(location=2) out float nextPressure;
@@ -256,7 +259,7 @@ void main() {
         }
         const started = performance.now();
         if (timer && query) { gl.beginQuery(timer.TIME_ELAPSED_EXT, query); queryActive = true; }
-        for (let substep = 0; substep < SUBSTEPS; substep += 1) {
+        for (let substep = 0; substep < SUBSTEPS; substep += stepsPerPass) {
           const next: 0 | 1 = current === 0 ? 1 : 0;
           const source = states[current];
           const target = states[next];
@@ -324,7 +327,7 @@ void main() {
     return {
       name: 'webgl2' as const, metadata,
       stateBytes: 6 * textureWidth * height * textureLanes * Float32Array.BYTES_PER_ELEMENT,
-      logicalBytesPerCellStep: fused ? 48 * components : 52 * lanes,
+      logicalBytesPerCellStep: temporal ? 96 * components : fused ? 48 * components : 52 * lanes,
       stepFrame, readState, dispose,
     };
   } catch (error) {

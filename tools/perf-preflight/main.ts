@@ -1,9 +1,9 @@
 import './style.css';
 import { createWebGPUBackend } from './webgpu';
 import { createWebGLBackend } from './webgl';
-import { compareState, cpuSteps, initialState, percentiles, stateStats } from './model';
+import { compareState, cpuSteps, initialState, percentiles, stateStats, validationState } from './model';
 import { FULL_CONFIG, SUBSTEPS } from './types';
-import type { FieldConfig, FrameTiming, Kernel, SolverBackend } from './types';
+import type { FieldConfig, FieldState, FrameTiming, Kernel, SolverBackend } from './types';
 import type { BuildInfo } from './provenance';
 
 type BackendName = 'webgpu' | 'webgl2';
@@ -16,10 +16,10 @@ let hiddenDuringRun = false;
 document.addEventListener('visibilitychange', () => { if (running && document.hidden) hiddenDuringRun = true; });
 const status = (text: string) => { node('status').textContent = text; };
 function canvas() { const element = document.createElement('canvas'); element.width = 1; element.height = 1; node('canvases').append(element); return element; }
-async function create(name: BackendName, config: FieldConfig) {
+async function create(name: BackendName, config: FieldConfig, input: FieldState = initialState(config)) {
   const element = canvas();
   try {
-    const backend: SolverBackend = await (name === 'webgpu' ? createWebGPUBackend : createWebGLBackend)(element, config, initialState(config));
+    const backend: SolverBackend = await (name === 'webgpu' ? createWebGPUBackend : createWebGLBackend)(element, config, input);
     return { backend, cleanup() { backend.dispose(); element.remove(); } };
   } catch (error) { element.remove(); throw error; }
 }
@@ -30,7 +30,7 @@ export async function runPreflight(options: Options = {}) {
   const measuredSeconds = options.measuredSeconds ?? 60;
   const runs = options.runs ?? 3;
   const kernel = options.kernel ?? 'baseline';
-  if (!['baseline', 'fused'].includes(kernel)) throw new Error('Invalid benchmark kernel.');
+  if (!['baseline', 'fused', 'temporal'].includes(kernel)) throw new Error('Invalid benchmark kernel.');
   if (!(warmupSeconds >= 0 && warmupSeconds <= 60 && measuredSeconds >= 1 && measuredSeconds <= 120 && Number.isInteger(runs) && runs >= 1 && runs <= 3)) throw new Error('Invalid benchmark duration.');
   const buildResponse = await fetch('./build-info.json', { cache: 'no-store' });
   if (!buildResponse.ok) throw new Error('Build provenance is missing. Build the benchmark before running it.');
@@ -43,7 +43,7 @@ export async function runPreflight(options: Options = {}) {
   const report = {
     schemaVersion: 2, kind: 'bare-solver-feasibility-only', createdAt: new Date().toISOString(), buildInfo,
     fixtureVersion: 'normalized-rigid-staggered-v1', configuration: FULL_CONFIG, substepsPerFrame: SUBSTEPS,
-    kernel, passesPerFrame: kernel === 'fused' ? 14 : 28, targetFrameMs: 16.7, targetFramesPerSecond: 60,
+    kernel, passesPerFrame: kernel === 'temporal' ? 7 : kernel === 'fused' ? 14 : 28, targetFrameMs: 16.7, targetFramesPerSecond: 60,
     warmupSeconds, measuredSeconds, runs, standardDuration: warmupSeconds === 10 && measuredSeconds === 60 && runs === 3,
     timing: 'Uncapped serial batches: CPU submission and GPU-completed wall time, not requestAnimationFrame presentation. gpuMs is an optional GPU API timestamp interval; adapter metadata determines hardware versus software. No dropped simulation steps.',
     omittedWork: ['PML/absorption auxiliary state', 'material coefficients/edits', 'source injection', 'sensors/readback history', 'field/scene drawing', 'audio', 'gameplay'],
@@ -62,12 +62,14 @@ export async function runPreflight(options: Options = {}) {
         status(`${name}, ${components} component(s): validating numerical execution…`);
         const small = { width: 19, height: 13, components, lambda: FULL_CONFIG.lambda, kernel };
         const validationFrames = 72;
-        const expected = cpuSteps(small, initialState(small), SUBSTEPS * validationFrames);
-        const validation = await create(name, small);
+        const input = validationState(small);
+        const expected = cpuSteps(small, input, SUBSTEPS * validationFrames);
+        const validation = await create(name, small, input);
         try {
           entry.validation = {
             configuration: small, acousticSteps: SUBSTEPS * validationFrames, metadata: validation.backend.metadata,
-            scope: '19x13 homogeneous rigid grid, 1008 steps against a Float32 CPU reference; not R1 or full-solver validation',
+            input: 'broadband-xorshift32-4a73bc91',
+            scope: '19x13 homogeneous rigid grid, broadband initial p/v, 1008 steps against a Float32 CPU reference; not R1 or full-solver validation',
             passed: false,
           };
           for (let frame = 0; frame < validationFrames; frame++) await validation.backend.stepFrame();

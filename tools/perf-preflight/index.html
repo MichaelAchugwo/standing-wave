@@ -6,7 +6,7 @@
 <p><strong>Passing here does not establish game performance.</strong> The target remains 60 fps on the required PC and phone hardware. Export device-side timings; streamed video smoothness is not a timing measurement.</p>
 <label>Backend <select id="backend"><option value="all">Both</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL2</option></select></label>
 <label>Components <select id="components"><option value="all">One and three</option><option value="1">One</option><option value="3">Three</option></select></label>
-<label>Kernel <select id="kernel"><option value="baseline">Baseline: two passes, padded vectors</option><option value="fused">Fused: one pass, scalar planes</option></select></label>
+<label>Kernel <select id="kernel"><option value="baseline">Baseline: two passes, padded vectors</option><option value="fused">Fused: one pass, scalar planes</option><option value="temporal">Temporal: two substeps per pass</option></select></label>
 <label>Duration <select id="mode"><option value="standard">Standard: 3 × (10 s warm-up + 60 s measurement)</option><option value="quick">Quick diagnostic: 1 s warm-up + 2 s measurement</option></select></label>
 <label>Device / provider / OS (record actual model) <input id="device-label" maxlength="200" placeholder="Unidentified until recorded"></label>
 <button id="run">Run selected workload</button><button id="stop" disabled>Stop after this GPU batch</button><button id="download" disabled>Download report</button>

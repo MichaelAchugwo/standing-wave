@@ -1,6 +1,7 @@
 import { SUBSTEPS as SUBSTEPS_PER_FRAME } from './types';
 import type { FieldConfig, FieldState, FrameTiming, SolverBackend } from './types';
 import { packScalarPlanes, unpackScalarPlanes } from './layout';
+import { temporalWebGPU } from './temporal';
 
 /** Bare, homogeneous staggered-grid compute only; this does not measure the full game. */
 const OPERATION_TIMEOUT_MS = 15_000;
@@ -111,7 +112,9 @@ export async function createWebGPUBackend(
   // The common backend contract accepts a canvas; this benchmark has no render pass.
   void canvas;
   const { width, height, components, lambda } = config;
-  const fused = config.kernel === 'fused';
+  const temporal = config.kernel === 'temporal';
+  const fused = config.kernel === 'fused' || temporal;
+  const stepsPerPass = temporal ? 2 : 1;
   const dispatchWidth = fused ? width * components : width;
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1
     || (components !== 1 && components !== 3) || !Number.isFinite(lambda) || lambda <= 0) {
@@ -251,7 +254,7 @@ export async function createWebGPUBackend(
       const [velocityPipeline, pressurePipeline] = await bounded(Promise.all([
         device.createComputePipelineAsync({
           label: 'staggered-velocity', layout: 'auto',
-          compute: { module: device.createShaderModule({ code: fused ? fusedKernel(config) : code.velocity }), entryPoint: 'main' },
+          compute: { module: device.createShaderModule({ code: temporal ? temporalWebGPU(config) : fused ? fusedKernel(config) : code.velocity }), entryPoint: 'main' },
         }),
         device.createComputePipelineAsync({
           label: 'staggered-pressure', layout: 'auto',
@@ -295,18 +298,19 @@ export async function createWebGPUBackend(
           isFallbackAdapter: adapterInfo.isFallbackAdapter,
         },
         components, storageLanes: fused ? components : lanes, width, height, lambda: Math.fround(lambda),
-        kernel: fused ? 'fused' : 'baseline', storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
+        kernel: config.kernel ?? 'baseline', storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
+        stepsPerPass, workgroupStorageBytes: temporal ? 4608 : 0,
         workgroup: [WORKGROUP_SIZE, WORKGROUP_SIZE], substepsPerFrame: SUBSTEPS_PER_FRAME,
-        computeDispatchesPerFrame: SUBSTEPS_PER_FRAME * (fused ? 1 : 2),
+        computeDispatchesPerFrame: SUBSTEPS_PER_FRAME * (fused ? 1 : 2) / stepsPerPass,
         timestampQuery: timestamps,
         timestampAuxiliaryBufferBytes: timestamps ? 272 : 0,
         submitTiming: 'CPU command encoding and queue.submit wall time',
         completionTiming: 'wall time from encoding start through queue.onSubmittedWorkDone; includes submitMs',
-        gpuTiming: timestamps ? `GPU timestamp interval spanning all ${fused ? 14 : 28} compute passes, in milliseconds` : 'unavailable',
+        gpuTiming: timestamps ? `GPU timestamp interval spanning all ${temporal ? 7 : fused ? 14 : 28} compute passes, in milliseconds` : 'unavailable',
         workload: 'homogeneous staggered-grid compute only; no rendering, PML, materials, sensors, or gameplay',
       } satisfies Record<string, unknown>,
       stateBytes: 6 * fieldBytes,
-      logicalBytesPerCellStep: fused ? 48 * components : components === 1 ? 52 : 208,
+      logicalBytesPerCellStep: temporal ? 19.5 * components : fused ? 48 * components : components === 1 ? 52 : 208,
       async stepFrame(): Promise<FrameTiming> {
         ensureAvailable();
         if (busy) throw new Error('WebGPU benchmark operations must run sequentially.');
@@ -315,17 +319,17 @@ export async function createWebGPUBackend(
           return await checked(async () => {
             const start = performance.now();
             const encoder = device.createCommandEncoder({ label: 'bare-grid-frame' });
-            for (let step = 0; step < SUBSTEPS_PER_FRAME; step++) {
+            for (let step = 0; step < SUBSTEPS_PER_FRAME; step += stepsPerPass) {
               const velocityPass = encoder.beginComputePass({
                 label: `velocity-${step}`,
-                ...(querySet && (step === 0 || (fused && step === SUBSTEPS_PER_FRAME - 1)) ? { timestampWrites: {
+                ...(querySet && (step === 0 || (fused && step === SUBSTEPS_PER_FRAME - stepsPerPass)) ? { timestampWrites: {
                   querySet, ...(step === 0 ? { beginningOfPassWriteIndex: 0 } : {}),
-                  ...(fused && step === SUBSTEPS_PER_FRAME - 1 ? { endOfPassWriteIndex: 1 } : {}),
+                  ...(fused && step === SUBSTEPS_PER_FRAME - stepsPerPass ? { endOfPassWriteIndex: 1 } : {}),
                 } } : {}),
               });
               velocityPass.setPipeline(setup.velocityPipeline);
               velocityPass.setBindGroup(0, setup.bindings[current].velocity);
-              velocityPass.dispatchWorkgroups(Math.ceil(dispatchWidth / WORKGROUP_SIZE), Math.ceil(height / WORKGROUP_SIZE));
+              velocityPass.dispatchWorkgroups(Math.ceil((temporal ? width : dispatchWidth) / WORKGROUP_SIZE), Math.ceil(height / WORKGROUP_SIZE), temporal ? components : 1);
               velocityPass.end();
               if (fused) { current = current === 0 ? 1 : 0; continue; }
               // A separate pass ensures all updated velocities are visible to pressure.

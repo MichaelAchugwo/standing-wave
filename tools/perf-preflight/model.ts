@@ -16,6 +16,24 @@ export function initialState(config: FieldConfig): FieldState {
   return state;
 }
 
+/** Fixed broadband input catches component mixing and high-frequency/edge errors. */
+export function validationState(config: FieldConfig): FieldState {
+  const state = initialState(config);
+  const lanes = config.components === 1 ? 1 : 4;
+  let seed = 0x4a73bc91;
+  const sample = () => {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    return ((seed >>> 0) / 0x1_0000_0000 - 0.5) * 0.4;
+  };
+  for (let y = 0; y < config.height; y++) for (let x = 0; x < config.width; x++) for (let k = 0; k < config.components; k++) {
+    const i = (y * config.width + x) * lanes + k;
+    state.p[i] = sample();
+    state.vx[i] = x + 1 < config.width ? sample() : 0;
+    state.vy[i] = y + 1 < config.height ? sample() : 0;
+  }
+  return state;
+}
+
 export function cpuSteps(config: FieldConfig, input: FieldState, steps: number): FieldState {
   const { width, height, components } = config;
   const lanes = components === 1 ? 1 : 4;
