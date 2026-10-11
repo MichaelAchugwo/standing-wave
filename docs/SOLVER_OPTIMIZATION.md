@@ -116,3 +116,15 @@ This tests whether avoiding preservation of dead attachment contents helps the m
 The preceding Android temporal quick test with shader specialization at `fc5cb29` reached only **52.7 batches/s, p95 20.6 ms** (`temporal-specialized-android-quick.json`), despite passing numerical checks and cleanup. Specialization did not establish an improvement over the earlier temporal result; device/session variation is also uncontrolled. It remains a failed measurement, not a sustained pass.
 
 Candidate 5 local WebGL checks passed for both scalar and three-component states on `temporal` and `packed`: zero broadband oracle error after 1,008 steps, finite/nonzero full-grid state and empty browser audits. These ran on Microsoft Basic Render Driver (software), not phone hardware. Reports: `temporal-discard-local.json` and `packed-discard-local.json`. Lint, strict TypeScript and all 77 unit tests passed.
+
+
+## Candidate 6: bounded asynchronous completion polling
+
+Optimized WebGL kernels use `scheduler.postTask` with a **minimum 1 ms delay** and `user-visible` priority when available. Unsupported browsers and the original baseline retain the previous timer path. This avoids the [HTML nested-timer 4 ms minimum](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers) without busy-waiting, blocking the main thread or accumulating unbounded GPU work. [The scheduling specification](https://wicg.github.io/scheduling-apis/#dom-schedulerposttaskoptions-delay) defines the delayed task; actual execution can still be later.
+
+The same `fenceSync`/`clientWaitSync` success condition proves completion, one batch remains in flight, and completion time still includes submission, GPU execution and scheduling. No estimated or subtracted overhead is used in acceptance. This is host synchronization optimization, not evidence of faster GPU arithmetic. Metadata distinguishes the polling method, so these results cannot be attributed solely to shader changes. Full-game input/audio responsiveness and power consumption remain to be measured.
+
+
+The discard-only Android diagnostic at clean source `01429cf` reached **63.0 batches/s, p95 16.9 ms**: throughput passed but the unchanged latency limit failed (`temporal-discard-android-quick.json`). Broadband relative error was approximately `2.0e-6`, below the unchanged `1e-4` threshold; cleanup was confirmed. This single quick run does not isolate a causal speedup from session/device variation.
+
+The scheduler revision passed strict TypeScript/lint and both local WebGL component cases with zero broadband oracle error and empty browser audits (`temporal-scheduled-local.json`, software renderer). Its phone sustained measurement is next; no pass is inferred from the new polling API.

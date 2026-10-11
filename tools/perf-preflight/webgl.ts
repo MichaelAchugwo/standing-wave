@@ -6,6 +6,7 @@ type State = { p: Float32Array; vx: Float32Array; vy: Float32Array };
 type Timing = { submitMs: number; completionMs: number; gpuMs: number | null };
 type TimerExtension = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
 type TextureState = { p: WebGLTexture; vx: WebGLTexture; vy: WebGLTexture };
+type TaskScheduler = { postTask(callback: () => void, options: { delay: number; priority: 'user-visible' }): Promise<void> };
 const SUBSTEPS = 14;
 const TIMEOUT_MS = 15_000;
 
@@ -14,6 +15,8 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
   const packed = config.kernel === 'temporal-packed' || config.kernel === 'packed';
   const temporal = config.kernel === 'temporal' || config.kernel === 'temporal-packed';
   const fused = config.kernel === 'fused' || temporal || packed;
+  const scheduler = (globalThis as typeof globalThis & { scheduler?: TaskScheduler }).scheduler;
+  const scheduledPolling = fused && typeof scheduler?.postTask === 'function';
   const stepsPerPass = temporal ? 2 : 1;
   const lanes = components === 1 ? 1 : 4;
   const textureLanes = packed ? 4 : fused ? 1 : lanes;
@@ -70,7 +73,10 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       if (result === gl.ALREADY_SIGNALED || result === gl.CONDITION_SATISFIED) return;
       if (result === gl.WAIT_FAILED) throw new Error('WebGL GPU completion fence failed.');
       if (performance.now() >= deadline) throw new Error(`WebGL GPU completion exceeded ${TIMEOUT_MS} ms.`);
-      await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+      // Delayed tasks yield to input/rendering without nested timers' 4 ms floor.
+      // The fence, not this delay, remains the authority for completed GPU work.
+      if (scheduledPolling) await scheduler!.postTask(() => {}, { delay: 1, priority: 'user-visible' });
+      else await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
     }
   }
   async function finishSubmittedWork() {
@@ -103,6 +109,7 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       kernel: config.kernel ?? 'baseline', textureWidth, stepsPerPass, storageLayout: packed ? 'p/vx/vy/zero vectors in component planes' : fused ? 'scalar component planes' : 'padded component vectors',
       compileTimeGridAndLambda: fused,
       discardOverwrittenDestination: fused,
+      completionPolling: scheduledPolling ? 'scheduler.postTask, minimum 1 ms delay' : 'setTimeout(0), browser nested-timer clamping',
       timerQueryAvailable: timer !== null, completionMethod: 'fenceSync/clientWaitSync with asynchronous polling',
       substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * (fused ? 1 : 2) / stepsPerPass, renderTargetsInVelocityPass: packed ? 1 : fused ? 3 : 2,
       maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)),
