@@ -53,6 +53,8 @@ npm run bench:serve
 
 Open `http://127.0.0.1:4175`. For a cloud phone, serve the unchanged static artifact through a trusted HTTPS origin/private tunnel and verify the page's secure context. For an owned Android phone, USB port forwarding can expose the host server as phone localhost. Provider limits and device instructions are in [REAL_DEVICE_TESTING.md](REAL_DEVICE_TESTING.md).
 
+The [Sauce runbook](../tools/sauce/README.md) documents the installed private HTTPS/tunnel workflow and the separate real-phone WebDriver adapter. That adapter does not inherit the Colab runner's NVIDIA-only hardware classification.
+
 The page offers **Backend**, **Components**, **Duration**, an actual device/provider/OS label, **Run selected workload**, **Stop after this GPU batch**, and **Download report**. Export the JSON before ending a remote session. The download is named `standing-wave-gpu-preflight.json`; preserve it with the tested device identity. `window.preflightReport()` exposes the current report for an automation adapter when browser downloads cannot be retrieved.
 
 Builds include `build-info.json`: Git revision/dirty state, Node version, benchmark source hashes, built asset hashes and aggregate fingerprints. The page requires and includes this provenance in its exported report, including manual phone exports. The CLI additionally rejects stale or modified builds, serves the verified bytes and records their digests, then checks that the browser's reported build information matches. Rebuild after changing benchmark source or Git HEAD. Preserve the complete static build, including its manifest; do not serve an old page under a new revision label. Manual hosting still needs verification that it serves the intended unchanged artifact.

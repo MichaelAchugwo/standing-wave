@@ -1,0 +1,217 @@
+# Private Sauce Labs phone testing
+
+This workflow serves the standalone GPU preflight from this Windows host to physical Sauce Labs phones. It uses a private Sauce Connect tunnel; it does not publish a website or deploy the repository. Benchmark definitions, durations and interpretation are in [PERFORMANCE_PREFLIGHT.md](../../docs/PERFORMANCE_PREFLIGHT.md). Device selection and provider limitations are in [REAL_DEVICE_TESTING.md](../../docs/REAL_DEVICE_TESTING.md).
+
+Setup checked **2026-10-11**: the selected account region is `eu-central-1`; tunnel readiness returned HTTP 200, the HTTPS build manifest was retrieved through the restricted local proxy with an explicit trusted certificate, and a CONNECT request to port 8032 was rejected with HTTP 403. These checks establish connectivity and the local port restriction. They do not establish a phone adapter, measured phone performance, or full-game acceptance. Dated phone outcomes belong in [PROGRESS.md](../../docs/PROGRESS.md).
+
+## Files and network boundaries
+
+| File | Purpose |
+| --- | --- |
+| `connect-account.ps1` | Interactive hidden-key prompt, authenticated read-only inventory check, Windows DPAPI credential storage. |
+| `serve.mjs` | Validates and freezes the benchmark build, serves HTTPS on loopback, and provides an exact-destination CONNECT proxy. |
+| `start-tunnel.ps1` | Loads the local credential, starts Sauce Connect with restricted routing, and removes credential environment variables on exit. |
+| `run-phone.ps1` / `run-phone.mjs` | Automated physical-phone runner; see its status and commands below. |
+
+The request path is:
+
+```text
+Physical phone browser on Sauce Labs
+  → private Sauce Connect tunnel, standing-wave-preflight
+  → local CONNECT proxy, 127.0.0.1:8033
+  → HTTPS benchmark server, 127.0.0.1:8443
+```
+
+Only `benchmark.standing-wave.test` is selected for tunneling and TLS re-signing. The local proxy accepts exactly `CONNECT benchmark.standing-wave.test:8443` and connects to the fixed loopback port 8443. Other CONNECT destinations and ordinary HTTP proxy requests are denied. The HTTPS server accepts only GET/HEAD for the expected Host header and files in its frozen verified-build map. It does not serve the working tree, private directory or arbitrary paths. The Sauce readiness API separately listens on `127.0.0.1:8032`.
+
+**Keep `--proxy-localhost allow` with the configured upstream proxy. Do not change it to `direct`.** `direct` bypasses the upstream restriction for localhost. Domain allowlists alone do not restrict ports; the exact-destination proxy prevents the custom loopback hostname from exposing another local service. These modes are defined in the [Sauce Connect CLI](https://docs.saucelabs.com/dev/cli/sauce-connect-5/run/); Sauce's [forwarder source](https://github.com/saucelabs/forwarder/blob/main/http_proxy.go) matches domain rules using the request hostname.
+
+## Prerequisites and local private files
+
+Run commands from the repository root in **PowerShell 7 (`pwsh`) on Windows**. The automated wrapper uses modern .NET process argument/environment APIs and is not a Windows PowerShell 5.1 script. Use the repository's Node **24.19.x**, npm **11.17.x**, and lockfile. `node`, `npm`, `openssl` and `curl.exe` must be discoverable in the shell where their commands run. OpenSSL is needed only to create/renew the local certificate. This host currently has Node under `C:\Program Files\nodejs` and OpenSSL under the installed Git tools; a newly opened shell must have the corresponding executable directories on PATH. Do not assume an executable found in an earlier shell is available in a background process.
+
+```powershell
+Get-Command pwsh, node, npm, openssl, curl.exe
+node --version
+npm --version
+openssl version
+```
+
+Private files live under `%LOCALAPPDATA%\StandingWave\SauceLabs`, outside Git:
+
+| Path relative to that directory | Contents |
+| --- | --- |
+| `credential.clixml` | Username and a Windows DPAPI-encrypted access key, bound to the creating Windows user/machine. |
+| `profile.json` | Selected API region and connection timestamp. |
+| `benchmark.key` / `benchmark.pem` | Private TLS key and short-lived local certificate. |
+| `tools\sauce-connect.exe` | Pinned Sauce Connect executable. |
+
+Do not copy the credential to another machine or print/decrypt it for diagnostics. Reconnect interactively on the destination instead. Windows DPAPI storage is not a portable credential format.
+
+## One-time setup or certificate renewal
+
+Skip already completed steps on this host. Stop the owned server/tunnel before replacing its executable or certificate.
+
+### Install the pinned Sauce Connect binary
+
+The tested Windows x86_64 version is **5.5.3**. Its ZIP SHA-256 is:
+
+```text
+86b58a2ff46fe709ea1953f7ceca2d451744b723cf0d7eb92d323042290de88c
+```
+
+The URL and digest come from Sauce's [download table](https://docs.saucelabs.com/secure-connections/sauce-connect-5/installation/) and [5.5.3 checksum manifest](https://saucelabs.com/downloads/sauce-connect/5.5.3/checksums). Keep this version explicit when reproducing the run:
+
+```powershell
+$saucePrivateDir = Join-Path $env:LOCALAPPDATA 'StandingWave\SauceLabs'
+$sauceToolDir = Join-Path $saucePrivateDir 'tools'
+$sauceZip = Join-Path $saucePrivateDir 'sauce-connect-5.5.3_windows.x86_64.zip'
+$null = New-Item -ItemType Directory -Path $sauceToolDir -Force
+Invoke-WebRequest -Uri 'https://saucelabs.com/downloads/sauce-connect/5.5.3/sauce-connect-5.5.3_windows.x86_64.zip' -OutFile $sauceZip -TimeoutSec 120
+if ((Get-FileHash -LiteralPath $sauceZip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '86b58a2ff46fe709ea1953f7ceca2d451744b723cf0d7eb92d323042290de88c') {
+    throw 'Sauce Connect ZIP checksum mismatch.'
+}
+Expand-Archive -LiteralPath $sauceZip -DestinationPath $sauceToolDir -Force
+& (Join-Path $sauceToolDir 'sauce-connect.exe') --version
+```
+
+Use `sauce-connect.exe` explicitly. Windows already has an unrelated `sc` command; this workflow does not redefine it. See [Sauce's Windows installation guide](https://docs.saucelabs.com/secure-connections/sauce-connect-5/installation/windows/).
+
+### Local hostname and certificate
+
+The host's Windows hosts file, `%SystemRoot%\System32\drivers\etc\hosts`, needs this one entry, added with an elevated editor while preserving existing entries:
+
+```text
+127.0.0.1 benchmark.standing-wave.test
+```
+
+Use the custom hostname on the phone. Phone localhost refers to the phone itself; Sauce documents the [custom-hostname workaround for physical devices](https://docs.saucelabs.com/secure-connections/sauce-connect-5/guides/localhost-proxying/).
+
+Create a seven-day self-signed certificate containing the hostname as a DNS subject alternative name. This command creates a new unencrypted server key for unattended local serving; keep both files in the private directory. Run it only when initially provisioning or deliberately renewing the stopped service:
+
+```powershell
+$saucePrivateDir = Join-Path $env:LOCALAPPDATA 'StandingWave\SauceLabs'
+$null = New-Item -ItemType Directory -Path $saucePrivateDir -Force
+openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 7 `
+  -keyout (Join-Path $saucePrivateDir 'benchmark.key') `
+  -out (Join-Path $saucePrivateDir 'benchmark.pem') `
+  -subj '/CN=benchmark.standing-wave.test' `
+  -addext 'subjectAltName=DNS:benchmark.standing-wave.test'
+if ($LASTEXITCODE -ne 0) { throw 'Certificate creation failed.' }
+```
+
+The certificate is supplied to Sauce Connect's `--cacert-file`, which adds trust to that client alongside its normal roots. **Do not install it in the operating system's trust store.** Sauce Connect re-signs the selected origin for the cloud browser. Verify secure context inside the actual phone page; a healthy tunnel or clicking past a certificate warning is not sufficient WebGPU evidence. Renew expired certificates and restart both local processes.
+
+### Connect the account interactively
+
+```powershell
+& .\tools\sauce\connect-account.ps1
+```
+
+Find the username and access key in Sauce's account settings. Enter the key only into the hidden prompt. Choose the region shown by the dashboard; this account uses **`eu-central-1`**, even though the helper's blank-input default is `us-west-1`. The helper sends an authenticated GET to the inventory endpoint before saving. It does not create a phone session.
+
+The API region is `eu-central-1`; Sauce Connect's corresponding CLI region is `eu-central`. The tunnel helper performs this conversion. API and WebDriver traffic must use the same account region. See [data-center endpoints](https://docs.saucelabs.com/basics/data-center-endpoints/).
+
+## Build, serve and connect
+
+Build the standalone page with the installed pinned dependencies:
+
+```powershell
+npm run bench:build
+```
+
+This produces `artifacts/perf-preflight/dist/`, including `build-info.json`. The manifest records source and output fingerprints. The server refuses a stale/modified build and freezes verified bytes at startup. Rebuild and restart the server after changing the benchmark or Git HEAD; editing files while it runs does not update its frozen page.
+
+In one terminal, start the HTTPS server and exact-port proxy:
+
+```powershell
+$env:SW_SAUCE_PRIVATE_DIR = Join-Path $env:LOCALAPPDATA 'StandingWave\SauceLabs'
+node .\tools\sauce\serve.mjs
+```
+
+In a second terminal, start the private tunnel:
+
+```powershell
+& .\tools\sauce\start-tunnel.ps1
+```
+
+The access key is passed through the child process environment, never as a command argument. HTTP logging is disabled. Do not enable verbose/header logging or dump child-process environments while credentials are loaded. The helper removes its credential environment variables in `finally`.
+
+Check readiness locally; a quiet terminal is expected at the configured error-only log level:
+
+```powershell
+curl.exe --silent --show-error --max-time 10 --output NUL --write-out '%{http_code}' 'http://127.0.0.1:8032/readyz'
+```
+
+Wait for HTTP **200** before allocating a phone. HTTP 503 means the tunnel is not ready. This is the documented [readiness endpoint](https://docs.saucelabs.com/secure-connections/sauce-connect-5/guides/readiness-checks/).
+
+A local transport check through the exact same upstream proxy, with explicit certificate verification, is:
+
+```powershell
+$saucePrivateDir = Join-Path $env:LOCALAPPDATA 'StandingWave\SauceLabs'
+curl.exe --silent --show-error --fail --max-time 15 --noproxy '' `
+  --proxy 'http://127.0.0.1:8033' --cacert (Join-Path $saucePrivateDir 'benchmark.pem') `
+  'https://benchmark.standing-wave.test:8443/build-info.json'
+```
+
+Do not substitute `--insecure`. As a restriction check, the same proxy must reject CONNECT to `benchmark.standing-wave.test:8032`; do not weaken the filter to make that request succeed. These are local transport checks, separate from the phone's origin/adapter checks.
+
+## Manual physical-phone session
+
+In Sauce's **Live → Cross Browser → Mobile Real**, select a trial-eligible physical phone and the `standing-wave-preflight` tunnel. Use:
+
+```text
+https://benchmark.standing-wave.test:8443/
+```
+
+Choose an actual current-midrange Android/Chrome or iPhone/Safari combination and record its model, OS and browser. An available flagship, emulator or older trial phone does not silently become the required target. Review remaining minutes and trial eligibility before starting. These controls are described in the [official live-browser workflow](https://docs.saucelabs.com/web-apps/live-testing/live-cross-browser-testing/).
+
+Start with Quick diagnostic and confirm the report is retrievable. Check the actual page's secure context, backend/adapter evidence and successful compute/draw/readback. Then select standard duration. One backend and one component-count choice takes **3.5 timed minutes**; both backends with three components take **7 minutes**; the full four-case matrix takes **14 minutes**, plus setup/export. Sauce's real-device trial manual sessions have a ten-minute limit, so split selections while preserving each standard case's three runs of 10 seconds warm-up plus 60 seconds measurement. Provider terms and supporting sources are in [REAL_DEVICE_TESTING.md](../../docs/REAL_DEVICE_TESTING.md).
+
+Keep the page visible and avoid changing device settings mid-run. Export **Download report** before ending the session; where browser downloads cannot be retrieved, the automated helper can read `window.preflightReport()`. Save device-side timing evidence rather than judging the remote video. A quick/partial result cannot replace standard-duration evidence.
+
+## Automated phone helper
+
+The helper is implemented; successful physical-phone execution remains pending in this setup guide. It uses the remote Appium browser endpoint, not the repository's local Chromium/Playwright runner. Do not infer a completed phone test from helper installation or tunnel readiness. Run it only after confirming the selected device is trial-eligible and the tunnel is ready.
+
+Choose one exact device ID from this region's inventory, replacing the placeholder below. Default mode is **quick**, with both backends and both component counts:
+
+```powershell
+pwsh -NoProfile -File .\tools\sauce\run-phone.ps1 `
+  --device=ACTUAL_DEVICE_ID_FROM_THIS_REGION `
+  --out=artifacts/perf-preflight/sauce-phone-quick.json
+```
+
+After checking the quick evidence, a standard three-component run on both backends requests seven timed minutes:
+
+```powershell
+pwsh -NoProfile -File .\tools\sauce\run-phone.ps1 `
+  --device=ACTUAL_DEVICE_ID_FROM_THIS_REGION --standard `
+  --components=3 --backends=webgpu,webgl2 `
+  --out=artifacts/perf-preflight/sauce-phone-three-standard.json
+```
+
+Use `--backends=webgpu` or `--backends=webgl2` for a single 3.5-minute standard case. Standard mode defaults to three components; quick mode defaults to one and three. `--platform=Android` or `--platform=iOS` optionally checks that the requested platform agrees with the catalog. `--manifest=...` overrides the expected manifest location, which otherwise is `artifacts/perf-preflight/dist/build-info.json`. Use distinct output filenames for each phone, build and workload to avoid replacing evidence.
+
+The wrapper loads the DPAPI credential into only the Node child's environment. The runner validates the exact catalog ID and chooses Chrome/UiAutomator2 for Android or Safari/XCUITest for iOS, with `sauce:options.tunnelName`. It requires the fixed HTTPS origin, visible page and secure context, preserves actual device/backend metadata, and compares the returned build manifest with the expected local manifest. The phone report remains authoritative for whether an adapter and actual GPU workload succeeded. See [Appium real devices](https://docs.saucelabs.com/mobile-apps/automated-testing/appium/real-devices/) and [capability reference](https://docs.saucelabs.com/dev/test-configuration-options/).
+
+The script bounds work to **ten minutes wall time**, reserving 30 seconds for cleanup, and rejects requested workloads above 480 nominal timed seconds before allocating. Therefore the 14-minute matrix must be split. Device allocation, navigation, compilation and export consume the same wall budget; seven timed minutes are not a promise of completion if setup is slow. Compact progress is polled every 15 seconds. GPU timings are measured inside the phone; polling latency is not substituted for them.
+
+The output records build matching, case outcomes and cleanup status. `completed`/exit 0 means the requested cases executed and passed their small correctness check with matching provenance; it does **not** assert `bareBudgetMet`. Exit 2 records an incomplete/unavailable case or evidence mismatch; other errors return failure. The runner targets its owned session for DELETE in `finally`, including interrupted/failed runs. Check `cleanup.confirmed`. If allocation times out without returning a session ID, the outcome can be unknown and the helper cannot safely target deletion; inspect this account's test dashboard and end the identifiable owned session before retrying. Do not assume a killed process closed the cloud device.
+
+## Evidence, scope and teardown
+
+Keep raw benchmark reports and setup logs in ignored `artifacts/` subdirectories. Record exact source/build fingerprints, selected phone identity, OS/browser/backend, secure context, selected cases, actual measured durations, failures and instrumentation. Exclude access keys, Authorization headers, credential files, cookies, session dumps and signed artifact URLs. Sanitize any provider capability response before retaining it.
+
+An execution status of `measured` or a successful automation exit does not mean `bareBudgetMet` passed. Inspect the data. Even a passing bare solver does not pass the full game's R3/T2 gates: materials, absorbing boundaries, sources, sensors, drawing, audio, gameplay and complete touch/lifecycle behavior are omitted. The full PC and phone contract remains **60 fps with p95 ≤16.7 ms** and unchanged physics.
+
+After exporting evidence:
+
+1. End the owned phone session in Sauce, or let the automated helper delete that exact session. Confirm it is no longer running; closing a browser tab is not a reliable substitute.
+2. Stop the tunnel with Ctrl+C in its terminal, then stop the local server/proxy with Ctrl+C in theirs.
+3. For background launches, use the recorded ownership metadata in `artifacts/sauce/processes.json`. Its `tunnel` and `server` fields hold process IDs. Verify each PID still belongs to this launch before stopping it, because PIDs can be reused. The tunnel ID may refer to its PowerShell launcher; identify and stop only its corresponding Sauce Connect child if necessary. Never kill all Node, PowerShell or Sauce processes.
+4. Confirm this tunnel is absent/offline in Sauce and the owned listeners on 8032, 8033 and 8443 have closed. Record remaining trial minutes where available.
+
+The current background-launch metadata is an ignored local artifact, not a reusable list of fixed PIDs. Foreground commands above do not create it automatically. A future launcher must record its own returned process IDs and must not overwrite another active launch's metadata.
+
+The encrypted credential can remain locally for subsequent authorized tests. To disconnect permanently, revoke the access key in Sauce and remove only the known private credential/profile files. Remove the single hosts entry and local certificate/key when this workflow is no longer needed, preserving unrelated hosts entries and files. This workflow installs no operating-system trust certificate to remove.

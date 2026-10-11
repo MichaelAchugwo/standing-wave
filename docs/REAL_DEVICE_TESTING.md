@@ -63,6 +63,8 @@ BrowserStack iOS supports `page.evaluate()`, but allows only one page/context pe
 
 For Sauce, use **Live → Cross Browser → Mobile Real**, select a physical device and enter the benchmark URL. Appium mobile-web capabilities use Chrome on Android and Safari on iOS; native-app uploads and their instrumentation features are separate. [Live browser workflow](https://docs.saucelabs.com/web-apps/live-testing/live-cross-browser-testing/), [browser capabilities](https://docs.saucelabs.com/dev/test-configuration-options/index.html)
 
+The repository now includes a [Sauce operator runbook](../tools/sauce/README.md), interactive encrypted account setup, a benchmark-only HTTPS server and a restricted private tunnel. The WebDriver helper retrieves device-side reports directly. Installation and successful tunnel connection do not establish a phone result; dated outcomes remain in PROGRESS and the performance record.
+
 Provider app features must not be generalized to browser games:
 
 - Sauce's audio-capture documentation explicitly excludes **Android website audio testing**, despite supporting native Android app audio. It cannot by itself close our Android audible-quality gate. [Audio scope](https://docs.saucelabs.com/mobile-apps/features/audio-capture/)

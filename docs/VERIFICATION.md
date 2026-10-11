@@ -99,3 +99,9 @@ The hardware browser profile requires NVIDIA metadata, a non-fallback WebGPU ada
 Keep the archive checksum, per-file manifest, exact source commit, browser/driver/toolchain versions and source-cleanliness result. Store raw logs, screenshots and traces under ignored `artifacts/colab/`, with a concise sanitized result record in Git. Never archive account credentials, CLI sessions, proxy details or arbitrary environment dumps. Release only the test runtime and compare the remaining assignments with the pre-test inventory.
 
 Colab is additional Linux/NVIDIA functional coverage. It cannot satisfy representative PC performance, physical Android Chrome or iPhone Safari acceptance, audible quality, or thermal and lifecycle measurements. Future solver/campaign/performance tests must be implemented before the runner can execute them; uploading the current project does not manufacture that coverage.
+
+## Early feasibility evidence
+
+The separate [performance preflight](PERFORMANCE_PREFLIGHT.md) exists to investigate throughput before M1 layout choices. Its command's success means the selected measurements completed with numerical/device checks and valid evidence; it does not mean the 16.7 ms budget was met. Inspect each trial's timing and `bareBudgetMet`. Short diagnostics cannot substitute for the standard three warm-up/measurement runs.
+
+The preflight uses homogeneous rigid boundaries and omits the full pipeline. Its small-grid oracle, actual GPU dispatch/readback, source/asset fingerprints and per-trial device metadata are retained independently of the release ledger. Even a real-phone preflight pass cannot complete R1/R2/R3, touch acceptance or T2. Record unavailable paths and provider restrictions, and preserve the distinction between the tested trial phones and the required representative phone class.

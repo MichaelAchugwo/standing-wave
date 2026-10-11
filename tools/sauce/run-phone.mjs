@@ -1,0 +1,234 @@
+// Standalone W3C/Appium runner. Credentials and session IDs remain in memory only.
+/* global window, document, location, navigator, AbortController, AbortSignal, fetch */
+import process from 'node:process';
+import console from 'node:console';
+import { Buffer } from 'node:buffer';
+import { URL } from 'node:url';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const BENCHMARK_URL = 'https://benchmark.standing-wave.test:8443/';
+const MAX_WALL_MS = 10 * 60_000;
+const CLEANUP_RESERVE_MS = 30_000;
+const POLL_MS = 15_000;
+const startedAt = new Date();
+const deadline = Date.now() + MAX_WALL_MS;
+const stop = new AbortController();
+const secrets = [process.env.SAUCE_USERNAME, process.env.SAUCE_ACCESS_KEY].filter(Boolean);
+let ownedSession;
+let creationAttempted = false;
+let finalReport;
+let output;
+let authorization;
+let endpoint;
+let reportFetched = false;
+let exitCode = 1;
+
+function redact(value) {
+  let text = String(value);
+  for (const secret of secrets) text = text.split(secret).join('[redacted]');
+  return text.replace(/Basic\s+[A-Za-z0-9+/=]+/gi, 'Basic [redacted]')
+    .replace(/((?:access.?key|authorization|password|token)\s*[=:]\s*)[^\s,;}]+/gi, '$1[redacted]');
+}
+function errorText(error) { return redact(error instanceof Error ? error.message : error).slice(0, 1500); }
+function safeObject(value) {
+  if (typeof value === 'string') return redact(value);
+  if (Array.isArray(value)) return value.map(safeObject);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, safeObject(item)]));
+  return value;
+}
+function log(value) { console.log(JSON.stringify(safeObject(value))); }
+function parseArgs() {
+  const result = {};
+  const known = new Set(['device', 'platform', 'standard', 'quick', 'components', 'backends', 'out', 'manifest']);
+  for (let index = 2; index < process.argv.length; index++) {
+    const argument = process.argv[index];
+    if (!argument.startsWith('--')) throw new Error('Use named --device, --components, --backends and --out arguments.');
+    const separator = argument.indexOf('=');
+    const key = argument.slice(2, separator < 0 ? undefined : separator);
+    if (!known.has(key) || result[key] !== undefined) throw new Error(`Unknown or repeated runner argument: ${key}.`);
+    if (key === 'standard' || key === 'quick') result[key] = true;
+    else {
+      const value = separator < 0 ? process.argv[++index] : argument.slice(separator + 1);
+      if (!value || value.startsWith('--')) throw new Error(`Missing value for --${key}.`);
+      result[key] = value;
+    }
+  }
+  return result;
+}
+function budget(timeoutMs, cleanup = false) {
+  if (cleanup) return timeoutMs;
+  const remaining = deadline - Date.now() - CLEANUP_RESERVE_MS;
+  if (remaining <= 0 || stop.signal.aborted) throw new Error('Phone benchmark stopped or reached its ten-minute wall limit.');
+  return Math.min(timeoutMs, remaining);
+}
+async function request(url, method, body, timeoutMs = 45_000, cleanup = false) {
+  const signal = cleanup ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([stop.signal, AbortSignal.timeout(budget(timeoutMs))]);
+  const response = await fetch(url, {
+    method, redirect: 'error', signal,
+    headers: { Authorization: authorization, 'Content-Type': 'application/json', Accept: 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  let payload;
+  try { payload = text ? JSON.parse(text) : {}; }
+  catch { throw new Error(`Sauce returned a non-JSON response (HTTP ${response.status}).`); }
+  if (!response.ok || payload.value?.error) {
+    const message = payload.value?.message ?? payload.message ?? `HTTP ${response.status}`;
+    throw new Error(`Sauce command failed (HTTP ${response.status}): ${redact(message).slice(0, 1000)}`);
+  }
+  return payload;
+}
+async function command(method, path, body, timeoutMs) {
+  if (!ownedSession) throw new Error('No owned WebDriver session is available.');
+  return (await request(`${endpoint}/session/${encodeURIComponent(ownedSession)}${path}`, method, body, timeoutMs)).value;
+}
+function execute(fn, args = []) { return command('POST', '/execute/sync', { script: `return (${fn.toString()}).apply(null, arguments);`, args }); }
+function identity(capabilities) {
+  const allowed = ['platformName', 'platformVersion', 'appium:platformVersion', 'browserName', 'browserVersion',
+    'deviceName', 'appium:deviceName', 'deviceModel', 'appium:deviceModel', 'deviceManufacturer',
+    'appium:deviceManufacturer', 'model', 'manufacturer', 'testobject_device_name', 'testobject_device', 'automationName', 'appium:automationName'];
+  return Object.fromEntries(allowed.filter((key) => ['string', 'number', 'boolean'].includes(typeof capabilities?.[key]))
+    .map((key) => [key, typeof capabilities[key] === 'string' ? redact(capabilities[key]).slice(0, 250) : capabilities[key]]));
+}
+function outcome(entry) {
+  if (entry.status === 'measured' && entry.validation?.passed === true) return { backend: entry.backend, components: entry.components, status: 'measured' };
+  const unavailable = /unavailable|no webgpu adapter|webgpu requires|EXT_color_buffer_float is required|not supported|missing.extension/i.test(String(entry.error ?? ''));
+  return { backend: entry.backend, components: entry.components, status: unavailable ? 'unavailable' : 'failed', error: errorText(entry.error ?? entry.status) };
+}
+async function fetchReport() {
+  if (reportFetched) return;
+  reportFetched = true;
+  const report = await execute(() => window.__standingWavePhoneRun?.result ?? window.preflightReport?.() ?? null);
+  if (report) finalReport.benchmark = report;
+}
+const onSignal = () => stop.abort(new Error('Interrupted'));
+process.on('SIGINT', onSignal);
+process.on('SIGTERM', onSignal);
+
+try {
+  const args = parseArgs();
+  if (!args.device || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,180}$/.test(args.device)) throw new Error('Provide one exact catalog device ID with --device.');
+  if (args.standard && args.quick) throw new Error('Choose either --quick or --standard.');
+  const region = process.env.SAUCE_REGION ?? 'eu-central-1';
+  if (!['eu-central-1', 'us-west-1'].includes(region)) throw new Error('SAUCE_REGION must be eu-central-1 or us-west-1.');
+  if (!process.env.SAUCE_USERNAME || !process.env.SAUCE_ACCESS_KEY) throw new Error('Sauce credentials are missing. Use the encrypted-credential PowerShell wrapper.');
+  authorization = `Basic ${Buffer.from(`${process.env.SAUCE_USERNAME}:${process.env.SAUCE_ACCESS_KEY}`).toString('base64')}`;
+  secrets.push(authorization, authorization.slice(6));
+  endpoint = `https://ondemand.${region}.saucelabs.com/wd/hub`;
+  const standard = args.standard === true;
+  const backends = String(args.backends ?? 'webgpu,webgl2').split(',');
+  const components = String(args.components ?? (standard ? '3' : '1,3')).split(',').map(Number);
+  if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
+    || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
+  const options = { backends, components, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device };
+  if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
+  output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
+  const expected = JSON.parse(await readFile(resolve(args.manifest ?? 'artifacts/perf-preflight/dist/build-info.json'), 'utf8'));
+  const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  if (expected.schemaVersion !== 1 || expected.assetFingerprint !== hash(expected.assets) || expected.source?.fingerprint !== hash(expected.source?.files)) throw new Error('Expected benchmark manifest is invalid; rebuild the benchmark.');
+  finalReport = { schemaVersion: 1, kind: 'sauce-real-phone-bare-solver', startedAt: startedAt.toISOString(),
+    requested: { region, deviceId: args.device, mode: standard ? 'standard' : 'quick', ...options },
+    benchmarkUrl: BENCHMARK_URL, expectedBuild: { commit: expected.source.commit, sourceFingerprint: expected.source.fingerprint, assetFingerprint: expected.assetFingerprint },
+    status: 'starting', cleanup: { attempted: false, confirmed: false } };
+  const catalogResponse = await request(`https://api.${region}.saucelabs.com/v1/rdc/devices`, 'GET');
+  const catalog = Array.isArray(catalogResponse) ? catalogResponse : catalogResponse.devices ?? catalogResponse.value;
+  if (!Array.isArray(catalog)) throw new Error('Sauce device catalog did not return a device list.');
+  const selected = catalog.find((entry) => entry.id === args.device);
+  if (!selected) throw new Error('The exact requested device ID is absent from this region’s catalog.');
+  const os = String(selected.os ?? selected.operatingSystem ?? selected.platformName ?? args.platform ?? '');
+  const platform = /android/i.test(os) ? 'Android' : /ios/i.test(os) ? 'iOS' : undefined;
+  if (!platform || (args.platform && args.platform.toLowerCase() !== platform.toLowerCase())) throw new Error('Catalog platform is unknown or conflicts with --platform.');
+  finalReport.device = { catalog: Object.fromEntries(['id', 'name', 'model', 'manufacturer', 'os', 'osVersion', 'operatingSystem', 'platformName', 'platformVersion']
+    .filter((key) => ['string', 'number', 'boolean'].includes(typeof selected[key])).map((key) => [key, selected[key]])) };
+  const capabilities = { platformName: platform, browserName: platform === 'Android' ? 'Chrome' : 'Safari',
+    acceptInsecureCerts: false, 'appium:deviceName': args.device,
+    'appium:automationName': platform === 'Android' ? 'UiAutomator2' : 'XCUITest', 'appium:newCommandTimeout': 90,
+    'sauce:options': { tunnelName: 'standing-wave-preflight', name: `Standing Wave bare solver ${platform} ${standard ? 'standard' : 'quick'}`, appiumVersion: 'stable', public: 'private' } };
+  log({ status: 'requesting-exact-device', device: args.device, platform, region, mode: finalReport.requested.mode });
+  creationAttempted = true;
+  const created = await request(`${endpoint}/session`, 'POST', { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, 180_000);
+  const sessionIdentifier = created.value?.sessionId ?? created.sessionId;
+  if (typeof sessionIdentifier !== 'string' || !sessionIdentifier) throw new Error('Session creation returned no usable session identifier.');
+  ownedSession = sessionIdentifier;
+  secrets.push(ownedSession);
+  if (created.value?.capabilities?.acceptInsecureCerts === true) throw new Error('Provider enabled insecure certificate acceptance despite the explicit false capability.');
+  finalReport.device.returned = identity(created.value?.capabilities ?? created.value ?? {});
+  await command('POST', '/timeouts', { implicit: 0, pageLoad: 60_000, script: 20_000 });
+  await command('POST', '/url', { url: BENCHMARK_URL }, 90_000);
+  let page;
+  const readinessDeadline = Math.min(Date.now() + 60_000, deadline - CLEANUP_RESERVE_MS);
+  do {
+    page = await execute(() => ({ readyState: document.readyState, secureContext: window.isSecureContext,
+      origin: location.origin, hasBenchmark: typeof window.runPreflight === 'function', visibility: document.visibilityState,
+      userAgent: navigator.userAgent, webgpuExposed: !!navigator.gpu }));
+    if (page?.hasBenchmark) break;
+    await sleep(2000, undefined, { signal: stop.signal });
+  } while (Date.now() < readinessDeadline);
+  finalReport.page = page;
+  if (!page?.secureContext || page.origin !== new URL(BENCHMARK_URL).origin || !page.hasBenchmark || page.visibility !== 'visible') throw new Error('The trusted HTTPS benchmark is not ready, visible, or in a secure context.');
+  await execute((runOptions) => {
+    window.__standingWavePhoneRun = { done: false };
+    Promise.resolve().then(() => window.runPreflight(runOptions)).then((result) => {
+      window.__standingWavePhoneRun.result = result; window.__standingWavePhoneRun.done = true;
+    }, (error) => { window.__standingWavePhoneRun.error = String(error); window.__standingWavePhoneRun.done = true; });
+    return { started: true };
+  }, [options]);
+  finalReport.status = 'running';
+  while (true) {
+    const progress = await execute(() => ({ done: window.__standingWavePhoneRun?.done === true,
+      error: window.__standingWavePhoneRun?.error ?? null, readyState: document.readyState,
+      visibility: document.visibilityState, status: document.getElementById('status')?.textContent ?? '',
+      cases: (window.preflightReport?.()?.cases ?? []).map((entry) => ({ backend: entry.backend, components: entry.components, status: entry.status,
+        trials: entry.trials.map((trial) => ({ run: trial.run, status: trial.status, frames: trial.samples?.length ?? 0 })) })) }));
+    log({ status: 'phone-progress', device: args.device, ...progress });
+    if (progress.done) {
+      await fetchReport();
+      if (progress.error) throw new Error(`Phone benchmark failed: ${redact(progress.error)}`);
+      break;
+    }
+    budget(POLL_MS);
+    await sleep(POLL_MS, undefined, { signal: stop.signal });
+  }
+  if (!finalReport.benchmark) throw new Error('The benchmark completed without a report.');
+  finalReport.buildMatches = JSON.stringify(finalReport.benchmark.buildInfo) === JSON.stringify(expected);
+  finalReport.caseOutcomes = finalReport.benchmark.cases.map(outcome);
+  const complete = finalReport.buildMatches && !finalReport.benchmark.canceled && !finalReport.benchmark.hiddenDuringRun
+    && finalReport.caseOutcomes.length === backends.length * components.length
+    && finalReport.caseOutcomes.every((entry) => entry.status === 'measured');
+  finalReport.status = complete ? 'completed' : 'incomplete-or-unavailable';
+  exitCode = complete ? 0 : 2;
+} catch (error) {
+  if (finalReport) { finalReport.status = 'failed'; finalReport.error = errorText(error); }
+  else log({ status: 'failed-before-session', error: errorText(error) });
+  exitCode = stop.signal.aborted ? 130 : 1;
+  if (ownedSession && !reportFetched && !stop.signal.aborted && Date.now() < deadline - CLEANUP_RESERVE_MS) {
+    try { await fetchReport(); } catch { /* The primary failure is retained; cleanup must proceed. */ }
+  }
+} finally {
+  if (ownedSession) {
+    if (finalReport) finalReport.cleanup.attempted = true;
+    try {
+      await request(`${endpoint}/session/${encodeURIComponent(ownedSession)}`, 'DELETE', undefined, Math.max(1000, Math.min(30_000, deadline - Date.now())), true);
+      if (finalReport) finalReport.cleanup.confirmed = true;
+    } catch (error) {
+      if (finalReport) finalReport.cleanup.error = errorText(error);
+      exitCode = 1;
+    }
+  } else if (finalReport && creationAttempted) {
+    finalReport.cleanup.note = 'No session identifier returned; deletion could not be targeted. Session creation outcome may be unknown.';
+  }
+  if (finalReport && output) {
+    finalReport.finishedAt = new Date().toISOString();
+    finalReport.wallMs = Date.now() - startedAt.getTime();
+    await mkdir(dirname(output), { recursive: true });
+    await writeFile(output, `${JSON.stringify(safeObject(finalReport), null, 2)}\n`);
+    log({ output, status: finalReport.status, buildMatches: finalReport.buildMatches ?? false,
+      device: finalReport.device, cases: finalReport.caseOutcomes ?? [], cleanup: finalReport.cleanup, error: finalReport.error });
+  }
+  authorization = undefined; ownedSession = undefined;
+  process.removeListener('SIGINT', onSignal); process.removeListener('SIGTERM', onSignal);
+  process.exitCode = exitCode;
+}
