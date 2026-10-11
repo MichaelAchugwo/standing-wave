@@ -187,3 +187,9 @@ The user requested repository initialization and GitHub creation, then explicitl
 Use repository-local Git author settings based on the authenticated GitHub profile and its ID-based GitHub noreply email. Do not alter global Git configuration. Ignore dependencies, builds, generated captures, test reports, local environment files and credential files. Preserve SPEC.md's original bytes with a path-specific Git attribute that disables line-ending conversion.
 
 This completes repository setup only. M0's tooling and verification work remain outstanding, and no public game deployment is implied.
+
+## D16 — Development host has no working hardware WebGPU path
+
+On 2026-10-11, live normal/headless Chrome 154.0.8037.99 tests returned no WebGPU adapter despite exposing the API. Chrome reported `webgpu: unavailable_software` and Microsoft Basic Render Driver. WebGL2 and float render-target support were available through the same software renderer. Windows separately identified the host as an OpenStack VM with only basic/remote display adapters.
+
+These are observed capability results, not solver or performance measurements. Treat WebGPU compute/parity as environment-unavailable on this host until its capabilities change. Use an appropriate GPU-backed machine for hardware correctness and Iris Xe/M1-class performance evidence. A software WebGL2 path can support functional investigation but cannot satisfy target hardware performance claims. See PROGRESS.md for test conditions and ignored local report locations.

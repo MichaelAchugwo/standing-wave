@@ -50,3 +50,19 @@
 **Checks:** reviewed the planned tracked files for credential/confidential-content indicators; no findings. Initial commit and remote synchronization are verified as the final steps of this setup task. No application tests exist yet.
 
 **Next:** resolve M0.1's verification contract and implement M0.3 onward when development is requested. Keep the review stops after M3 and M5.
+
+## 2026-10-11 — Live graphics capability verification
+
+**Request:** verify hardware-accelerated WebGPU in the current development environment.
+
+**Result:** hardware-accelerated WebGPU is unavailable in this environment under the tested default Chrome configuration.
+
+- Tested installed Chrome 154.0.8037.99 in both normal and headless mode with isolated temporary profiles and a loopback HTTP diagnostic page. Neither run used GPU-enabling, blocklist-bypass or software-renderer override flags.
+- Both runs reported a secure context and an exposed `navigator.gpu` API, but `navigator.gpu.requestAdapter()` returned `null`.
+- Chrome graphics diagnostics reported `webgpu: unavailable_software`, with Microsoft Basic Render Driver as the detected rendering device.
+- The planned four-value WebGPU compute/readback test could not run because no adapter was available. It is **environment unavailable**, not passed.
+- WebGL2 context creation and `EXT_color_buffer_float` succeeded, but the renderer was ANGLE over Microsoft Basic Render Driver (D3D11), a software path. This does not establish fallback solver correctness or target performance.
+- Independent Windows inventory identified an OpenStack virtual machine with basic/remote display adapters and no exposed Intel, AMD or NVIDIA GPU.
+- Raw local diagnostics and the temporary probe script are under ignored `artifacts/hardware-probe/`; they are not committed. The initial diagnostic launcher was adjusted for Chrome's relaunch behavior before the two successful capability runs.
+
+**Implication:** tooling, CPU physics and available software-rendered browser tests can proceed here. Hardware WebGPU validation and the target frame-rate gate require a GPU-backed environment. This check does not complete M0.5 or any physics, GPU parity or performance gate.
