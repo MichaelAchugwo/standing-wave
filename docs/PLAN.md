@@ -1,6 +1,6 @@
 # Standing Wave implementation plan
 
-Planning date: 2026-10-11. Status: **M0 foundation scope implemented and verified from a clean checkout; full release incomplete. Early phone measurements found the three-colour solver over budget. Next: investigate layout/pass cost before freezing M1 state; retain missing representative-device coverage.**
+Planning date: 2026-10-11. Status: **M0 foundation scope implemented and verified from a clean checkout; full release incomplete. The original three-colour phone layout was over budget; optimized iPhone WebGPU and Android WebGL2 now pass three sustained bare-fixture trials each on the tested trial phones. Keep M1 production layout provisional, preserve full physics, and retain missing full-pipeline and representative-device coverage.**
 
 This plan was prepared in response to the user's planning request, followed by authorization to initialize the private repository and start implementation using SwiftShader for testing. The user subsequently required the full game on both PC and phone; phone support is now part of the baseline. [SPEC.md](SPEC.md) remains an exact copy of the original attachment. [REQUIREMENTS.md](REQUIREMENTS.md) records authoritative user amendments, including those that supersede the original desktop-first and M8 phone scope. Proposed interpretations below do not independently amend either source. [DECISIONS.md](DECISIONS.md) contains reasoning, calculations, sources, and unresolved questions. [PROGRESS.md](PROGRESS.md) records what has actually been done.
 

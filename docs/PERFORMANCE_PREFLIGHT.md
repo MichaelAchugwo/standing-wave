@@ -1,12 +1,12 @@
 # Early GPU performance preflight
 
-Status on **2026-10-11**: the isolated benchmark is implemented under `tools/perf-preflight/`; sustained G4 and early physical Android/iPhone measurements are complete. All sustained three-colour phone trials missed the bare budget. See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for measurements, failures, source identity and cleanup. Representative target coverage and full-game performance acceptance remain incomplete.
+Status on **2026-10-11**: the isolated benchmark is implemented under `tools/perf-preflight/`; sustained G4 and early physical Android/iPhone measurements are complete. All original baseline three-colour phone trials missed the bare budget. Optimized iPhone WebGPU and Android WebGL2 now each pass three sustained trials on the tested phones. See [SOLVER_OPTIMIZATION.md](SOLVER_OPTIMIZATION.md) for current results. See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for measurements, failures, source identity and cleanup. Representative target coverage and full-game performance acceptance remain incomplete.
 
 Run this investigation **before committing to the M1 state layout**. It asks whether the proposed maximum grid and source-colour representation are plausible enough to justify the complete solver. The phone requirement remains the full game on current midrange Android Chrome and iPhone Safari at **60 fps with p95 frame time ≤16.7 ms**, with the same physics as PC. The independent desktop 1080p/Iris Xe/M1 requirement remains unchanged.
 
 ## What the fixture executes
 
-The table below describes the original selectable `baseline`. The new `--kernel=fused` candidate uses the same physical update with scalar component planes and fourteen passes; its derivation, validation and results are tracked in [SOLVER_OPTIMIZATION.md](SOLVER_OPTIMIZATION.md). Kernel selection is recorded in every new report.
+The table below describes the original selectable `baseline`. Selectable candidates `fused`, `temporal`, `temporal-packed` and `packed` preserve the physical update while changing storage, scheduling and passes. `packed` WebGPU and `temporal` WebGL2 are the sustained winners on the tested iPhone and Android respectively. Their derivations, validation and retained failures are tracked in [SOLVER_OPTIMIZATION.md](SOLVER_OPTIMIZATION.md). Kernel selection is recorded in every new report.
 
 The code is separate from the production acoustics implementation. `model.ts` provides a short Float32 reference, `webgpu.ts` executes WGSL compute, `webgl.ts` executes float-texture fragment passes, and `main.ts` drives validation, measurement and JSON export.
 
@@ -57,7 +57,7 @@ Open `http://127.0.0.1:4175`. For a cloud phone, use the verified direct WebDriv
 
 The [Sauce runbook](../tools/sauce/README.md) documents the installed private HTTPS/tunnel workflow and the separate real-phone WebDriver adapter. That adapter does not inherit the Colab runner's NVIDIA-only hardware classification.
 
-The page offers **Backend**, **Components**, **Duration**, an actual device/provider/OS label, **Run selected workload**, **Stop after this GPU batch**, and **Download report**. Export the JSON before ending a remote session. The download is named `standing-wave-gpu-preflight.json`; preserve it with the tested device identity. `window.preflightReport()` exposes the current report for an automation adapter when browser downloads cannot be retrieved.
+The page offers **Backend**, **Components**, **Kernel**, **Duration**, an actual device/provider/OS label, **Run selected workload**, **Stop after this GPU batch**, and **Download report**. Export the JSON before ending a remote session. The download is named `standing-wave-gpu-preflight.json`; preserve it with the tested device identity. `window.preflightReport()` exposes the current report for an automation adapter when browser downloads cannot be retrieved.
 
 Builds include `build-info.json`: Git revision/dirty state, Node version, benchmark source hashes, built asset hashes and aggregate fingerprints. The page requires and includes this provenance in its exported report, including manual phone exports. The CLI additionally rejects stale or modified builds, serves the verified bytes and records their digests, then checks that the browser's reported build information matches. Rebuild after changing benchmark source or Git HEAD. Preserve the complete static build, including its manifest; do not serve an old page under a new revision label. Manual hosting still needs verification that it serves the intended unchanged artifact.
 
@@ -105,7 +105,7 @@ The benchmark runs **uncapped sequential batches**, awaiting each GPU completion
 | --- | --- |
 | `submitMs` | CPU wall time issuing/encoding work through submission; it is not GPU execution time. |
 | `completionMs` | Wall time from that work's start until GPU completion is observed. It includes `submitMs`; do not add the two. WebGPU uses `queue.onSubmittedWorkDone`; WebGL uses a flushed fence and asynchronous polling, so scheduling/polling overhead is included. |
-| `gpuMs` | Optional GPU timing interval across the 28 passes. WebGPU requires timestamp-query support; WebGL rejects disjoint/invalid timer samples. Null means unavailable, not zero. |
+| `gpuMs` | Optional GPU timing interval across all passes (28 baseline, 14 one-step fused, or 7 two-step fused). WebGPU requires timestamp-query support; WebGL rejects disjoint/invalid timer samples. Null means unavailable, not zero. |
 | `completedFramesPerSecond` | Completed batches divided by the measured wall-time window. This includes per-batch bookkeeping and timing-readback overhead; it is not display FPS. Multiply by 14 for completed acoustic steps/s. |
 | `overBudgetBatches` | Number of observed `completionMs` samples above 16.7 ms. |
 | `bareBudgetMet` | This trial was not canceled/hidden, its completion p95 was ≤16.7 ms, and its measured batch throughput was ≥60/s. It is an exploratory result, not R3/T2 acceptance. |
@@ -128,7 +128,7 @@ Current outcome ledger:
 | --- | --- |
 | Colab hardware, standard matrix | G4: all 12 trials measured and met the bare budget; [dated evidence](PERFORMANCE_RESULTS.md). |
 | Representative PC target | **Pending** |
-| Android Chrome trial hardware | Galaxy S23 FE: scalar met the bare budget; three colours failed all three WebGL2 trials. No WebGPU adapter. Representative current-midrange selection remains open. |
-| iPhone Safari trial hardware | iPhone 15: three colours failed all three trials on each API. Scalar tested only in quick mode. Representative current-midrange selection remains open. |
+| Android Chrome trial hardware | Galaxy S23 FE: original three-colour WebGL2 baseline failed; optimized `temporal` WebGL2 passes three sustained trials at 73.2–74.7 batches/s and p95 14.4–15.4 ms. No WebGPU adapter in the baseline probe. Representative current-midrange selection remains open. |
+| iPhone Safari trial hardware | iPhone 15: original three-colour baseline failed on both APIs; optimized `packed` WebGPU passes three sustained trials at 72.5–72.8 batches/s and p95 16 ms. WebGL2 remains over budget; representative current-midrange selection remains open. |
 
 M2 must still implement and measure the complete pipeline. M7/T2 still requires all chapters, full touch controls, audio/lifecycle behavior, identical physics, and the unchanged target frame timing on actual representative phones. See [PLAN.md](PLAN.md), [REQUIREMENTS.md](REQUIREMENTS.md), and [VERIFICATION.md](VERIFICATION.md).

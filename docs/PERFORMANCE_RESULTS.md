@@ -1,5 +1,7 @@
 # Early GPU feasibility results — 2026-10-11
 
+Subsequent optimization results are recorded separately in [SOLVER_OPTIMIZATION.md](SOLVER_OPTIMIZATION.md), preserving all baseline measurements below.
+
 This record concerns the isolated [bare-solver preflight](PERFORMANCE_PREFLIGHT.md), before M1. It does not pass a release gate. The required PC/phone target remains **60 fps with p95 frame time ≤16.7 ms**, with full gameplay and identical physics on current midrange Android Chrome and iPhone Safari.
 
 ## Method and interpretation

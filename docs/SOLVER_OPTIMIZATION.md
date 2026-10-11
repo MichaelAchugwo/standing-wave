@@ -1,5 +1,8 @@
 # Solver optimization investigation — 2026-10-11
 
+
+**Measured outcome:** all six standard trials passed the unchanged bare-solver budget. The physical Galaxy S23 FE uses `temporal` WebGL2 (73.2–74.7 batches/s, p95 14.4–15.4 ms); iPhone 15 uses `packed` WebGPU (72.5–72.8 batches/s, p95 16 ms). Full-game 60 fps and the complete representative-device class remain unverified. Detailed candidate failures and audited sustained results follow.
+
 The user authorized optimization to meet the unchanged phone target, without reducing physics or gameplay. The [baseline results](PERFORMANCE_RESULTS.md) remain preserved. This work changes only the isolated preflight solver; the full materials/PML/source/sensor/render/audio/game pipeline is still required before game-performance acceptance.
 
 ## Candidate 1: fused update with scalar component planes
@@ -32,7 +35,7 @@ pwsh -NoProfile -File tools/sauce/run-phone.ps1 --device=iPhone_15_free --quick 
 
 Use `--standard` in place of `--quick` for the unchanged three 10-second warm-ups and 60-second measured trials. Run one phone session at a time. Preserve failures and cleanup, and compare completion p95 and completed batch throughput, not streamed video. A quick improvement is not sustained acceptance.
 
-Local first-candidate SwiftShader checks completed all four API/component cases with **zero oracle error after 1,008 steps**, finite/nonzero full-grid states, and empty browser console/page/network audits. Report: ignored `artifacts/perf-preflight/fused-first-local.json`, built from the development working tree. This proves local execution only.
+Local first-candidate software checks (SwiftShader WebGPU and Microsoft Basic Render Driver WebGL2) completed all four API/component cases with **zero oracle error after 1,008 steps**, finite/nonzero full-grid states, and empty browser console/page/network audits. Report: ignored `artifacts/perf-preflight/fused-first-local.json`, built from the development working tree. This proves local execution only.
 
 The Samsung Xclipse renderer is now recognized by the hardware classifier. Earlier `software: null` reports are preserved unchanged. The original two-pass implementation remains available for comparisons with the longer validation sequence.
 
@@ -89,7 +92,7 @@ The packed one-step WebGL source performs five vector texture fetches and one ve
 
 At clean source `fc5cb29`, iPhone 15 WebGPU reached **88.6 batches/s, completion p95 13 ms, GPU p95 11.425 ms** in quick mode. Its WebGL2 path reached **55.8 batches/s, p95 24 ms**. Android WebGL2 reached **37.9 batches/s, p95 33.2 ms**. All numerical checks and session cleanup passed. Reports: `packed-iphone-quick.json` and `packed-android-quick.json` under ignored `artifacts/perf-preflight/`.
 
-The 64-by-4 WebGPU workgroup is the strongest iPhone candidate so far. Android favors the scalar two-substep WebGL layout instead. These are backend-specific scheduling/storage choices with the same physical update, not different phone gameplay or physics targets. Sustained testing is in progress; quick results alone do not qualify either phone.
+The 64-by-4 WebGPU workgroup is the strongest iPhone candidate so far. Android favors the scalar two-substep WebGL layout instead. These are backend-specific scheduling/storage choices with the same physical update, not different phone gameplay or physics targets. Sustained results are recorded below; quick results alone do not qualify either phone.
 
 
 ### iPhone sustained result
@@ -127,4 +130,39 @@ The same `fenceSync`/`clientWaitSync` success condition proves completion, one b
 
 The discard-only Android diagnostic at clean source `01429cf` reached **63.0 batches/s, p95 16.9 ms**: throughput passed but the unchanged latency limit failed (`temporal-discard-android-quick.json`). Broadband relative error was approximately `2.0e-6`, below the unchanged `1e-4` threshold; cleanup was confirmed. This single quick run does not isolate a causal speedup from session/device variation.
 
-The scheduler revision passed strict TypeScript/lint and both local WebGL component cases with zero broadband oracle error and empty browser audits (`temporal-scheduled-local.json`, software renderer). Its phone sustained measurement is next; no pass is inferred from the new polling API.
+The scheduler revision passed strict TypeScript/lint and both local WebGL component cases with zero broadband oracle error and empty browser audits (`temporal-scheduled-local.json`, software renderer). Its subsequent sustained phone result is recorded below; no pass is inferred merely from the new polling API.
+
+
+The first candidate-6 Android standard allocation failed **before any benchmark ran**: Sauce selected Chrome 156.0.8078 but its Appium image had no compatible ChromeDriver. The retained failure is `temporal-scheduled-android-standard.json`; it contains no case measurements. The runner received no session identifier, so it could not target deletion. A read-only provider job reconciliation confirmed that exact attempt ended with status `error` and that inspected recent jobs were all ended before retrying. No device/browser settings, account waiver or subscription were changed. A fresh attempt uses a distinct output filename. This infrastructure failure is not a solver performance failure or pass.
+
+
+### Android sustained result
+
+The `temporal` WebGL2 kernel at clean source `44795ca61f8fab35e4276eebd78a0f78272c15c1` passed **all three standard trials** on the physical Galaxy S23 FE (SM-S711B, Android 16, Chrome 155, Samsung Xclipse 920 through ANGLE/Vulkan). Each trial has a 10-second warm-up and at least 60 measured seconds. Shader specialization, destination invalidation and minimum-1-ms scheduler polling are explicitly reported. GPU timer queries were unavailable, so GPU-only timing remains null.
+
+| Run | Completed batches/s | Completion p95 | Bare budget |
+| --- | ---: | ---: | --- |
+| 1 | 74.723 | 15.4 ms | Pass |
+| 2 | 73.420 | 14.4 ms | Pass |
+| 3 | 73.220 | 14.6 ms | Pass |
+
+Retained report: `artifacts/perf-preflight/temporal-scheduled-android-standard-retry.json`; SHA-256 `fae6413c66aca861f97b369382450abd7d0ebea76fca6160ba19565067dba9ed`. The independent read-only audit recomputed every raw-sample completion p95 and trial throughput, checked standard durations, dimensions, step counts, clean build provenance, visibility, finite/nonzero state and confirmed session cleanup. Broadband numerical relative error was `1.996620977816284e-6`, within the unchanged `1e-4` tolerance.
+
+### Outcome and reproduction
+
+Both tested phones now meet the unchanged **bare-solver** 60-batch/s and p95 <=16.7-ms criterion in three sustained trials each. Baseline Android was 27.6–28.7 batches/s and baseline iPhone WebGPU 46.5–47.8; the optimized measured ranges are 73.2–74.7 and 72.5–72.8 respectively. These are completed simulation batches, not displayed game FPS. No result qualifies the iPhone WebGL fallback, an untested Android WebGPU path, all current midrange phones, or representative PCs.
+
+The iPhone source remains `fc5cb29` for its measured report; later changes are Android/WebGL-only. Current WebGPU implementation, shared shader, model and packing source hashes match that report exactly. The Android report is from `44795ca`. Keep those provenance distinctions when reproducing or comparing. Default `baseline` remains an experimental control; no unmeasured production solver selection is introduced.
+
+```powershell
+npm run bench:build
+pwsh -NoProfile -File tools/sauce/run-phone.ps1 --device=iPhone_15_free --standard --kernel=packed --backends=webgpu --components=3 --out=artifacts/perf-preflight/iphone-reproduction.json
+# Wait for the preceding session to finish and confirm cleanup before starting the next.
+pwsh -NoProfile -File tools/sauce/run-phone.ps1 --device=Samsung_Galaxy_S23_FE_free --standard --kernel=temporal --backends=webgl2 --components=3 --out=artifacts/perf-preflight/android-reproduction.json
+```
+
+Reproduction measures the current clean committed build; check out the cited revision to reproduce exact historical bytes. Archive the raw report locally, keep distinct filenames, audit all trials and preserve failures. Source/build fingerprints and hardware identity are mandatory; the provider's device label alone is insufficient.
+
+The complete physics/gameplay workload still needs implementation and measurements. Specifically, preserve material interfaces, absorption/PML, live source injection and per-substep sensor delivery when integrating these kernels; add renderer, audio, controls and gameplay before claiming full-game 60 fps. The remaining 1–2 ms completion margin is too small to assume that all omitted work will fit. No lower phone target or reduced physics/gameplay was adopted.
+
+Final provider reconciliation found all 19 inspected Standing Wave jobs ended and zero active owned jobs. The sanitized local cleanup record is `artifacts/sauce/optimization-job-cleanup.json`; no Colab runtime was allocated during this optimization work.
