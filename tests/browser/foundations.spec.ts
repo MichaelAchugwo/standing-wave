@@ -1,10 +1,56 @@
 import { test as base, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 import type { CapabilityReport } from '../../src/platform/capabilities';
 import { strings } from '../../src/ui/strings';
 
-const test = base.extend<{ audit: void }>({
-  audit: [async ({ page, baseURL }, use, testInfo) => {
+interface GpuDiagnostics {
+  browser: string;
+  renderer: string;
+  drivers: string[];
+  processCrashCount: number | null;
+}
+interface GpuReadiness { session: CDPSession; before: GpuDiagnostics }
+
+async function gpuDiagnostics(session: CDPSession, browser: string): Promise<GpuDiagnostics> {
+  const { gpu } = await session.send('SystemInfo.getInfo') as {
+    gpu: {
+      devices: { vendorString?: string; deviceString?: string; driverVersion?: string }[];
+      auxAttributes?: { glRenderer?: string; processCrashCount?: number };
+    };
+  };
+  return {
+    browser,
+    renderer: [...gpu.devices.flatMap((device) => [device.vendorString, device.deviceString]), gpu.auxAttributes?.glRenderer].filter(Boolean).join(' / '),
+    drivers: gpu.devices.map((device) => device.driverVersion ?? 'unavailable'),
+    processCrashCount: gpu.auxAttributes?.processCrashCount ?? null,
+  };
+}
+
+function expectNvidiaWithoutCrashes(diagnostics: GpuDiagnostics): void {
+  const evidence = JSON.stringify(diagnostics);
+  expect(diagnostics.renderer, evidence).toMatch(/nvidia/i);
+  expect(diagnostics.renderer, evidence).not.toMatch(/swiftshader|software|llvmpipe|softpipe|basic render|\bwarp\b/i);
+  expect(diagnostics.processCrashCount, evidence).toBe(0);
+}
+
+const test = base.extend<{ audit: void }, { gpuReadiness: GpuReadiness | undefined }>({
+  gpuReadiness: [async ({ browser }, use, workerInfo) => {
+    if (workerInfo.project.name !== 'chrome-colab-hardware') {
+      await use(undefined);
+      return;
+    }
+    const session = await browser.newBrowserCDPSession();
+    try {
+      // Automatic worker fixtures run before pages. Chromium waits for GPU feature
+      // information here; no application graphics API is called to warm up a test.
+      const before = await gpuDiagnostics(session, browser.version());
+      expectNvidiaWithoutCrashes(before);
+      await use({ session, before });
+    } finally {
+      await session.detach();
+    }
+  }, { scope: 'worker', auto: true }],
+  audit: [async ({ page, baseURL, gpuReadiness }, use, testInfo) => {
     const consoleErrors: string[] = [];
     const crossOriginRequests: string[] = [];
     const failedRequests: string[] = [];
@@ -17,6 +63,11 @@ const test = base.extend<{ audit: void }>({
     page.on('response', (response) => { if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`); });
     await use();
     await testInfo.attach('browser-audit', { body: JSON.stringify({ consoleErrors, crossOriginRequests, failedRequests, browser: page.context().browser()?.version() }), contentType: 'application/json' });
+    if (gpuReadiness) {
+      const after = await gpuDiagnostics(gpuReadiness.session, gpuReadiness.before.browser);
+      await testInfo.attach('gpu-startup', { body: JSON.stringify({ before: gpuReadiness.before, after }), contentType: 'application/json' });
+      expectNvidiaWithoutCrashes(after);
+    }
     expect(consoleErrors).toEqual([]);
     expect(crossOriginRequests).toEqual([]);
     expect(failedRequests).toEqual([]);
