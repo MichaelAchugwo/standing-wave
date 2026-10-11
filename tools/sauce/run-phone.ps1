@@ -18,6 +18,8 @@ try {
     $sauceStart.FileName = (Get-Command node.exe -ErrorAction Stop).Source
     $sauceStart.UseShellExecute = $false
     $sauceStart.CreateNoWindow = $true
+    $sauceStart.RedirectStandardOutput = $true
+    $sauceStart.RedirectStandardError = $true
     $sauceStart.WorkingDirectory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
     $sauceStart.ArgumentList.Add((Join-Path $PSScriptRoot 'run-phone.mjs'))
     foreach ($sauceArgument in $RunnerArguments) { $sauceStart.ArgumentList.Add($sauceArgument) }
@@ -25,6 +27,23 @@ try {
     $sauceStart.Environment['SAUCE_ACCESS_KEY'] = $sauceCredential.GetNetworkCredential().Password
     $sauceStart.Environment['SAUCE_REGION'] = $sauceProfile.region
     $sauceChild = [Diagnostics.Process]::Start($sauceStart)
+    # Pump both streams without blocking one behind the other or buffering a full run.
+    $sauceOutputTask = $sauceChild.StandardOutput.ReadLineAsync()
+    $sauceErrorTask = $sauceChild.StandardError.ReadLineAsync()
+    while ($null -ne $sauceOutputTask -or $null -ne $sauceErrorTask) {
+        if ($null -ne $sauceOutputTask -and $sauceOutputTask.IsCompleted) {
+            $sauceLine = $sauceOutputTask.GetAwaiter().GetResult()
+            if ($null -eq $sauceLine) { $sauceOutputTask = $null }
+            else { Write-Output $sauceLine; $sauceOutputTask = $sauceChild.StandardOutput.ReadLineAsync() }
+        }
+        if ($null -ne $sauceErrorTask -and $sauceErrorTask.IsCompleted) {
+            $sauceLine = $sauceErrorTask.GetAwaiter().GetResult()
+            if ($null -eq $sauceLine) { $sauceErrorTask = $null }
+            else { Write-Output $sauceLine; $sauceErrorTask = $sauceChild.StandardError.ReadLineAsync() }
+        }
+        $saucePendingTasks = @($sauceOutputTask, $sauceErrorTask) | Where-Object { $null -ne $_ }
+        if ($saucePendingTasks.Count) { $null = [Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]$saucePendingTasks, 1000) }
+    }
     $sauceChild.WaitForExit()
     $sauceExitCode = $sauceChild.ExitCode
 } catch {

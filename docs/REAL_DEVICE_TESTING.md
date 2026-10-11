@@ -63,7 +63,7 @@ BrowserStack iOS supports `page.evaluate()`, but allows only one page/context pe
 
 For Sauce, use **Live → Cross Browser → Mobile Real**, select a physical device and enter the benchmark URL. Appium mobile-web capabilities use Chrome on Android and Safari on iOS; native-app uploads and their instrumentation features are separate. [Live browser workflow](https://docs.saucelabs.com/web-apps/live-testing/live-cross-browser-testing/), [browser capabilities](https://docs.saucelabs.com/dev/test-configuration-options/index.html)
 
-The repository now includes a [Sauce operator runbook](../tools/sauce/README.md), interactive encrypted account setup, a benchmark-only HTTPS server and a restricted private tunnel. The WebDriver helper retrieves device-side reports directly. Installation and successful tunnel connection do not establish a phone result; dated outcomes remain in PROGRESS and the performance record.
+The repository includes a [Sauce operator runbook](../tools/sauce/README.md), encrypted account setup and a WebDriver helper that transfers the verified benchmark directly into a fresh HTTPS browser context, then retrieves device-side reports. This default method publishes no website and tests GPU execution rather than production hosting. The optional benchmark-only HTTPS server/private tunnel is retained for manual testing. Actual trial execution rejected public-device tunnel access pending an admin waiver; successful tunnel readiness alone did not establish permission to use it with phones. Dated outcomes remain in PROGRESS and the performance record.
 
 Provider app features must not be generalized to browser games:
 

@@ -1,5 +1,5 @@
 // Standalone W3C/Appium runner. Credentials and session IDs remain in memory only.
-/* global window, document, location, navigator, AbortController, AbortSignal, fetch */
+/* global window, document, location, navigator, AbortController, AbortSignal, fetch, Response */
 import process from 'node:process';
 import console from 'node:console';
 import { Buffer } from 'node:buffer';
@@ -8,8 +8,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { verifiedBuild } from '../perf-preflight/provenance.ts';
+import { manifestsMatch } from './manifest-equality.ts';
 
-const BENCHMARK_URL = 'https://benchmark.standing-wave.test:8443/';
+const TUNNEL_URL = 'https://benchmark.standing-wave.test:8443/';
+const INLINE_ORIGIN = 'https://example.com/';
 const MAX_WALL_MS = 10 * 60_000;
 const CLEANUP_RESERVE_MS = 30_000;
 const POLL_MS = 15_000;
@@ -42,7 +45,7 @@ function safeObject(value) {
 function log(value) { console.log(JSON.stringify(safeObject(value))); }
 function parseArgs() {
   const result = {};
-  const known = new Set(['device', 'platform', 'standard', 'quick', 'components', 'backends', 'out', 'manifest']);
+  const known = new Set(['device', 'platform', 'standard', 'quick', 'components', 'backends', 'out', 'manifest', 'delivery']);
   for (let index = 2; index < process.argv.length; index++) {
     const argument = process.argv[index];
     if (!argument.startsWith('--')) throw new Error('Use named --device, --components, --backends and --out arguments.');
@@ -88,7 +91,7 @@ async function command(method, path, body, timeoutMs) {
 function execute(fn, args = []) { return command('POST', '/execute/sync', { script: `return (${fn.toString()}).apply(null, arguments);`, args }); }
 function identity(capabilities) {
   const allowed = ['platformName', 'platformVersion', 'appium:platformVersion', 'browserName', 'browserVersion',
-    'deviceName', 'appium:deviceName', 'deviceModel', 'appium:deviceModel', 'deviceManufacturer',
+    'deviceModel', 'appium:deviceModel', 'deviceManufacturer', 'appiumVersion',
     'appium:deviceManufacturer', 'model', 'manufacturer', 'testobject_device_name', 'testobject_device', 'automationName', 'appium:automationName'];
   return Object.fromEntries(allowed.filter((key) => ['string', 'number', 'boolean'].includes(typeof capabilities?.[key]))
     .map((key) => [key, typeof capabilities[key] === 'string' ? redact(capabilities[key]).slice(0, 250) : capabilities[key]]));
@@ -119,6 +122,9 @@ try {
   secrets.push(authorization, authorization.slice(6));
   endpoint = `https://ondemand.${region}.saucelabs.com/wd/hub`;
   const standard = args.standard === true;
+  const delivery = args.delivery ?? 'webdriver';
+  if (!['webdriver', 'tunnel'].includes(delivery)) throw new Error('Choose --delivery=webdriver or --delivery=tunnel.');
+  const benchmarkUrl = delivery === 'tunnel' ? TUNNEL_URL : INLINE_ORIGIN;
   const backends = String(args.backends ?? 'webgpu,webgl2').split(',');
   const components = String(args.components ?? (standard ? '3' : '1,3')).split(',').map(Number);
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
@@ -126,12 +132,16 @@ try {
   const options = { backends, components, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
-  const expected = JSON.parse(await readFile(resolve(args.manifest ?? 'artifacts/perf-preflight/dist/build-info.json'), 'utf8'));
+  const manifestPath = resolve(args.manifest ?? 'artifacts/perf-preflight/dist/build-info.json');
+  const expected = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const build = await verifiedBuild(process.cwd(), dirname(manifestPath));
   const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   if (expected.schemaVersion !== 1 || expected.assetFingerprint !== hash(expected.assets) || expected.source?.fingerprint !== hash(expected.source?.files)) throw new Error('Expected benchmark manifest is invalid; rebuild the benchmark.');
   finalReport = { schemaVersion: 1, kind: 'sauce-real-phone-bare-solver', startedAt: startedAt.toISOString(),
     requested: { region, deviceId: args.device, mode: standard ? 'standard' : 'quick', ...options },
-    benchmarkUrl: BENCHMARK_URL, expectedBuild: { commit: expected.source.commit, sourceFingerprint: expected.source.fingerprint, assetFingerprint: expected.assetFingerprint },
+    benchmarkUrl, delivery, expectedBuild: { commit: expected.source.commit, sourceFingerprint: expected.source.fingerprint, assetFingerprint: expected.assetFingerprint },
+    harnessSha256: createHash('sha256').update(await readFile(new URL(import.meta.url))).digest('hex'),
+    deliveryNote: delivery === 'webdriver' ? 'Verified built JS/CSS and benchmark body delivered through authenticated WebDriver into a fresh HTTPS example.com document. Manifest fetch is served from memory; other fetches disabled. This is GPU execution evidence, not production hosting/network acceptance.' : 'Private Sauce Connect tunnel to verified frozen HTTPS build.',
     status: 'starting', cleanup: { attempted: false, confirmed: false } };
   const catalogResponse = await request(`https://api.${region}.saucelabs.com/v1/rdc/devices`, 'GET');
   const catalog = Array.isArray(catalogResponse) ? catalogResponse : catalogResponse.devices ?? catalogResponse.value;
@@ -146,7 +156,7 @@ try {
   const capabilities = { platformName: platform, browserName: platform === 'Android' ? 'Chrome' : 'Safari',
     acceptInsecureCerts: false, 'appium:deviceName': args.device,
     'appium:automationName': platform === 'Android' ? 'UiAutomator2' : 'XCUITest', 'appium:newCommandTimeout': 90,
-    'sauce:options': { tunnelName: 'standing-wave-preflight', name: `Standing Wave bare solver ${platform} ${standard ? 'standard' : 'quick'}`, appiumVersion: 'stable', public: 'private' } };
+    'sauce:options': { ...(delivery === 'tunnel' ? { tunnelName: 'standing-wave-preflight' } : {}), name: `Standing Wave bare solver ${platform} ${standard ? 'standard' : 'quick'}`, appiumVersion: 'appium3-2026-10', public: 'private' } };
   log({ status: 'requesting-exact-device', device: args.device, platform, region, mode: finalReport.requested.mode });
   creationAttempted = true;
   const created = await request(`${endpoint}/session`, 'POST', { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, 180_000);
@@ -157,7 +167,24 @@ try {
   if (created.value?.capabilities?.acceptInsecureCerts === true) throw new Error('Provider enabled insecure certificate acceptance despite the explicit false capability.');
   finalReport.device.returned = identity(created.value?.capabilities ?? created.value ?? {});
   await command('POST', '/timeouts', { implicit: 0, pageLoad: 60_000, script: 20_000 });
-  await command('POST', '/url', { url: BENCHMARK_URL }, 90_000);
+  await command('POST', '/url', { url: benchmarkUrl }, 90_000);
+  if (delivery === 'webdriver') {
+    const decode = (path) => Buffer.from(build.bytes.get(path)).toString('utf8');
+    const body = decode('index.html').match(/<body>([\s\S]*?)<\/body>/i)?.[1];
+    const scripts = build.info.assets.filter((entry) => entry.path.endsWith('.js'));
+    const styles = build.info.assets.filter((entry) => entry.path.endsWith('.css'));
+    if (!body || scripts.length !== 1 || styles.length !== 1) throw new Error('Inline delivery requires the audited single-script/single-style build.');
+    await execute((payload) => {
+      document.head.innerHTML = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Standing Wave benchmark</title>';
+      document.body.innerHTML = payload.body;
+      const style = document.createElement('style'); style.textContent = payload.css; document.head.append(style);
+      window.fetch = (input) => input === './build-info.json'
+        ? Promise.resolve(new Response(JSON.stringify(payload.manifest), { headers: { 'Content-Type': 'application/json' } }))
+        : Promise.reject(new Error('Network requests disabled for injected benchmark.'));
+    }, [{ body, css: decode(styles[0].path), manifest: expected }]);
+    await command('POST', '/execute/sync', { script: decode(scripts[0].path), args: [] });
+    finalReport.deliveredAssets = build.info.assets;
+  }
   let page;
   const readinessDeadline = Math.min(Date.now() + 60_000, deadline - CLEANUP_RESERVE_MS);
   do {
@@ -168,7 +195,7 @@ try {
     await sleep(2000, undefined, { signal: stop.signal });
   } while (Date.now() < readinessDeadline);
   finalReport.page = page;
-  if (!page?.secureContext || page.origin !== new URL(BENCHMARK_URL).origin || !page.hasBenchmark || page.visibility !== 'visible') throw new Error('The trusted HTTPS benchmark is not ready, visible, or in a secure context.');
+  if (!page?.secureContext || page.origin !== new URL(benchmarkUrl).origin || !page.hasBenchmark || page.visibility !== 'visible') throw new Error('The trusted HTTPS benchmark is not ready, visible, or in a secure context.');
   await execute((runOptions) => {
     window.__standingWavePhoneRun = { done: false };
     Promise.resolve().then(() => window.runPreflight(runOptions)).then((result) => {
@@ -193,7 +220,7 @@ try {
     await sleep(POLL_MS, undefined, { signal: stop.signal });
   }
   if (!finalReport.benchmark) throw new Error('The benchmark completed without a report.');
-  finalReport.buildMatches = JSON.stringify(finalReport.benchmark.buildInfo) === JSON.stringify(expected);
+  finalReport.buildMatches = manifestsMatch(finalReport.benchmark.buildInfo, expected);
   finalReport.caseOutcomes = finalReport.benchmark.cases.map(outcome);
   const complete = finalReport.buildMatches && !finalReport.benchmark.canceled && !finalReport.benchmark.hiddenDuringRun
     && finalReport.caseOutcomes.length === backends.length * components.length

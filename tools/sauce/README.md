@@ -1,10 +1,12 @@
-# Private Sauce Labs phone testing
+# Sauce Labs real-phone testing
 
-This workflow serves the standalone GPU preflight from this Windows host to physical Sauce Labs phones. It uses a private Sauce Connect tunnel; it does not publish a website or deploy the repository. Benchmark definitions, durations and interpretation are in [PERFORMANCE_PREFLIGHT.md](../../docs/PERFORMANCE_PREFLIGHT.md). Device selection and provider limitations are in [REAL_DEVICE_TESTING.md](../../docs/REAL_DEVICE_TESTING.md).
+The default automated workflow transfers the verified standalone benchmark directly to a physical phone's browser through authenticated WebDriver. It does not publish a website or deploy the repository. An optional private Sauce Connect tunnel supports manual browser testing, subject to Sauce's account-level public-device permission and waiver. Benchmark definitions, durations and interpretation are in [PERFORMANCE_PREFLIGHT.md](../../docs/PERFORMANCE_PREFLIGHT.md). Device selection and provider limitations are in [REAL_DEVICE_TESTING.md](../../docs/REAL_DEVICE_TESTING.md).
+
+For automated testing, complete account connection, build the benchmark, then use the automated helper below. Sauce Connect, the certificate, hosts entry and local server are **optional**, required only for `--delivery=tunnel` or manual tunnel testing. Direct delivery was first verified locally in a real HTTPS context with SwiftShader; actual phone outcomes are recorded separately.
 
 Setup checked **2026-10-11**: the selected account region is `eu-central-1`; tunnel readiness returned HTTP 200, the HTTPS build manifest was retrieved through the restricted local proxy with an explicit trusted certificate, and a CONNECT request to port 8032 was rejected with HTTP 403. These checks establish connectivity and the local port restriction. They do not establish a phone adapter, measured phone performance, or full-game acceptance. Dated phone outcomes belong in [PROGRESS.md](../../docs/PROGRESS.md).
 
-## Files and network boundaries
+## Optional tunnel files and network boundaries
 
 | File | Purpose |
 | --- | --- |
@@ -72,7 +74,7 @@ if ((Get-FileHash -LiteralPath $sauceZip -Algorithm SHA256).Hash.ToLowerInvarian
     throw 'Sauce Connect ZIP checksum mismatch.'
 }
 Expand-Archive -LiteralPath $sauceZip -DestinationPath $sauceToolDir -Force
-& (Join-Path $sauceToolDir 'sauce-connect.exe') --version
+& (Join-Path $sauceToolDir 'sauce-connect.exe') version
 ```
 
 Use `sauce-connect.exe` explicitly. Windows already has an unrelated `sc` command; this workflow does not redefine it. See [Sauce's Windows installation guide](https://docs.saucelabs.com/secure-connections/sauce-connect-5/installation/windows/).
@@ -172,7 +174,7 @@ Keep the page visible and avoid changing device settings mid-run. Export **Downl
 
 ## Automated phone helper
 
-The helper is implemented; successful physical-phone execution remains pending in this setup guide. It uses the remote Appium browser endpoint, not the repository's local Chromium/Playwright runner. Do not infer a completed phone test from helper installation or tunnel readiness. Run it only after confirming the selected device is trial-eligible and the tunnel is ready.
+The helper uses the remote Appium browser endpoint, separately from the repository's local Chromium/Playwright runner. Do not infer a completed phone test from helper installation. Select a trial-eligible device; tunnel readiness is required only when explicitly selecting `--delivery=tunnel`.
 
 Choose one exact device ID from this region's inventory, replacing the placeholder below. Default mode is **quick**, with both backends and both component counts:
 
@@ -193,7 +195,17 @@ pwsh -NoProfile -File .\tools\sauce\run-phone.ps1 `
 
 Use `--backends=webgpu` or `--backends=webgl2` for a single 3.5-minute standard case. Standard mode defaults to three components; quick mode defaults to one and three. `--platform=Android` or `--platform=iOS` optionally checks that the requested platform agrees with the catalog. `--manifest=...` overrides the expected manifest location, which otherwise is `artifacts/perf-preflight/dist/build-info.json`. Use distinct output filenames for each phone, build and workload to avoid replacing evidence.
 
-The wrapper loads the DPAPI credential into only the Node child's environment. The runner validates the exact catalog ID and chooses Chrome/UiAutomator2 for Android or Safari/XCUITest for iOS, with `sauce:options.tunnelName`. It requires the fixed HTTPS origin, visible page and secure context, preserves actual device/backend metadata, and compares the returned build manifest with the expected local manifest. The phone report remains authoritative for whether an adapter and actual GPU workload succeeded. See [Appium real devices](https://docs.saucelabs.com/mobile-apps/automated-testing/appium/real-devices/) and [capability reference](https://docs.saucelabs.com/dev/test-configuration-options/).
+The wrapper loads the DPAPI credential into only the Node child's environment and streams sanitized runner output. The runner validates the exact catalog ID and chooses Chrome/UiAutomator2 for Android or Safari/XCUITest for iOS. It requests private jobs with pinned `appium3-2026-10`; the service rejected the older `stable` alias on 2026-10-11. Preserve that failure and recheck supported versions when reproducing later. See [Appium versions](https://docs.saucelabs.com/mobile-apps/automated-testing/appium/appium-versions/).
+
+Default `--delivery=webdriver` opens a fresh `https://example.com/` document on the test phone, replaces its contents with the benchmark body/styles, and executes the unchanged verified built JavaScript through WebDriver. The benchmark manifest fetch is fulfilled from the verified in-memory manifest, and other fetches are rejected. No source is uploaded to the public origin. Reported delivery mode and asset/harness hashes distinguish this fixture from normal website loading. It establishes GPU execution/timing only; it does not test production hosting, asset loading, CSP or the full game's network contract.
+
+Optional `--delivery=tunnel` instead navigates to the fixed private benchmark URL and supplies `sauce:options.tunnelName`. Both modes require a visible secure context and matching build manifest, and preserve actual device/backend metadata. The phone report remains authoritative for whether an adapter and actual GPU workload succeeded. See [Appium real devices](https://docs.saucelabs.com/mobile-apps/automated-testing/appium/real-devices/) and [capability reference](https://docs.saucelabs.com/dev/test-configuration-options/).
+
+### Observed provider setup failures
+
+The initial `stable` Appium selection was rejected before execution; using `appium3-2026-10` resolved that version error. The inventory-listed Galaxy A56 returned “no matching device” for this account; inventory presence does not establish trial entitlement. The trial Galaxy S23 FE request with a tunnel was then rejected because public-device Sauce Connect access was disabled. These attempts are retained as failures, with no benchmark result.
+
+Sauce requires an organization admin to review a waiver before enabling **Account → Organization Management → View Settings → Security → Enable Sauce Connect Proxy/VPN for Public Cloud Devices**. Documentation labels these security settings enterprise-only, so availability must be checked on the actual trial account. Do not accept a waiver automatically or change subscriptions. The direct WebDriver delivery method does not use a tunnel or require that setting. [Organization settings](https://docs.saucelabs.com/basics/acct-team-mgmt/org-settings/)
 
 The script bounds work to **ten minutes wall time**, reserving 30 seconds for cleanup, and rejects requested workloads above 480 nominal timed seconds before allocating. Therefore the 14-minute matrix must be split. Device allocation, navigation, compilation and export consume the same wall budget; seven timed minutes are not a promise of completion if setup is slow. Compact progress is polled every 15 seconds. GPU timings are measured inside the phone; polling latency is not substituted for them.
 
