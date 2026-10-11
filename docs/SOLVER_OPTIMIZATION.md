@@ -71,3 +71,15 @@ The `temporal-packed` selection still performs two original substeps per pass. W
 WebGL2 instead packs each component's **p, vx, vy, zero** into one RGBA32F texel, with a single render target. It still retains three distinct component planes. Two textures replace the six scalar textures, with 38,928,384 bytes of persistent state: more than candidate 2, equal to the original three-colour baseline. The two-substep stencil recomputes intermediate neighbors from those vectors. Its upper source-level traffic count is 25 RGBA fetches plus one RGBA write per two-step component update, before compiler elimination and caching. The purpose is fewer texture instructions and render-target transitions, not an assumed reduction in DRAM traffic.
 
 Both candidate-3 APIs and component counts passed the local broadband 1,008-step comparison with **zero error**, finite/nonzero full-grid state and empty browser audits (`temporal-packed-local.json`). A field-vector packing round-trip check supplements the scalar-plane layout test. Physical-phone timing is pending.
+
+### Candidate 3 phone diagnostics
+
+At clean source `0ca16ad`, Android WebGL2 reached **61.2 batches/s but p95 17.7 ms**, so it failed the combined criterion. iPhone WebGPU reached **41.9 batches/s, p95 25 ms** (GPU p95 22.388 ms); WebGL2 reached **41.7 batches/s, p95 25 ms**. Numerical checks and cleanup passed. The larger shared-memory tile was not beneficial on this iPhone. These failed diagnostics remain in `temporal-packed-android-quick.json` and `temporal-packed-iphone-quick.json`; no sustained pass is claimed.
+
+## Candidate 4: one-step packing and shader specialization
+
+The `packed` selection returns to one full original substep per pass (fourteen passes). WebGPU retains scalar planes and fused p/v updates, using **64 × 4 invocations per workgroup**, contiguous along each component row, with no workgroup-memory barriers. WebGL2 uses the candidate-3 p/vx/vy/zero texture layout but computes one step per fragment instead of recomputing a two-step neighborhood.
+
+Optimized WebGL shaders now specialize the fixed physical grid and Float32 Courant number at compilation. Component-plane coordinates use at most two integer comparisons/subtractions instead of integer modulo by a uniform width. The baseline retains its original uniforms. These changes preserve the grid, boundary conditions and arithmetic update; earlier candidate timings refer to their older source revisions, before this specialization.
+
+The packed one-step WebGL source performs five vector texture fetches and one vector write per component/substep before cache/compiler effects. WebGPU's nominal global traffic remains the fused candidate's 48 bytes per component/substep. All four packed local cases passed the broadband 1,008-step oracle with zero error and empty browser audits (`packed-local.json`). Physical-phone timing is pending.

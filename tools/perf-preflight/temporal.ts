@@ -120,3 +120,8 @@ void main() {
   float up = at.y > 0 ? upState.z - lambda * (center.x - upState.x) : 0.0;
   nextState = vec4(center.x - lambda * ((right - left) + (down - up)), right, down, 0.0);
 }`;
+
+export const packedWebGL = temporalPackedWebGL.slice(0, temporalPackedWebGL.indexOf('layout(location=0)')) + `
+layout(location=0) out vec4 nextState;
+void main() { nextState = vec4(firstStep(ivec2(gl_FragCoord.xy)), 0.0); }
+`;

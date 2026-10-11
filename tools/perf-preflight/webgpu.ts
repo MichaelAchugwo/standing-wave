@@ -87,7 +87,7 @@ const LAMBDA: f32 = ${Math.fround(config.lambda).toExponential(9)};
 @group(0) @binding(3) var<storage, read_write> nextVx: array<f32>;
 @group(0) @binding(4) var<storage, read_write> nextVy: array<f32>;
 @group(0) @binding(5) var<storage, read_write> nextP: array<f32>;
-@compute @workgroup_size(${WORKGROUP_SIZE}, ${WORKGROUP_SIZE})
+@compute @workgroup_size(${config.kernel === 'packed' ? 64 : WORKGROUP_SIZE}, ${config.kernel === 'packed' ? 4 : WORKGROUP_SIZE})
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= STRIDE || id.y >= HEIGHT) { return; }
   let x = id.x % WIDTH;
@@ -114,7 +114,9 @@ export async function createWebGPUBackend(
   const { width, height, components, lambda } = config;
   const temporal = config.kernel === 'temporal' || config.kernel === 'temporal-packed';
   const tile = config.kernel === 'temporal-packed' ? 16 : WORKGROUP_SIZE;
-  const fused = config.kernel === 'fused' || temporal;
+  const fused = config.kernel === 'fused' || config.kernel === 'packed' || temporal;
+  const workgroupWidth = config.kernel === 'packed' ? 64 : tile;
+  const workgroupHeight = config.kernel === 'packed' ? 4 : tile;
   const stepsPerPass = temporal ? 2 : 1;
   const dispatchWidth = fused ? width * components : width;
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1
@@ -301,7 +303,7 @@ export async function createWebGPUBackend(
         components, storageLanes: fused ? components : lanes, width, height, lambda: Math.fround(lambda),
         kernel: config.kernel ?? 'baseline', storageLayout: fused ? 'scalar component planes' : 'padded component vectors',
         stepsPerPass, workgroupStorageBytes: temporal ? (tile + 4) ** 2 * 16 * 2 : 0,
-        workgroup: [tile, tile], substepsPerFrame: SUBSTEPS_PER_FRAME,
+        workgroup: [workgroupWidth, workgroupHeight], substepsPerFrame: SUBSTEPS_PER_FRAME,
         computeDispatchesPerFrame: SUBSTEPS_PER_FRAME * (fused ? 1 : 2) / stepsPerPass,
         timestampQuery: timestamps,
         timestampAuxiliaryBufferBytes: timestamps ? 272 : 0,
@@ -330,7 +332,7 @@ export async function createWebGPUBackend(
               });
               velocityPass.setPipeline(setup.velocityPipeline);
               velocityPass.setBindGroup(0, setup.bindings[current].velocity);
-              velocityPass.dispatchWorkgroups(Math.ceil((temporal ? width : dispatchWidth) / tile), Math.ceil(height / tile), temporal ? components : 1);
+              velocityPass.dispatchWorkgroups(Math.ceil((temporal ? width : dispatchWidth) / workgroupWidth), Math.ceil(height / workgroupHeight), temporal ? components : 1);
               velocityPass.end();
               if (fused) { current = current === 0 ? 1 : 0; continue; }
               // A separate pass ensures all updated velocities are visible to pressure.

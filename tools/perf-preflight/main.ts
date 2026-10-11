@@ -30,7 +30,7 @@ export async function runPreflight(options: Options = {}) {
   const measuredSeconds = options.measuredSeconds ?? 60;
   const runs = options.runs ?? 3;
   const kernel = options.kernel ?? 'baseline';
-  if (!['baseline', 'fused', 'temporal', 'temporal-packed'].includes(kernel)) throw new Error('Invalid benchmark kernel.');
+  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed'].includes(kernel)) throw new Error('Invalid benchmark kernel.');
   if (!(warmupSeconds >= 0 && warmupSeconds <= 60 && measuredSeconds >= 1 && measuredSeconds <= 120 && Number.isInteger(runs) && runs >= 1 && runs <= 3)) throw new Error('Invalid benchmark duration.');
   const buildResponse = await fetch('./build-info.json', { cache: 'no-store' });
   if (!buildResponse.ok) throw new Error('Build provenance is missing. Build the benchmark before running it.');
@@ -43,7 +43,7 @@ export async function runPreflight(options: Options = {}) {
   const report = {
     schemaVersion: 2, kind: 'bare-solver-feasibility-only', createdAt: new Date().toISOString(), buildInfo,
     fixtureVersion: 'normalized-rigid-staggered-v1', configuration: FULL_CONFIG, substepsPerFrame: SUBSTEPS,
-    kernel, passesPerFrame: kernel.startsWith('temporal') ? 7 : kernel === 'fused' ? 14 : 28, targetFrameMs: 16.7, targetFramesPerSecond: 60,
+    kernel, passesPerFrame: kernel.startsWith('temporal') ? 7 : kernel !== 'baseline' ? 14 : 28, targetFrameMs: 16.7, targetFramesPerSecond: 60,
     warmupSeconds, measuredSeconds, runs, standardDuration: warmupSeconds === 10 && measuredSeconds === 60 && runs === 3,
     timing: 'Uncapped serial batches: CPU submission and GPU-completed wall time, not requestAnimationFrame presentation. gpuMs is an optional GPU API timestamp interval; adapter metadata determines hardware versus software. No dropped simulation steps.',
     omittedWork: ['PML/absorption auxiliary state', 'material coefficients/edits', 'source injection', 'sensors/readback history', 'field/scene drawing', 'audio', 'gameplay'],
