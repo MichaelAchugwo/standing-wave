@@ -66,3 +66,18 @@
 - Raw local diagnostics and the temporary probe script are under ignored `artifacts/hardware-probe/`; they are not committed. The initial diagnostic launcher was adjusted for Chrome's relaunch behavior before the two successful capability runs.
 
 **Implication:** tooling, CPU physics and available software-rendered browser tests can proceed here. Hardware WebGPU validation and the target frame-rate gate require a GPU-backed environment. This check does not complete M0.5 or any physics, GPU parity or performance gate.
+
+## 2026-10-11 — SwiftShader WebGPU experiment
+
+**Request:** try the proposed software WebGPU configuration on the existing OVH VPS.
+
+**Result:** WebGPU adapter creation, device creation and a basic compute/readback test passed through SwiftShader in both normal and headless Chrome 154.0.8037.99.
+
+- Launched fresh temporary profiles against a loopback HTTP diagnostic page with `--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader`; headless mode additionally used `--headless=new`.
+- Both adapters reported vendor `google`, architecture `swiftshader`, and `isFallbackAdapter: true`.
+- The four-element unsigned integer WGSL operation `x * 3 + 1` returned the expected `[4, 7, 10, 13]`. Both runs had a null validation error and an empty uncaptured-error list.
+- Chrome's graphics feature summary still reported `webgpu: unavailable_software`. The actual adapter and compute result establish that the explicit software path works despite that general status.
+- Reports are saved locally at `artifacts/hardware-probe/swiftshader-headless-report.json` and `artifacts/hardware-probe/swiftshader-headed-report.json`. These and the temporary diagnostic script remain ignored by Git.
+- Normal browser settings and system drivers were unchanged. The isolated browser sessions were closed after testing.
+
+**Implication:** software WebGPU execution is available for functional development here. This small integer compute check does not establish float-field solver correctness, render correctness, CPU/GPU parity, hardware acceleration or 60 fps performance. Hardware gates still require a GPU-backed environment. No milestone acceptance was marked complete.
