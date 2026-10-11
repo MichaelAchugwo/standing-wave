@@ -1,6 +1,6 @@
 # Standing Wave decision record
 
-Date: 2026-10-11. All implementation choices below are **proposed and unmeasured** unless explicitly described as verified arithmetic or an inspected workspace fact. No physics, gameplay or GPU acceptance test has run.
+Date: 2026-10-11. Early planning choices remain proposed unless a later entry records implementation or measurement. M0 capability/foundation checks now run; physics, solver parity and gameplay acceptance remain unimplemented. Read REQUIREMENTS.md for later user instructions that override the original brief.
 
 ## D01 — Planning scope and source of truth
 
@@ -8,13 +8,13 @@ The initial user request was a plan. At that time, the workspace was empty, with
 
 The four requested documents establish a future-session handoff. Checkboxes in PLAN are implementation work, not evidence that preparation itself completes M0.
 
-## D02 — Verification staging requires explicit agreement
+## D02 — Scoped verification preserves the full release contract
 
 The brief simultaneously requires every gate to run in `npm run verify`, a passing clean-checkout verify for every milestone, and later implementation of the features those gates require. Literal interpretation cannot produce a completed M0 before M1–M6.
 
-Proposal: an immutable gate manifest associates each gate with its first applicable milestone, preserving every threshold. The milestone command reports the entire contract but requires all currently applicable gates. A full-release command fails until every required feature and evidence set exists. Future work is `not implemented`, not `skipped` or `passed`.
+Implementation: an explicit gate manifest associates each gate with its first applicable milestone, preserving every threshold. `npm run verify -- --milestone=M0` reports the entire contract but checks the cumulative scope. Default `npm run verify` remains the full-release command and fails until every required feature and evidence set exists. Future work is `not implemented`, not `skipped` or `passed`.
 
-This proposal needs agreement before M0 is declared done. A missing GPU adapter is the expressly permitted environment skip; it is never evidence of GPU correctness. The milestone interpretation must not become a loophole for disabling a previously required gate.
+The user's instruction to implement the plan authorizes this incremental workflow. Reports name scoped completion explicitly and never claim the default command passed while future work is missing. The original wording conflict remains visible rather than weakening any release criterion. A missing GPU adapter is the expressly permitted environment skip; it is never evidence of GPU correctness. Scope cannot disable a previously required gate, promote software to hardware evidence, or declare all nine chapters covered because every currently shipped chapter passes. See VERIFICATION.md.
 
 ## D03 — Numerical baseline and performance arithmetic
 
@@ -201,3 +201,27 @@ On 2026-10-11, isolated normal and headless Chrome 154.0.8037.99 sessions succes
 Use this configuration in isolated local test profiles when software WebGPU execution is useful. It provides a path for developing functional WebGPU tests on this host; solver correctness, CPU/GPU parity, rendering and performance still need their own tests. Chrome's general graphics feature status remained `webgpu: unavailable_software` even though explicit SwiftShader adapter creation and computation succeeded, so capability checks must inspect the requested adapter and actual execution as well as the feature summary.
 
 This is CPU execution, not hardware acceleration, and does not satisfy the target frame-rate or hardware coverage gates. No persistent browser configuration or driver changes were made. The probe and raw reports remain local ignored artifacts; the test configuration and findings are recorded here for reproducibility.
+
+## D18 — Implemented M0 toolchain and real capability boundary
+
+Pinned Node 24.19.0/npm 11.17.0, TypeScript 6.0.3, Vite 8.3.4, Vitest 5.0.3, ESLint 10.12.0, typescript-eslint 8.71.1, Playwright 1.64.0 and associated development-only dependencies. Registry metadata was checked rather than assuming compatibility: the then-latest TypeScript 7.0.2 exceeded typescript-eslint's supported `<6.1.0` peer range, so the compatible 6.0.3 release was selected. A lockfile and exact package versions make installation reproducible. No runtime package was added.
+
+WebGPU capability now requires a real Float32 compute/readback; WebGL2 requires `EXT_color_buffer_float`, a complete RGBA32F framebuffer, actual shader drawing, completion fence and numerical readback. Both compute `x * 0.5 + 0.125` on `[-1.5, 0.25, 2, 4.5]` and check `[-0.625, 0.25, 1.125, 2.375]`. Failures release resources and report the attempted path. Forced backends do not silently fall back; automatic selection does. Adapter metadata distinguishes software, hardware and unknown without inferring performance from API availability.
+
+Playwright 1.64.0 adds `--enable-unsafe-swiftshader` automatically. On this Windows/Chrome 154 installation, that ANGLE flag made the WebGPU adapter unavailable even with the explicit WebGPU SwiftShader flags. Excluding only that automatic argument restores WebGPU; the Chrome sandbox remains enabled. The WebGL2 probe then runs through Microsoft Basic Render Driver/D3D11 software. An actual failed browser run preceded this correction and is recorded in PROGRESS. No normal browser profile or driver was changed.
+
+Production assets use Vite `base: './'`; browser tests serve actual built files from both root and a nested path. Player copy comes from a catalog emitted into the build and audited alongside rendered/accessibility text. Size checks count every deployed file. A static atmospheric entry screen honestly says that the Listening Room is still being built.
+
+## D19 — Device-independent foundations and full phone support
+
+The user now requires complete PC and phone gameplay, using current midrange Android Chrome and iPhone Safari as the mobile baseline. REQUIREMENTS.md supersedes the original desktop-first/M8 touch clauses; SPEC bytes remain unchanged. Mobile layout checks start in M0, complete touch gameplay is required in M3, mobile feasibility is part of M2, and actual phone evidence is required before release. No smaller phone simulation or shortened campaign is allowed. Specific test phone models remain to be selected; the existing 60 fps goal is not relaxed.
+
+The integer clock counts completed acoustic substeps (840/s, 14 per 60 Hz tick). Versioned clock/RNG snapshots, strict seven-group command/replay schemas and canonical JSON/SHA-256 fingerprints form the deterministic boundary. xoshiro128** uses a checked reference vector and unbiased bounded-integer sampling. Geometry/material IDs and walkability are separate; no material coefficients or placeholder chapters are invented in M0. Unsupported state must be explicitly serialized before hashing.
+
+Touch and mouse inputs will produce identical commands. A throw records `hold`, `release` or `cancel`; cancellation has no stale aim and cannot become an intentional launch. Pointer ownership, simultaneous holds and lifecycle release are required adapter tests in M3. Current phone tests cover touch on the entry button, both orientations, safe-area layout and target size; they are emulation evidence only.
+
+## D20 — Colab as an additional GPU testing option
+
+The user asked whether Google AI Ultra Colab compute could help. Google's September 22, 2026 announcement adds Colab benefits to Google AI subscriptions; the Ultra help page lists 1,000 or 2,000 Colab compute units depending on the plan, premium GPUs and longer background execution. Account allocation and available hardware were not inspected. Chrome's official Colab guide demonstrates real hardware WebGPU in headless Chrome. This is a plausible later environment for solver correctness and server-GPU measurements, not proof of Iris Xe/M1 or phone performance. No runtime was started or credits consumed.
+
+Sources: [Google announcement](https://developers.googleblog.com/colab-is-now-part-of-your-google-ai-plan/), [Ultra benefits](https://support.google.com/googleone/answer/16286513?hl=en), [Chrome Colab WebGPU guide](https://developer.chrome.com/docs/web-platform/webgpu/colab-headless), [Colab availability limits](https://research.google.com/colaboratory/faq.html).

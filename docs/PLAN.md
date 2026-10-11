@@ -1,8 +1,8 @@
 # Standing Wave implementation plan
 
-Planning date: 2026-10-11. Status: **repository initialized; no implementation milestone is complete**.
+Planning date: 2026-10-11. Status: **implementation in progress; no implementation milestone is complete**.
 
-This plan was prepared in response to the user's planning request. A subsequent request authorized local repository initialization and a private GitHub repository; application implementation has not started. [SPEC.md](SPEC.md) is an exact copy of the supplied attachment, including its introductory instructions. Proposed interpretations below do not amend it. [DECISIONS.md](DECISIONS.md) contains reasoning, calculations, sources, and unresolved questions. [PROGRESS.md](PROGRESS.md) records what has actually been done.
+This plan was prepared in response to the user's planning request, followed by authorization to initialize the private repository and start implementation using SwiftShader for testing. The user subsequently required the full game on both PC and phone; phone support is now part of the baseline. [SPEC.md](SPEC.md) remains an exact copy of the original attachment. [REQUIREMENTS.md](REQUIREMENTS.md) records authoritative user amendments, including those that supersede the original desktop-first and M8 phone scope. Proposed interpretations below do not independently amend either source. [DECISIONS.md](DECISIONS.md) contains reasoning, calculations, sources, and unresolved questions. [PROGRESS.md](PROGRESS.md) records what has actually been done.
 
 ## 1. Approach and critical path
 
@@ -15,7 +15,7 @@ Critical path:
 The first three technical stop conditions are:
 
 1. Every M1 physics gate must pass before gameplay work begins.
-2. Both GPU solvers must be numerically faithful, and the complete maximum-size pipeline must be measured before the toy is polished. Rendering quality cannot fix an over-budget solver.
+2. Both GPU solvers must be numerically faithful, and the complete maximum-size pipeline must be measured before the toy is polished. Include phone GPU, memory and sustained-performance feasibility in M2. Rendering quality cannot fix an over-budget solver.
 3. The field-derived sound must be useful and directionally intelligible before the Listening Room is called ready for review.
 
 There is no reliable delivery estimate yet. M1 must measure CPU verification throughput; M2 must measure GPU throughput and readback latency. Use those results to estimate later work. A full CPU campaign replay and hundreds of seeded trials may dominate verification time.
@@ -26,13 +26,14 @@ These are proposed resolutions, not accepted changes. Work that does not depend 
 
 | Question | Proposed resolution | Needed before |
 | --- | --- | --- |
-| Every gate must run in `verify`, but M0 must pass before later features exist. | Approve a cumulative milestone gate manifest. Future gates remain visibly `not implemented`; full-release verification remains incomplete until all exist and pass. Never use test skips or fake assertions to hide missing work. | Claiming M0 complete |
+| Every gate must run in `verify`, but M0 must pass before later features exist. | Implemented scoped command `npm run verify -- --milestone=M0` reports all gates, with future work visibly `not implemented`. Default `npm run verify` still fails until the full release passes. Always name the scope; never report it as a full-release pass. See D02 and VERIFICATION.md. | Clean-checkout scoped evidence before reporting M0 foundations complete |
 | One shared field must also show three source colors. | Evolve three linear source-class components with common geometry; their sum is the only physical field. Hue uses attribution, while ears, mechanisms and illumination use the summed field. Measure the extra cost. | Freezing M1 state layout |
 | The finale is described as happening during a hunt, but every level needs a no-hunt solution. | Include a normal chase route and a legitimate stealth solution. Never force hunt on entering the finale. | Finale design in M6 |
 | A frozen player must never be caught; the monster must never catch a player it has not heard, yet it can approach environmental sounds. | Define reproducible frozen trials at starts/checkpoints, but also resolve the universal unheard-player fairness rule. A finite corpus cannot settle incidental contact during a world-sound hunt. No source identity or idle-bot exemption may silently solve this. | M4 damage/perception contract |
 | The monster has no privileged state but must pathfind. | Allow its own pose and a restricted route service toward its acoustic belief, with no player/source identities or shared world object. | M4 module interfaces |
 | Offline after first load and play with all storage denied. | Cache the release when the browser permits it; guarantee active-session play with memory-only state when storage fails. Offline reload cannot be promised if the browser refuses persistent storage. | Platform acceptance definition |
 | Slowed sound is described as something players can outrun. | Keep comfortable movement speeds provisionally. If literal wavefront outrunning is required, reconcile it with the proposed 30 m/s field before movement is frozen. | M3 movement tuning |
+| The user selected current midrange phones with Android Chrome and iPhone Safari; exact representative devices and a separate phone performance target remain unspecified. | Measure real devices in the selected current-midrange class during M2, report capabilities and sustained results, and record the representative device matrix and numerical phone performance criterion from that evidence. Preserve the existing desktop 1080p/60 fps gate; do not invent or silently relax a separate phone target. | Phone feasibility decision in M2 and complete release evidence in M7 |
 
 Measurement ambiguities also need written definitions before tuning: pulse speed, the energy invariant and numerical trend criterion, double-slit peak error, parity normalization, trial duration, and the broadband loading profile. Preserve every numerical threshold in the brief.
 
@@ -42,7 +43,11 @@ Use a top-down 2D view with a modest camera follow, readable silhouettes, proced
 
 First-minute prototype: a compact chapter 1 introduces one clap and an obvious exit in roughly 20–40 seconds. Immediately beyond it, chapter 2's safe barred alcove lets a second sound elicit an actual listening response. Quiet movement and an immediately usable stone must already work there, so the full clap/sneak/decoy pitch can be discovered; chapter 3 is the first puzzle that requires deliberate decoy use. This is an ambitious target for fresh-player testing, not something automation can establish or an automatic chapter timeout. It preserves chapter 1's lack of a monster. Defer hum instruction, and do not claim the full first-minute promise from clap/reaction alone.
 
-Controls follow the seven input groups in the brief. Mouse position becomes a normalized world-space aim command. Suppress the browser context menu and wheel scrolling only while the game has focus. Pause/settings navigation must not add an eighth gameplay verb. Build an action layer now so later gamepad/touch support does not reach into simulation code.
+Controls follow the same seven input groups on PC and phone. Keyboard/mouse and touch adapters both emit the same normalized world-space commands and integer-tick replay stream; neither simulation nor content may branch on the input device. Touch must cover movement, sneak, run, clap, holding a hum while adjusting pitch, aiming/holding/releasing a throw, and pickup/hide/interact without a keyboard or mouse. Design movement and action controls for simultaneous use, with unambiguous control ownership for each active touch. Define deterministic cancellation of held actions, especially throws, on pointer cancellation, lost capture, focus loss, rotation and suspension. Pause/settings navigation must not add an eighth gameplay verb; gamepad remains optional.
+
+Support portrait and landscape from the start. Keep controls, status and menus reachable within safe areas and away from browser chrome, provide comfortably sized and separated touch targets, and preserve useful room visibility around thumbs. Use the current visual viewport and device pixel ratio for presentation without changing the physical domain. Suppress context menus, scrolling and browser gestures only in the active game control surface; keep normal page and settings navigation usable. The full Listening Room and campaign must work by touch, rather than treating a responsive menu as phone support.
+
+The selected phone baseline is current midrange hardware using Android Chrome and iPhone Safari. Select and document representative devices within that class for validation; do not substitute a flagship-only matrix or emulated desktop browsers. Exact model names and a separate numeric phone frame-time target have not been specified.
 
 Every new mechanic receives a safe room, then a room combining it with already learned actions. Checkpoints reset acoustics, mechanisms, inventory and AI coherently; load/reset must take at most two seconds. Author routes with no more than 90 seconds of play between checkpoints and validate that with replay timing and human playtests.
 
@@ -78,13 +83,13 @@ src/monster/      isolated perception, beliefs and behavior
 src/navigation/   path requests using static walkability and local blockage
 src/render/       procedural materials, field visualization, camera, quality
 src/audio/        ear queue, resampling/DSP, worklet, local player foley
-src/platform/     capabilities, lifecycle, storage, offline cache
+src/platform/     capabilities, keyboard/mouse and touch adapters, lifecycle, storage, offline cache
 src/ui/           menus, settings, string catalog and accessibility
 src/content/      level schemas, chapters, material maps and note text
 tests/physics/    analytical and conservation fixtures
 tests/perception/ acoustic scenario corpus and honesty checks
 tests/gameplay/   solution, reckless, frozen and determinism tests
-tests/browser/    real build, capabilities, audio, lifecycle and campaign
+tests/browser/    real build, touch/desktop inputs, responsive layouts, capabilities, audio, lifecycle and campaign
 tools/            level compilation, gate reports, bundle and text audits
 public/replays/   versioned input logs if required at runtime
 docs/             specification, plan, decisions, progress and local captures
@@ -124,16 +129,16 @@ Checkboxes indicate implementation completion, not planning completion. Each com
 
 ### M0 — Foundations
 
-- [ ] M0.1 Resolve the milestone-verification interpretation; define gate IDs, prerequisites, exact thresholds, fixture metadata and evidence statuses. Preserve the full release contract.
+- [x] M0.1 Implement the explicit scoped-verification interpretation; define gate IDs, prerequisites, exact thresholds, fixture metadata and evidence statuses. Default full-release verification remains incomplete until every gate passes.
 - [x] M0.2 Initialize Git locally; inspect any remote before configuring it. Add ignores for dependencies, builds, test output and generated captures. Created the user-requested private repository at `MichaelAchugwo/standing-wave`.
 - [ ] M0.3 Pin a tested Node/toolchain combination; create strict TypeScript, Vite, Vitest, ESLint and Playwright setup with a lockfile and reproducible `npm ci`.
-- [ ] M0.4 Build a real static start/capability screen with same-origin relative assets, nested-path support and a friendly unsupported message. No fake gameplay.
-- [ ] M0.5 Probe WebGPU adapter/device and numerical read/write; probe WebGL2, float render targets and actual draw/readback. Add forced-backend and neither-supported tests.
-- [ ] M0.6 Create integer clock, seeded RNG, normalized input/replay schemas and level/material schema validation. Store all player-facing text in an auditable catalog.
-- [ ] M0.7 Wire build, lint, typecheck, unit and browser smoke checks into the verifier. Add console, network, size and player-text audits from the start.
-- [ ] M0.8 Document run/deploy workflow, initial credits/provenance policy and clean-checkout procedure. Verify in a separate clean checkout; record actual output.
+- [ ] M0.4 Build a real static start/capability screen with same-origin relative assets, nested-path support and a friendly unsupported message. Cover PC plus portrait/landscape phone layouts, safe areas, touch targets, text scaling and activation by touch or keyboard/mouse. No fake gameplay.
+- [ ] M0.5 Probe WebGPU adapter/device and numerical read/write; probe WebGL2, float render targets and actual draw/readback. Add forced-backend and neither-supported tests, and establish the real iOS Safari/Android Chrome capability matrix without assuming a backend from browser identity.
+- [ ] M0.6 Create integer clock, seeded RNG, normalized input/replay schemas and level/material schema validation. Define all seven groups independently of keyboard/mouse or touch, including deterministic hold/cancel semantics and simultaneous input ordering. Store all player-facing text in an auditable catalog.
+- [ ] M0.7 Wire build, lint, typecheck, unit and browser smoke checks into the verifier. Add console, network, size and player-text audits from the start. Add automated portrait/landscape, touch activation, viewport-change and lifecycle checks; label desktop emulation separately from actual phone evidence.
+- [ ] M0.8 Document run/deploy workflow, initial credits/provenance policy, clean-checkout procedure and PC/phone test matrix. Verify in a separate clean checkout; record actual output and any missing real-device access.
 
-Exit: a static build that starts and accurately reports capability; no playable game claim. Full future gates remain outstanding under the agreed reporting policy.
+Exit: a responsive static build that starts with desktop or touch input and accurately reports capability; no playable game or full phone-support claim. Full future gates remain outstanding under the agreed reporting policy, and emulation is not recorded as real phone evidence.
 
 ### M1 — Physics core
 
@@ -152,29 +157,29 @@ Exit: every section 9.1 gate passes. No gameplay until this is true.
 ### M2 — GPU and platform feasibility
 
 - [ ] M2.1 Implement WebGPU pressure/velocity, materials, sources and absorbing halo using the same solver contract.
-- [ ] M2.2 Pass the unchanged 1,000-step WebGPU parity gate; investigate spatial error, coefficient order and arithmetic differences instead of relaxing tolerance.
-- [ ] M2.3 Implement WebGL2 float ping-pong passes and pass its independent parity gate. Cover material edits, cavities and absorption in supplementary cases.
+- [ ] M2.2 Pass the unchanged 1,000-step WebGPU parity gate on available PC and real phone WebGPU paths; investigate spatial error, coefficient order and arithmetic differences instead of relaxing tolerance. Record missing hardware/backend evidence explicitly.
+- [ ] M2.3 Implement WebGL2 float ping-pong passes and pass its independent parity gate on available PC and real phone fallback paths. Cover material edits, cavities and absorption in supplementary cases.
 - [ ] M2.4 Add all attribution channels and substep probe history. Implement pooled asynchronous staging/PBO readback and fixed-tick consumption; test late, reordered and missing packets.
-- [ ] M2.5 Build `/bench.html` with full-size fields, attribution, sources, sensor work, material changes and 1080p rendering. Expose exportable measurements for each backend.
-- [ ] M2.6 Add rendering-only quality tiers. Profile buffer/texture layouts, pass count, solid interiors and source injection; retain field dimensions, timestep and precision.
-- [ ] M2.7 Run local browser benchmarks and identify software rendering explicitly. Record separate target-hardware evidence still needed for Iris Xe/M1; never convert unavailable hardware into a pass.
-- [ ] M2.8 Test GPU/context loss, backend initialization failure and recovery to a valid checkpoint. Re-run clean-checkout verification and freeze numerical defaults only with evidence.
+- [ ] M2.5 Build `/bench.html` with full-size fields, attribution, sources, sensor work, material changes and the required desktop 1080p rendering profile. Add exportable portrait/landscape measurements on the selected current-midrange phone class with declared viewport, pixel ratio, render resolution, device/browser/backend and memory limits. Record the representative device matrix and unresolved numerical phone-performance criterion rather than inventing either.
+- [ ] M2.6 Add rendering-only quality tiers for PC and phone. Profile buffer/texture layouts, pass count, solid interiors, source injection, allocation pressure and sustained device behavior; retain field dimensions, timestep and precision. A phone must run the same level and physical simulation.
+- [ ] M2.7 Run local SwiftShader functional tests and benchmarks, identifying software execution explicitly. Collect separate hardware parity and sustained-performance evidence on real iOS Safari and Android Chrome, plus the required Iris Xe/M1 desktop class. Emulators do not establish mobile GPU capability, thermal behavior or playable performance; never convert unavailable hardware into a pass.
+- [ ] M2.8 Test GPU/context loss, backend initialization failure and recovery to a valid checkpoint, including mobile background/foreground transitions, screen lock, page suspension and orientation/viewport changes. Re-run clean-checkout verification and freeze numerical defaults only with evidence.
 
-Exit: honest parity evidence for each available backend and a measured performance decision. A measured failure is a failure; a missing adapter is an explicitly permitted environment skip, not evidence of backend correctness. Do not progress as if target performance were proven when it is not.
+Exit: honest parity evidence for each available backend and measured PC/phone feasibility decisions. A measured failure is a failure; a missing adapter is an explicitly permitted environment skip, not evidence of backend correctness. Do not progress as if desktop or phone target performance were proven when it is not; record unresolved real-device access and exact phone-performance criteria within the selected current-midrange class.
 
 ### M3 — Listening Room toy; first mandatory user checkpoint
 
-- [ ] M3.1 Build movement/collision and the seven input groups; add walking, sneaking, running and material-dependent footsteps through physical sources.
-- [ ] M3.2 Build clap, hum pitch control, throw/pickup, hiding and the rattle needle. The needle reads a nearby mechanism's field-driven response, not matching source pitch against an answer table.
-- [ ] M3.3 Build dark surface reveal, 1–2 second energy persistence, material appearance and attributable thin fronts. Add palette/reduced-flash/brightness foundations before art tuning.
-- [ ] M3.4 Build gesture-started audio, timestamped transferable buffers, AudioWorklet resampling and two or more field-to-audible prototypes. Measure onset, decay, stereo direction and overlapping sounds before choosing DSP.
-- [ ] M3.5 Add crisp synthesized foley for the player's own actions only; remote sounds remain field-derived. Add queue/underrun diagnostics and coherent pause/resume on visibility change.
-- [ ] M3.6 Make the Listening Room a complete toy with a normal exit endpoint and a solution replay; implement a hidden, text-audited lab view.
-- [ ] M3.7 Play in real browsers, inspect screenshots, listen to captures, test focus and storage failures, and run verification. Record a short representative screen/audio capture under ignored `docs/shots/`.
-- [ ] M3.8 Deliver the playable static build, launch instructions, capture, gate report and a candid assessment against all six section 5 rules. Mark monster-related judgments as not yet demonstrable.
+- [ ] M3.1 Build movement/collision and the same seven input groups on PC and phone; add walking, sneaking, running and material-dependent footsteps through physical sources. Touch movement and sneak/run controls must work together without a mouse or keyboard, with normalized vectors and a documented conflict policy.
+- [ ] M3.2 Build clap, hum pitch control, throw/pickup, hiding and the rattle needle. Touch must allow clap, holding a hum while changing pitch, aimed hold/release throwing and pickup/hide/interact, including concurrent movement. Verify intentional release versus cancellation and prevent stuck controls or accidental throws. The needle reads a nearby mechanism's field-driven response, not matching source pitch against an answer table.
+- [ ] M3.3 Build dark surface reveal, 1–2 second energy persistence, material appearance and attributable thin fronts. Add palette/reduced-flash/brightness foundations before art tuning. Validate portrait/landscape camera framing, safe areas, readable controls, touch target separation and thumb occlusion without altering level geometry or physics.
+- [ ] M3.4 Build gesture-started audio, timestamped transferable buffers, AudioWorklet resampling and two or more field-to-audible prototypes. Validate starting and resuming through real touch gestures on iOS Safari and Android Chrome. Measure onset, decay, stereo direction and overlapping sounds before choosing DSP.
+- [ ] M3.5 Add crisp synthesized foley for the player's own actions only; remote sounds remain field-derived. Add queue/underrun diagnostics and coherent pause/resume on visibility change, phone screen lock, interruption and suspension. Cancel or reset held actions deterministically, require a resume gesture when necessary, and prevent background catch-up.
+- [ ] M3.6 Make the Listening Room a complete toy on both PC and phone with a normal exit endpoint and a solution replay; implement a hidden, text-audited lab view with a touch-accessible development entry. Run equivalent normalized commands from both input adapters through the ordinary replay path.
+- [ ] M3.7 Play in real desktop browsers, iOS Safari and Android Chrome; inspect portrait/landscape screenshots, listen to captures, test multi-touch, rotation, focus and storage failures, and run verification. Finish the room using touch alone. Record representative PC and phone screen/audio captures under ignored `docs/shots/`; report missing real-device evidence separately from emulation.
+- [ ] M3.8 Deliver the playable PC/phone static build, launch instructions, captures, gate report and a candid assessment against all six section 5 rules. Report touch completeness, real-device evidence and unresolved phone performance limits explicitly. Mark monster-related judgments as not yet demonstrable.
 - [ ] M3.9 **STOP. Wait for the user's go-ahead or notes. Do not begin M4.**
 
-Exit: clapping in an empty room is already satisfying, the full toy is playable, and the review bundle is honest. Reviewer approval is distinct from automated success.
+Exit: clapping in an empty room is already satisfying, the full toy is playable with PC controls and touch alone, and the review bundle is honest about desktop and phone evidence. Reviewer approval is distinct from automated success.
 
 ### M4 — Monster
 
@@ -195,9 +200,9 @@ Exit: a blind acoustic opponent with measured limitations and no privileged trac
 - [ ] M5.3 Author chapter 3's safe stone lesson and a meaningful decoy encounter; no scripted monster attraction.
 - [ ] M5.4 Add concise environmental story, checkpoint routes, ordinary exits and actual recorded solution inputs for all three chapters.
 - [ ] M5.5 Freeze generic reckless navigation, the 100-seed corpus and trial durations. Require at least 90 catches in each eligible chapter, with chapter 1 explicitly excluded.
-- [ ] M5.6 Pass solution/no-hunt, frozen, full-state CPU determinism and zero-console-error campaign runs. Run outcome checks on both GPU paths where available.
-- [ ] M5.7 Inspect representative screenshots and capture the opening and a decoy encounter. Verify respawn and checkpoint timing; document first-time comprehension evidence separately from bots.
-- [ ] M5.8 Deliver the build, replays, evidence and self-review. **STOP for the user's review before M6.**
+- [ ] M5.6 Pass solution/no-hunt, frozen, full-state CPU determinism and zero-console-error campaign runs. Run outcome checks on both GPU paths where available, and complete all three chapters with touch alone on the selected phone platforms.
+- [ ] M5.7 Inspect representative PC and portrait/landscape phone screenshots and capture the opening and a decoy encounter. Verify respawn and checkpoint timing; document first-time comprehension evidence separately from bots, including usability with touch controls.
+- [ ] M5.8 Deliver the PC/phone build, replays, evidence and self-review, with missing real-device checks explicit. **STOP for the user's review before M6.**
 
 Exit: the complete loop is convincing and fair across three real chapters, with no replay-only privileges.
 
@@ -210,34 +215,33 @@ Exit: the complete loop is convincing and fair across three real chapters, with 
 - [ ] M6.5 Chapter 8: use the measured lattice geometry; maintain the low-sound/shriek contrast in actual rooms and perception, not just the laboratory fixture.
 - [ ] M6.6 Chapter 9: compose earlier ideas around the great bell; preserve an ordinary no-hunt solution alongside the intended chase experience, subject to the contract decision.
 - [ ] M6.7 For each chapter: safe lesson, combined challenge, checkpoint review, original/provenanced content, solution input log, 100 reckless seeds, frozen runs, deterministic replay and console checks.
-- [ ] M6.8 Extend browser campaign runs to chapters 1–9. Make the Listening Room unlockable through normal progression and include it in content validation.
+- [ ] M6.8 Extend browser campaign runs to chapters 1–9 on PC and phone. Validate every chapter's interactions with touch alone, in portrait and landscape. Make the Listening Room unlockable through normal progression and include it in content validation.
 - [ ] M6.9 Review pacing across a first-time 60–90 minute campaign. Adjust spaces and encounter complexity without adding unexplained waiting or changing fixed physics.
 
 Exit: all nine chapters are playable end to end and all campaign gates apply to the full content set.
 
 ### M7 — Polish and release
 
-- [ ] M7.1 Finish menus, remapping/settings, versioned save/continue and tested storage-denied play. Never let failed persistence prevent starting.
-- [ ] M7.2 Finish colorblind palettes, reduced flashing, brightness, focus behavior and captions for key sounds. Captions must not disclose unheard or unobserved threats.
-- [ ] M7.3 Add versioned complete-release precaching, offline readiness and safe cache updates. Test reload offline, nested paths and cache failure; document restrictions in embedded hosts.
+- [ ] M7.1 Finish menus, remapping/settings, versioned save/continue and tested storage-denied play on PC and phone. All menus and controls must remain touch-operable in portrait/landscape and within safe areas. Never let failed persistence prevent starting.
+- [ ] M7.2 Finish colorblind palettes, reduced flashing, brightness, focus behavior and captions for key sounds. Review touch target sizes, contrast, text scaling and gesture conflicts on real phones. Captions must not disclose unheard or unobserved threats.
+- [ ] M7.3 Add versioned complete-release precaching, offline readiness and safe cache updates. Test reload offline, nested paths, cache failure and lifecycle restoration on PC and phone; document restrictions in embedded hosts and mobile storage eviction.
 - [ ] M7.4 Run cold-load measurements using a declared broadband profile; enforce first interaction ≤5 seconds and verify the ≤10-second start experience. Audit the entire release against 15 MB.
-- [ ] M7.5 Run the full performance matrix, minimum rendering tier, real supported browsers and target hardware where available. Publish unavailable checks separately.
+- [ ] M7.5 Run the full performance matrix, minimum rendering tier and real supported desktop browsers. Real iOS Safari and Android Chrome evidence is required for the complete PC/phone release, covering GPU correctness, sustained performance against the agreed phone baseline, audio, lifecycle and touch-only campaign play. Publish unavailable checks separately; desktop emulation cannot satisfy this requirement.
 - [ ] M7.6 Run all gates from a clean checkout. Resolve all failures; do not release with a full-green claim based on partial or skipped evidence.
-- [ ] M7.7 Complete README, CREDITS and the four project documents. Package `dist/` and an itch.io-compatible ZIP; verify static serving without runtime third-party requests.
+- [ ] M7.7 Complete README, CREDITS and the project documents, including user amendments in REQUIREMENTS. Document PC and phone controls, supported tested devices/browsers and limits. Package `dist/` and an itch.io-compatible ZIP; verify static serving without runtime third-party requests.
 - [ ] M7.8 Deliver release artifacts and a report. Public hosting/account actions require a concrete chosen destination; a deployable build does not imply it was published.
 
 Exit: the full definition of done with all required evidence. Missing required correctness or target-performance evidence leaves M7 incomplete and M8 locked. A provisional artifact may still be delivered with those limits stated explicitly.
 
-### M8 — Optional; only after M7 is green
+### M8 — Optional microphone and editor; only after M7 is green
 
-- [ ] M8.1 Add touch controls and test real phones; keep each level's simulation identical across devices.
-- [ ] M8.2 Add optional, explicitly permissioned, local-only microphone input; synthesize its effects into the field. Refusal must preserve the complete game.
-- [ ] M8.3 Add a bounded level editor and validated/versioned URL encoding. Treat imported levels as data, constrain dimensions and decompression size, and require no server.
-- [ ] M8.4 Extend capability, accessibility, privacy, determinism and release tests for enabled stretch features.
+- [ ] M8.1 Add optional, explicitly permissioned, local-only microphone input; synthesize its effects into the field. Refusal must preserve the complete PC/phone game.
+- [ ] M8.2 Add a bounded level editor and validated/versioned URL encoding. Treat imported levels as data, constrain dimensions and decompression size, and require no server. Keep the editor operable with desktop and touch controls.
+- [ ] M8.3 Extend capability, accessibility, privacy, determinism and release tests for enabled stretch features. Phone support is already required before this milestone.
 
 ## 7. Gate ledger and evidence
 
-The proposed cumulative activation below requires resolution of the M0 conflict. It is not permission to skip existing gates. `npm run verify` must always report the full contract status, even when a milestone run passes its implemented subset. A separate release check must fail while required gates are unimplemented, failed or unsupported by evidence.
+The cumulative activation below is implemented through explicit scoped verification (D02). Default `npm run verify` is the release check and fails while required gates are unimplemented, failed or unsupported by evidence. `npm run verify -- --milestone=M0` may pass only its named scope while still reporting the full incomplete contract. No scoped result may be described as a full-release pass.
 
 | Gate | First applicable | Preserved assertion and evidence |
 | --- | --- | --- |
@@ -247,8 +251,8 @@ The proposed cumulative activation below requires resolution of the M0 conflict.
 | P4 Edges | M1 | Reflected energy <1% of incident energy at normal and 45° incidence. Separate incident/reflected windows or use flux/reference-domain measurements. |
 | P5 Stability | M1 | Nonzero rigid closed box, no absorption, 100,000 steps; energy drift <1%, no upward trend and no non-finite state. Freeze invariant/trend procedure before tuning. |
 | P6 Materials | M1 | Normal pressure-amplitude reflection: stone ≥0.9 and moss ≤0.3. Publish measured values. |
-| R1/R2 GPU parity | M2 | Independently for WebGPU and WebGL2: 1,000 steps, maximum error ≤0.1% of a fixed nonzero CPU reference peak. Missing adapter gets an explicit reason, never a pass. |
-| R3 Performance | M2 onward | 1080p, representative full simulation, p95 total frame time ≤16.7 ms; report simulation/render timing and timing-method limits. |
+| R1/R2 GPU parity | M2 | Independently for WebGPU and WebGL2: 1,000 steps, maximum error ≤0.1% of a fixed nonzero CPU reference peak. Exercise available real desktop and phone paths. Missing adapter gets an explicit reason, never a pass. |
+| R3 Performance | M2 onward | Preserve the desktop 1080p gate with representative full simulation and p95 total frame time ≤16.7 ms; report simulation/render timing and timing-method limits. Record real-phone measurements on the user-selected current-midrange class separately, with exact mobile performance criteria still to be resolved; do not invent a mobile threshold or count SwiftShader/emulation as phone hardware evidence. |
 | A1 Direction | M4 | Open room, source ≥10 dB over measured noise floor, 200 trials, median angular error ≤10°. |
 | A2 Echoes | M4 | Matched echo hall median direction error ≥2× open-room median. Publish both medians; do not worsen the open-room method artificially. |
 | A3 Masking | M4 | Same footstep detected alone and undetected with the loud physical machine. |
@@ -262,13 +266,15 @@ The proposed cumulative activation below requires resolution of the M0 conflict.
 | U2 Size/network | M0 onward | Release ≤15 MB and no runtime cross-origin asset/service requests; every runtime dependency bundled. |
 | U3 Console | M0 smoke; M5/M6 campaign | Zero console errors in full browser runs, initially chapters 1–3 and then all chapters. |
 
-Additional acceptance checks cover storage denial, offline cache failures, gesture-started audio, visibility pause, no uncontrolled catch-up, device loss, first interaction, start time, respawn, checkpoint spacing and the user's two review stops. These supplement rather than replace section 9.
+Additional acceptance checks cover storage denial, offline cache failures, gesture-started audio, visibility pause, no uncontrolled catch-up, device loss, first interaction, start time, respawn, checkpoint spacing and the user's two review stops. The user amendment adds complete touch access to all seven input groups and every level, portrait/landscape and safe-area usability, input cancellation, mobile lifecycle recovery, and real iOS Safari/Android Chrome release evidence. These supplement rather than replace section 9. Responsive emulation can detect layout and input regressions but does not prove real mobile GPU, audio or sustained-performance behavior.
 
 Each result includes commit/build ID, fixture and seed corpus hash, machine/browser/backend, measured value, threshold, duration, and artifact locations. Report `passed`, `failed`, `not implemented`, and `environment unavailable` separately. Missing tests are never passes. Invalid timing data is not a performance pass. Do not hide failing seeds through retries.
 
 ### Replay and bot protocol
 
 Record seed, content/solver version hashes, integer tick, input changes and quantized world-space aim. Hash field buffers and solver auxiliary state as well as materials, entities, AI memories, inventory, timers, mechanisms, RNG and replay position. GPU outcomes are checked with tolerance and gameplay assertions; do not promise bit-identical GPU hashes.
+
+Keyboard/mouse and touch input share this protocol. Convert screen coordinates through the same camera transform before recording world aim, and resolve multi-touch event order at the adapter boundary. Equivalent normalized commands must produce the same CPU result regardless of their originating device. Record intentional releases and cancellations distinctly when their consequences differ; pointer loss must not accidentally become a throw. Touch-only browser playthroughs also validate the adapter and control layout, which replay injection alone cannot prove.
 
 The reckless policy must actually progress through walkable routes while continuously running and clapping every second. It must not spend trials trapped against its spawn wall. Freeze policy and timeouts before encounter tuning. The test runner can know navigation data; the monster cannot learn the bot's route from it.
 
@@ -279,6 +285,8 @@ Frozen tests issue no movement or source actions, use normal gameplay state, and
 Start with 10 seconds of warm-up followed by 60 seconds of measured steady play, with three recorded runs per backend/tier. Fix scene, source schedule, canvas size, domain, sensor count and browser visibility. Record p50/p95/p99 frame time, missed tick deadlines, readback latency, audio underruns, CPU submission and GPU timings when available. Threshold remains p95 ≤16.7 ms, not average FPS. A run also fails if smooth rendering is obtained by slowing simulation, dropping steps, accumulating backlog or increasing sensor latency. Verify 60 world ticks and 840 acoustic steps per real second over the measurement window, accounting for fixed pipeline latency and window boundaries rather than excusing sustained lost time.
 
 Optional GPU timing facilities may be absent. Report that explicitly and use clearly labeled end-to-end/fenced measurements for phase estimates; never present CPU submission duration as GPU execution duration. The benchmark page should export a report the user can run on target hardware.
+
+For phone runs, record the actual device, OS/browser version, backend, orientation, viewport, device pixel ratio, render resolution, memory limits and sustained behavior. Keep physical grid, source schedule, substeps and sensor latency identical to the corresponding desktop scene. Measure after warm-up and during sustained play so startup speed cannot hide thermal slowdown. Use representative current-midrange phones as selected by the user; publish measured results and unresolved numerical acceptance criteria rather than inventing a phone model or frame-rate target. Release validation requires actual iOS Safari and Android Chrome hardware.
 
 ## 8. Campaign outline and playtest questions
 
@@ -298,7 +306,7 @@ Use chapters 2–9 for most of the 60–90 minute length; the brief's first-minu
 
 ## 9. Session and handoff procedure
 
-At session start or after a context reset, read SPEC, PLAN, DECISIONS and PROGRESS. Inspect Git status before edits. Resume the next unchecked task whose prerequisites are met; do not bypass review stops or unresolved contracts.
+At session start or after a context reset, read SPEC, REQUIREMENTS, PLAN, DECISIONS and PROGRESS. Inspect Git status before edits. Apply the recorded user amendments when they supersede the preserved original brief. Resume the next unchecked task whose prerequisites are met; do not bypass review stops or unresolved contracts.
 
 For each task: implement a vertical slice, run relevant checks, record limitations, stage explicit paths and commit. Before a milestone report, run the full applicable verifier from a clean checkout with `npm ci`, record the exact revision and results, then commit the evidence update. Run any required follow-up validation if the report edit changes executable inputs.
 

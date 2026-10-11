@@ -1,0 +1,89 @@
+# Verification contract
+
+`docs/SPEC.md` section 9 remains the release contract, supplemented by the user's requirement for complete PC and phone support. The executable manifest in `tools/gates.ts` gives every gate a stable ID, first milestone, prerequisites, fixed measured criteria, and required fixture metadata. It includes six foundation checks and two additional touch/phone acceptance gates. Numerical thresholds belong to the manifest; a result cannot supply a looser threshold.
+
+`npm run verify` is the release check. It reports every gate and exits unsuccessfully while any required implementation, measurement, chapter coverage, or target-hardware evidence is missing. Future work appears as `not-implemented`, never a test skip or a fabricated pass.
+
+`npm run verify -- --milestone=M0` requests a cumulative foundation scope. A successful scoped check is explicitly labeled with its scope and still reports the incomplete release. The M0 required gates are F1–F6, U1 and U2. Later milestones include earlier gates and their prerequisites. A scoped success does not declare the specification's full definition of done, and a dirty working-tree run does not replace the required clean-checkout milestone validation.
+
+This distinction makes incremental implementation inspectable without asserting that the original requirement for every release gate to pass has already been met. The original M0-versus-future-gates wording conflict remains visible; do not describe a successful scoped run as a successful default `npm run verify` run.
+
+## Gate inventory
+
+| ID | First scope | Required result |
+| --- | --- | --- |
+| F1 | M0 | Actual lint, strict typecheck and unit commands exit successfully. |
+| F2 | M0 | Exercise real WebGPU compute/readback and WebGL2 float draw/readback when available, backend failures and a friendly unsupported state. |
+| F3 | M0 | Production build succeeds and starts under nested static hosting. |
+| F4 | M0 | Actual browser smoke suite succeeds, with zero console errors or uncaught page exceptions. |
+| F5 | M0 | Integer steps, clock snapshots and overflow checks, deterministic RNG, and replay/input/level/material schemas have passing behavioral tests. |
+| F6 | M0 | Actual emulated portrait and landscape touch layout/start-button tests; every touch target ≥44 CSS pixels in both dimensions; zero horizontal overflow. |
+| P1 | M1 | Pulse peak wavelength ≥20 cells, including exactly 20; axis and diagonal speed errors ≤1%. |
+| P2 | M1 | First two noncentral maxima on each side match `sin(theta) = m*lambda/d` within 3%; arc radius ≥10 slit spacings. |
+| P3 | M1 | Square rigid-pipe lattice ≥6 rows; dip center within ±20% of `c/(2a)`; dip ≥10 dB deeper than transmission at `0.6*c/(2a)`. |
+| P4 | M1 | Reflected energy is strictly <1% at normal and 45° incidence. |
+| P5 | M1 | Nonzero closed rigid box, no absorption, ≥100,000 steps: energy drift strictly <1%, no upward trend, no non-finite state. |
+| P6 | M1 | Normal pressure-amplitude reflection: stone ≥0.9, moss ≤0.3; publish every measured value. |
+| R1 | M2 | WebGPU independently: after exactly 1,000 steps, maximum error ≤0.1% of a fixed nonzero CPU peak. |
+| R2 | M2 | WebGL2 independently: identical parity requirement, separately measured. |
+| R3 | M2 onward | `/bench.html`: p95 frame time ≤16.7 ms at 1080p; simulation and render timings; representative full workload and maintained simulation rate; target hardware evidence. |
+| G1 | M3 onward | Every shipped level's ordinary-input solution completes without hunt. Sandbox first; chapters 1–3 at M5 and 1–9 at M6. |
+| G4 | M3 onward | Same CPU seed/inputs yield identical full relevant final-state hashes across fresh processes for every shipped level. |
+| T1 | M3 | All seven gameplay verbs via touch, pointer cancellation/lost capture, simultaneous gestures and ordinary-input replay equivalence; identical physics on PC and phones. |
+| A1 | M4 | No-echo open room, one source ≥10 dB over noise floor, 200 trials, median direction error ≤10°. |
+| A2 | M4 | Matched echo-hall median direction error ≥2 times open-room median. |
+| A3 | M4 | The same footstep is detected in silence and undetected beside a loud physical machine. |
+| A4 | M4 | Source behind lattice: measured dip frequency undetected; same-strength source at 0.6 times that frequency detected. |
+| A5 | M4 | Import, runtime schema and counterfactual tests prove no privileged player/world state reaches perception or behavior. |
+| G2 | M5/M6 | Full-speed bot claps every second; ≥90% caught in 100 seeded runs per eligible chapter, chapters 2–3 at M5 and 2–9 at M6. |
+| G3 | M5/M6 | Frozen bot makes no movement/sound actions and has zero catches across all declared trials. |
+| U1 | M0 onward | Built UI/level text excludes all eight banned terms; only the exact title field is exempt. |
+| U2 | M0 onward | Complete static release ≤15,000,000 bytes; no runtime requests except same-origin assets. |
+| U3 | M5/M6 | Full Playwright runs have zero console errors: chapters 1–3 at M5, every chapter at M6. F4 smoke does not satisfy this gate. |
+| T2 | M7 | Actual current midrange Android Chrome and iPhone Safari acceptance: chapters 1–9, browser audio/lifecycle, unchanged 60 fps target with p95 ≤16.7 ms, and identical physics. Emulation cannot pass. |
+
+Full release additionally requires explicit recorded coverage of chapters 1–9 for G1/G3/G4/U3 and 2–9 for G2, regardless of the selected scope. Shipping fewer chapters must never turn “all current levels pass” into “all nine chapters pass.”
+
+## Evidence and aggregation
+
+Each passing result records the gate ID and these evidence fields:
+
+- `fixtureHash`: SHA-256 of exact fixture/build inputs, plus file-level details in the referenced artifact.
+- `seedCorpusHash`: SHA-256 of the frozen seed corpus. `not-applicable` is permitted only for gates without a seed corpus requirement.
+- `machine`, `browser`, `backend`: observed identities, or an explicit `not-applicable` where genuinely inapplicable. Adapter name and `rendererKind` distinguish software, hardware and unknown execution.
+- `measured`: named numeric/boolean measurements specified in `GATES`. Missing, wrong-typed, non-finite or out-of-contract values reject a claimed pass.
+- `durationMs` and `artifacts`: actual duration and locations of trace, test, fixture or measurement evidence. Artifacts remain ignored local output unless separately authorized.
+- `hardwareAccelerated`, `targetHardware` and `chapters` when those claims apply. Hardware is never inferred from the existence of `navigator.gpu` or successful API initialization.
+- `mobileDevices` for T2: separate named physical Android/Chrome and iPhone/Safari records with model, OS/browser versions, dated current-midrange selection rationale, hardware identity, full chapter coverage, audio/lifecycle outcomes, actual rendering dimensions, timing measurements and device-specific artifacts.
+
+The report also includes commit, dirty state, Node version, timestamp, full manifest results, counts, current-scope problems and full-release problems. No supplied result means `not-implemented`. Duplicate or unknown IDs are rejected. A dependency that did not pass prevents dependent gates from passing. A non-passing result must state a reason. A runner must map actual command/test outcomes to each specific gate; it must not fill every manifest entry with “passed” because one command succeeded.
+
+`passed` means the required check ran and supplied valid evidence. `failed` means a measured threshold/check failed or supplied evidence was invalid. `not-implemented` means required implementation/checks remain outstanding. `environment-unavailable` is allowed for unavailable GPU parity adapters and missing target-hardware or physical-phone acceptance environments; it never counts as a pass. An unavailable environment is not a valid replacement for unwritten CPU, gameplay or platform tests. Unimplemented phone acceptance remains `not-implemented`; an implemented check awaiting a real phone may report `environment-unavailable` with its reason.
+
+SwiftShader is authorized for isolated local testing. Its successful compute/readback and future solver parity results are useful functional evidence. Any result naming SwiftShader, a software renderer, Microsoft Basic Render Driver or WARP is recorded as software even if its caller mistakenly claims hardware acceleration. Such evidence cannot satisfy R3's target-hardware requirement. Measured performance failures remain failures, including on SwiftShader; an environment label must not hide a bad measured result.
+
+These report validation unit tests use synthetic evidence to challenge aggregation behavior. They are not implementations of the future physics, perception, campaign or performance gates, and running them must not change those gates from `not-implemented`.
+
+## Required phone support
+
+Phone support is part of the required release, superseding the original brief's optional M8 touch scope. Target browser classes are current midrange Android phones running Chrome and current midrange iPhones running Safari. Exact devices have not been invented or selected by this manifest: the eventual physical-device evidence must name the phones actually used and justify their current-midrange classification at the test date.
+
+F6 gives early automated evidence for touch-friendly foundation layout in both orientations. It does not assert that any gameplay verb exists yet. T1 adds all seven gameplay input groups in M3: move, sneak, run, clap, hum with pitch control, throw with aim, and interact. Those controls feed the ordinary command queue and replay schema. Tests must exercise simultaneous pointers and canceled/lost pointers, so a canceled gesture cannot leave movement or an action held down.
+
+T2 requires independent complete acceptance records from both physical phone/browser classes. Desktop Chrome mobile emulation, desktop WebKit, SwiftShader and viewport screenshots cannot substitute for those records. Each phone must complete all nine chapters, start audio from a gesture, pause/resume coherently across backgrounding, recover from audio interruption, handle orientation changes, and produce zero console errors or runtime cross-origin requests. Browser/OS versions, renderer identity and capture locations accompany the outcomes.
+
+The mobile frame-rate requirement remains 60 fps with p95 frame time ≤16.7 ms. Benchmark each physical phone with the same declared representative workload, at least 10 seconds of warm-up followed by 60 seconds measured, across three runs. Record actual rendering dimensions and simulation/render timings. Rendering resolution and decoration may adapt; simulation dimensions, timestep, sources, gameplay and sensor timing must remain identical to the PC version. A lower mobile frame-rate target or coarser mobile simulation cannot silently satisfy these gates.
+
+## Fixture discipline
+
+Freeze measurement definitions before tuning implementations. Every physics fixture records grid dimensions, cell size, timestep, material/source coefficients, update order, initialization, observation windows, and the exact metric. P2 needs the four measured maxima and fit details; P3 needs the full transmission sweep and normalization; P4 needs separated incident/reflected energy; P5 needs the derived invariant, physical-energy diagnostics and a declared trend procedure. Those definitions remain work for M1; recording metadata requirements does not imply they have been solved.
+
+Perception trials record matched corpora, ear geometry, measured noise floors and all outcomes. Gameplay replays record ordinary input changes, integer ticks, quantized aim, seed and content/solver versions. Deterministic hashes cover field and auxiliary state, materials, entities, AI memory, inventory, timers, mechanisms, RNG and replay position. Preserve failing seeds and predeclare bot policy/timeouts; reruns must not select a favorable subset.
+
+The frozen-player and universal unheard-player fairness contract still needs a compatible design before M4. A finite set of silent-bot trials is not a proof for all possible positions. Do not add a bot-identity damage exemption or expose player/source identity to manufacture passing evidence.
+
+Performance fixtures declare domain, source schedule, sensor count, attribution, materials, canvas dimensions, browser visibility and quality tier. Use the plan's 10-second warm-up, 60-second measurement and three runs per backend/tier. Record p50/p95/p99, missed deadlines, readback latency and audio underruns. CPU submission time must not be mislabeled as GPU execution time. The p95 threshold stays 16.7 ms, and smooth rendering obtained by slowing/dropping simulation is a failure.
+
+## Clean-checkout milestone evidence
+
+Commit the completed task with explicit staged paths. In a separate clean checkout, run `npm ci`, then the intended verification command. Preserve the report and browser artifacts locally and commit a concise progress summary naming the exact revision, scope, command, results and unavailable evidence. A full-release check remains unsuccessful during early milestones by design; report that fact alongside any successful scoped result. Do not advance past M3 or M5 without the user's required review.

@@ -81,3 +81,13 @@
 - Normal browser settings and system drivers were unchanged. The isolated browser sessions were closed after testing.
 
 **Implication:** software WebGPU execution is available for functional development here. This small integer compute check does not establish float-field solver correctness, render correctness, CPU/GPU parity, hardware acceleration or 60 fps performance. Hardware gates still require a GPU-backed environment. No milestone acceptance was marked complete.
+
+## 2026-10-11 — Implementation begins; full PC and phone requirement
+
+**Authorization:** implement the plan using SwiftShader for testing. During this work the user required full phone gameplay and selected current midrange Android Chrome/iPhone Safari as the mobile baseline. REQUIREMENTS.md records these changes without changing SPEC.md's original bytes. PLAN now makes touch mandatory by M3 and actual phone release evidence mandatory by M7.
+
+**M0.1:** implemented a 29-gate manifest with preserved thresholds, evidence validation, prerequisites, eight M0 checks and 21 later gates. Scoped verification is explicit; the default release command cannot pass missing features. Software evidence cannot become a target-hardware pass. Contract unit tests challenge invalid measurements, missing coverage and emulated phone evidence; those synthetic tests do not implement physics/gameplay gates.
+
+**Implementation validation so far:** local lint, typecheck, production build, 72 unit tests and eight browser tests pass. WebGPU Float32 compute and WebGL2 Float32 drawing return the expected values. The complete static artifact is 16,695 bytes. The first Playwright run failed its forced WebGPU case because of Playwright's automatic ANGLE flag; removing only that argument restored SwiftShader adapter discovery with the sandbox enabled. A one-line type-import lint issue was also corrected. Failed attempts are not counted as passes.
+
+**Scope:** this is an entry/capability screen and deterministic/tooling foundation, not a playable room. CPU physics, GPU solver parity, field rendering/audio, gameplay, monster and chapters are still unimplemented. Touch tests exercise the foundation screen in Chrome emulation, not real mobile Safari or Android hardware. No Colab runtime or target GPU was used. Clean-checkout validation and task commit identifiers will be recorded below when complete.
