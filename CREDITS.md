@@ -1,0 +1,9 @@
+# Credits and provenance
+
+All current visual elements are original procedural CSS and an original hand-authored SVG. The current build uses local system fonts and no downloaded imagery, audio, remote fonts or runtime libraries. There is no game audio yet.
+
+The seeded RNG implements xoshiro128** 1.1, based on the public-domain reference by David Blackman and Sebastiano Vigna: https://prng.di.unimi.it/xoshiro128starstar.c . The TypeScript implementation is checked against the reference sequence. The repository uses its own deterministic seed mixer, recorded in the implementation.
+
+Development tools are pinned in `package-lock.json`: TypeScript, Vite, Vitest, ESLint/typescript-eslint, Playwright, tsx and type definitions. These tools are not runtime CDN dependencies. Their upstream licenses remain in installed package metadata; review licenses when adding dependencies or distributing material from them.
+
+Before introducing any image/audio asset, record its author, source URL or generation provenance, license and modifications here. Accept only original, generated or CC0 media under the project brief. Keep generated captures, confidential evidence, credentials and session data out of Git.

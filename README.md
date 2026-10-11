@@ -4,7 +4,7 @@ A browser stealth game where sound briefly reveals a dark, drowned monastery—a
 
 ## Status
 
-Repository setup and implementation planning are complete. There is no playable build or application code yet, and no implementation milestone has passed verification.
+Foundations are implemented: a static capability screen, real WebGPU/WebGL2 numerical probes, deterministic input/replay/data contracts and a verification ledger. There is no playable room, physics solver, monster or campaign yet. Full PC and phone gameplay is required; current midrange Android Chrome and iPhone Safari are the mobile baseline.
 
 ## Project documents
 
@@ -12,11 +12,43 @@ Repository setup and implementation planning are complete. There is no playable 
 - [Implementation plan](docs/PLAN.md): milestone tasks, architecture, acceptance gates and review checkpoints.
 - [Decisions](docs/DECISIONS.md): proposed technical choices, calculations, sources and open questions.
 - [Progress](docs/PROGRESS.md): completed work, verification and next steps.
+- [Accepted requirements](docs/REQUIREMENTS.md): later user instructions, including full phone support, take precedence over the original desktop-first brief.
+- [Verification](docs/VERIFICATION.md): exact gates, evidence and scoped reporting.
 
-The planned stack is strict TypeScript, Vite, WebGPU with a WebGL2 fallback, Web Audio, Vitest and Playwright. Tooling and run commands will be added during M0.
+## Run and test
+
+Use Node **24.19.0** and npm **11.17.0** (also pinned in `.node-version` and package metadata):
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the loopback URL printed by Vite. The current screen checks this device; it does not start a game. `?backend=webgpu`, `?backend=webgl2` and `?backend=none` force diagnostic paths. Ordinary browsing uses automatic selection.
+
+```sh
+npm run verify -- --milestone=M0
+npm run verify
+```
+
+The first command checks the cumulative foundations scope. The second checks the full release and currently **fails as expected** because physics and gameplay gates are not implemented. Both report the whole contract; missing work never becomes a pass or a hidden skip. Reports and command logs are under ignored `artifacts/verification/`.
+
+Browser verification uses installed Google Chrome through Playwright, an isolated profile, the Chrome sandbox and the authorized SwiftShader WebGPU flags. Playwright's automatic `--enable-unsafe-swiftshader` ANGLE override is excluded because it conflicts with WebGPU adapter discovery on this tested Windows installation. This does not modify normal Chrome settings. A software result is not hardware/performance evidence. On a fresh machine, install Google Chrome before browser verification. Other browsers and real phones remain required later coverage, not inferred from Chrome emulation.
+
+Individual commands: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `npm run test:browser`. The browser suite serves the production build at the root and `/nested/standing-wave/`; it also checks storage denial, unavailable graphics, phone orientation and touch. Images are saved locally under ignored `docs/shots/`.
+
+Current coverage: Windows Chrome 154 with software WebGPU/WebGL2 and Chrome-emulated phone layouts. Physical Android Chrome, iPhone Safari, desktop Firefox/Edge/Safari and representative hardware performance have **not been tested**. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
+
+## Static deployment
+
+`npm run build` produces `dist/`. Upload its complete contents with `index.html` at the chosen static host's entry point. Relative assets support nested paths. The current artifact has no external runtime requests and no server/API dependency. Offline caching, gameplay and audio arrive in later milestones; merely building this screen does not claim offline reload or a playable release. No public deployment is configured.
+
+## Planned controls
+
+PC: WASD move, Shift sneak, Space run, left-click clap, hold right-click and wheel to hum/adjust pitch, hold/release Q to throw, E interact. Phones receive equivalents for all seven input groups by M3; no feature is reserved for PC. Input cancellation is distinct from releasing a throw. Gameplay controls are not active on the foundation screen.
 
 ## Continuing development
 
-Read all four project documents before continuing. Preserve every acceptance threshold and record actual verification results. Stop for user playtests after M3 (Listening Room) and M5 (chapters 1–3).
+Read SPEC, REQUIREMENTS, PLAN, DECISIONS and PROGRESS before continuing. Preserve every acceptance threshold and record actual verification results. Stop for user playtests after M3 (Listening Room) and M5 (chapters 1–3). Run `npm ci` and the scoped verifier from a separate clean checkout before claiming milestone evidence; keep full-release incompleteness visible.
 
 Keep credentials, local sessions, generated media and test output out of Git. Captures belong under the ignored `docs/shots/` directory; commit textual verification summaries and reproducibility metadata.
