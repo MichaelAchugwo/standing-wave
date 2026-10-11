@@ -155,7 +155,9 @@ const physicsPath = `${runDirectory}/physics.json`;
 const physicsExitCode = await run('physics', ['run', 'test:physics', '--', `--out=${physicsPath}`]);
 try {
   const physics = JSON.parse(await readFile(physicsPath, 'utf8')) as { results: GateResult[] };
-  if (!Array.isArray(physics.results) || physics.results.length !== 6) throw new Error('Missing complete CPU physics ledger.');
+  if (!Array.isArray(physics.results) || physics.results.length !== 6
+    || new Set(physics.results.map((entry) => entry.id)).size !== 6
+    || physics.results.some((entry) => !/^P[1-6]$/.test(entry.id))) throw new Error('Missing complete CPU physics ledger.');
   for (const entry of physics.results) {
     if (!/^P[1-6]$/.test(entry.id)) throw new Error('Unexpected physics gate identifier.');
     if (physicsExitCode !== 0 && entry.status === 'passed') {
