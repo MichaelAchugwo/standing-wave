@@ -102,6 +102,7 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       textureFormat: textureLanes === 1 ? 'R32F' : 'RGBA32F', activeComponents: components, storageLanes: packed ? 4 : fused ? components : lanes,
       kernel: config.kernel ?? 'baseline', textureWidth, stepsPerPass, storageLayout: packed ? 'p/vx/vy/zero vectors in component planes' : fused ? 'scalar component planes' : 'padded component vectors',
       compileTimeGridAndLambda: fused,
+      discardOverwrittenDestination: fused,
       timerQueryAvailable: timer !== null, completionMethod: 'fenceSync/clientWaitSync with asynchronous polling',
       substepsPerFrame: SUBSTEPS, drawsPerFrame: SUBSTEPS * (fused ? 1 : 2) / stepsPerPass, renderTargetsInVelocityPass: packed ? 1 : fused ? 3 : 2,
       maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)),
@@ -144,6 +145,8 @@ export async function createWebGLBackend(canvas: HTMLCanvasElement, config: Conf
       return result;
     }
     const outputs = states.map((state) => ({ velocity: framebuffer(packed ? [state.p] : [state.vx, state.vy, ...(fused ? [state.p] : [])]), pressure: framebuffer([state.p]) }));
+    const overwrittenAttachments = packed ? [gl.COLOR_ATTACHMENT0]
+      : [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2];
     const readFramebuffer = framebuffer([states[0].p]);
     function shader(type: number, source: string) {
       const result = gl.createShader(type);
@@ -275,6 +278,9 @@ void main() {
           gl.useProgram(velocityProgram);
           gl.bindFramebuffer(gl.FRAMEBUFFER, output.velocity);
           bindInputs(source.p, source.vx, source.vy);
+          // Only discard the old destination. The full-screen draw rewrites every texel;
+          // source textures are distinct and must survive until the draw has consumed them.
+          if (fused) gl.invalidateFramebuffer(gl.FRAMEBUFFER, overwrittenAttachments);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           if (fused) { current = next; continue; }
           gl.useProgram(pressureProgram);

@@ -32,7 +32,7 @@ pwsh -NoProfile -File tools/sauce/run-phone.ps1 --device=iPhone_15_free --quick 
 
 Use `--standard` in place of `--quick` for the unchanged three 10-second warm-ups and 60-second measured trials. Run one phone session at a time. Preserve failures and cleanup, and compare completion p95 and completed batch throughput, not streamed video. A quick improvement is not sustained acceptance.
 
-Local first-candidate SwiftShader checks completed all four API/component cases with **zero oracle error after 1,008 steps**, finite/nonzero full-grid states, and empty browser console/page/network audits. Report: ignored `artifacts/perf-preflight/fused-first-local.json`, built from the development working tree. This proves local execution only. Phone performance is pending at this entry.
+Local first-candidate SwiftShader checks completed all four API/component cases with **zero oracle error after 1,008 steps**, finite/nonzero full-grid states, and empty browser console/page/network audits. Report: ignored `artifacts/perf-preflight/fused-first-local.json`, built from the development working tree. This proves local execution only.
 
 The Samsung Xclipse renderer is now recognized by the hardware classifier. Earlier `software: null` reports are preserved unchanged. The original two-pass implementation remains available for comparisons with the longer validation sequence.
 
@@ -56,7 +56,7 @@ WebGPU uses an 8 × 8 output tile with a two-cell halo: load a 12 × 12 tile of 
 
 WebGL2 has no workgroup memory. Its fragment program recomputes the first-step center and neighbor states from float textures, then produces the second-step p/v in three R32F outputs. This trades extra arithmetic and cached texture fetches for fewer framebuffer transitions and full-field writes. A conservative source-level count is 45 scalar fetches plus three writes per two-step component update, before compiler common-expression elimination and caches. It must be measured independently from WebGPU.
 
-The second candidate passed local software execution with zero error on both smooth and fixed broadband 1,008-step fixtures across both APIs and component counts. The current validation uses broadband initial pressure/velocity at 19 × 13 cells and the same `1e-4` tolerance. Full-grid finite/nonzero readbacks and browser audits passed. Reports: ignored `temporal-first-local.json` and `temporal-broadband-local.json` under `artifacts/perf-preflight/`. Phone performance is pending at this entry.
+The second candidate passed local software execution with zero error on both smooth and fixed broadband 1,008-step fixtures across both APIs and component counts. The current validation uses broadband initial pressure/velocity at 19 × 13 cells and the same `1e-4` tolerance. Full-grid finite/nonzero readbacks and browser audits passed. Reports: ignored `temporal-first-local.json` and `temporal-broadband-local.json` under `artifacts/perf-preflight/`.
 
 Future production integration must evaluate sources, material/PML terms and sensors at **each** original substep, including the intermediate state inside a temporally blocked pass. Batching is not permission to halve source/sensor frequency or alter gameplay timing. Those features remain unimplemented in this bare preflight and are still mandatory before release.
 
@@ -70,7 +70,7 @@ The `temporal-packed` selection still performs two original substeps per pass. W
 
 WebGL2 instead packs each component's **p, vx, vy, zero** into one RGBA32F texel, with a single render target. It still retains three distinct component planes. Two textures replace the six scalar textures, with 38,928,384 bytes of persistent state: more than candidate 2, equal to the original three-colour baseline. The two-substep stencil recomputes intermediate neighbors from those vectors. Its upper source-level traffic count is 25 RGBA fetches plus one RGBA write per two-step component update, before compiler elimination and caching. The purpose is fewer texture instructions and render-target transitions, not an assumed reduction in DRAM traffic.
 
-Both candidate-3 APIs and component counts passed the local broadband 1,008-step comparison with **zero error**, finite/nonzero full-grid state and empty browser audits (`temporal-packed-local.json`). A field-vector packing round-trip check supplements the scalar-plane layout test. Physical-phone timing is pending.
+Both candidate-3 APIs and component counts passed the local broadband 1,008-step comparison with **zero error**, finite/nonzero full-grid state and empty browser audits (`temporal-packed-local.json`). A field-vector packing round-trip check supplements the scalar-plane layout test.
 
 ### Candidate 3 phone diagnostics
 
@@ -82,4 +82,37 @@ The `packed` selection returns to one full original substep per pass (fourteen p
 
 Optimized WebGL shaders now specialize the fixed physical grid and Float32 Courant number at compilation. Component-plane coordinates use at most two integer comparisons/subtractions instead of integer modulo by a uniform width. The baseline retains its original uniforms. These changes preserve the grid, boundary conditions and arithmetic update; earlier candidate timings refer to their older source revisions, before this specialization.
 
-The packed one-step WebGL source performs five vector texture fetches and one vector write per component/substep before cache/compiler effects. WebGPU's nominal global traffic remains the fused candidate's 48 bytes per component/substep. All four packed local cases passed the broadband 1,008-step oracle with zero error and empty browser audits (`packed-local.json`). Physical-phone timing is pending.
+The packed one-step WebGL source performs five vector texture fetches and one vector write per component/substep before cache/compiler effects. WebGPU's nominal global traffic remains the fused candidate's 48 bytes per component/substep. All four packed local cases passed the broadband 1,008-step oracle with zero error and empty browser audits (`packed-local.json`).
+
+
+### Candidate 4 phone diagnostics
+
+At clean source `fc5cb29`, iPhone 15 WebGPU reached **88.6 batches/s, completion p95 13 ms, GPU p95 11.425 ms** in quick mode. Its WebGL2 path reached **55.8 batches/s, p95 24 ms**. Android WebGL2 reached **37.9 batches/s, p95 33.2 ms**. All numerical checks and session cleanup passed. Reports: `packed-iphone-quick.json` and `packed-android-quick.json` under ignored `artifacts/perf-preflight/`.
+
+The 64-by-4 WebGPU workgroup is the strongest iPhone candidate so far. Android favors the scalar two-substep WebGL layout instead. These are backend-specific scheduling/storage choices with the same physical update, not different phone gameplay or physics targets. Sustained testing is in progress; quick results alone do not qualify either phone.
+
+
+### iPhone sustained result
+
+The `packed` WebGPU kernel at clean source `fc5cb29ecaa6841effd421eaca92874b72a28c45` passed **all three standard trials** on the physical iPhone 15: each has a 10-second warm-up and at least 60 measured seconds. The original full-grid, three-component, fourteen-substep workload and unchanged acceptance limits apply.
+
+| Run | Completed batches/s | Completion p95 | GPU timestamp p95 | Bare budget |
+| --- | ---: | ---: | ---: | --- |
+| 1 | 72.530 | 16 ms | 14.193 ms | Pass |
+| 2 | 72.583 | 16 ms | 14.147 ms | Pass |
+| 3 | 72.833 | 16 ms | 14.120 ms | Pass |
+
+Retained report: `artifacts/perf-preflight/packed-iphone-webgpu-standard.json`; SHA-256 `7f810281c3276b95ef37a8095705a77afbde37e09c8f8a292d445d85707adb0c`. The independent read-only audit recomputed throughput and nearest-rank completion p95 from every raw sample, checked 14 steps per batch, clean build provenance, numerical validation, finite/nonzero final states, visible secure context and confirmed owned-session cleanup.
+
+This is the first sustained phone **bare-solver** pass. It does not include production PML, materials, live sources, sensor delivery, rendering, audio or gameplay. The small completion-latency margin is not a reservation of enough time for those features, and this one model does not qualify all current midrange iPhones.
+
+
+## Candidate 5: discard overwritten WebGL destinations
+
+The next optimized WebGL revision calls `invalidateFramebuffer` on destination color attachments immediately before a full-field draw. All destination texels are overwritten, blending/depth/stencil/scissor are disabled, and the ping-pong source is distinct. No input or newly computed output is discarded. The original baseline is unchanged. Reports explicitly record `discardOverwrittenDestination`.
+
+This tests whether avoiding preservation of dead attachment contents helps the mobile driver. It is motivated by [MDN's WebGL framebuffer advice](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices#use_invalidateframebuffer); a speedup is an experiment, not guaranteed by the API.
+
+The preceding Android temporal quick test with shader specialization at `fc5cb29` reached only **52.7 batches/s, p95 20.6 ms** (`temporal-specialized-android-quick.json`), despite passing numerical checks and cleanup. Specialization did not establish an improvement over the earlier temporal result; device/session variation is also uncontrolled. It remains a failed measurement, not a sustained pass.
+
+Candidate 5 local WebGL checks passed for both scalar and three-component states on `temporal` and `packed`: zero broadband oracle error after 1,008 steps, finite/nonzero full-grid state and empty browser audits. These ran on Microsoft Basic Render Driver (software), not phone hardware. Reports: `temporal-discard-local.json` and `packed-discard-local.json`. Lint, strict TypeScript and all 77 unit tests passed.
