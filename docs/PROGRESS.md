@@ -145,3 +145,60 @@ Added `tools/colab/probe.py`, a bounded, dependency-free access probe using an e
 The script execution limit was 90 seconds, with shorter subprocess bounds. No dependency or driver installation was made in the remote runtime. No compute was purchased or subscription changed; a short allocated runtime can consume existing compute units. Account balances, credentials, session identifiers and proxy details are not committed. Reproduction commands and the H100-first preference are in `tools/colab/README.md`.
 
 This proves remote G4 GPU access and a small CUDA calculation only. It does not change the M0 game evidence, satisfy any later solver/graphics gate, or prove phone performance. Remote Chrome/Vulkan setup and a real WGSL dispatch remain necessary before claiming hardware WebGPU. The next game implementation step remains M1.1.
+
+## 2026-10-11 — Complete implemented suites on hardware Colab; documented workflow
+
+**Request:** find and execute a way to run complete tests on Colab, use online research where useful, and document the work well. This work runs every currently implemented check; it does not substitute for implementing future physics/gameplay/phone gates.
+
+**Outcome:** a fresh, clean checkout of **`77d97bc370fd82739ce0737b01f5670e5bf73565`** passed all M0 checks on an actual NVIDIA GPU. The separate full-release invocation passed the same eight implemented gates and correctly returned exit 1 for 21 unimplemented future gates. The remote runner returned exit 0 with `implemented_checks_passed: true` and `complete_release_passed: false`.
+
+### Environment and execution
+
+- Tried H100 first again for the suite job; allocation returned HTTP 503 before any tests ran. G4 fallback allocated **NVIDIA RTX PRO 6000 Blackwell Server Edition**, driver **580.82.07**, reported memory **97,887 MiB**.
+- Runtime: Ubuntu 24.04.4, Linux 6.6.122+ x64; Node **24.19.0**, npm **11.17.0**, Playwright **1.64.0**, Chrome **155.0.8059.39**; NVIDIA Vulkan **1.4.312**.
+- Followed official Chrome/Chromium Colab GPU guidance, adapted to the actual driver. Extracted the matching NVIDIA userspace libraries to a private prefix using a verified archive, without installing/replacing the kernel driver. The provisioning report records package/archive hashes.
+- `run-tests.py` cloned the uploaded Git bundle into a new directory at the exact commit, used a fresh HOME and restricted environment, ran `npm ci`, then `npm run verify -- --milestone=M0` and `npm run verify`. Both hardware commands ran under separate authenticated Xvfb instances; Chrome stayed headless. Initial and final source status were clean.
+- Execution occurred **20:21:32–20:21:51 UTC**. The explicit Colab-only sandbox opt-out applies to this isolated root runtime and localhost project content; local Windows tests retain the sandbox.
+
+| Check | Final observed result |
+| --- | --- |
+| Lint / strict TypeScript / build | Passed in both verifier invocations. |
+| Unit suite | **72/72 passed** in each invocation. |
+| Browser suite | **8/8 passed** in each invocation; zero failures, skips, flaky results or retries. |
+| M0 gates | F1–F6, U1 and U2 passed; scoped verifier exit 0. |
+| Full-release ledger | Eight passed, 21 `not-implemented`, zero failed gates; verifier exit 1 retained. |
+| WebGPU | Real WGSL Float32 dispatch/readback passed; vendor `nvidia`, architecture `blackwell`, non-fallback adapter, `software: false`. |
+| WebGL2 | Real RGBA32F draw/readback passed through ANGLE/NVIDIA Vulkan, `software: false`. |
+| Both numerical outputs | Exact `[-0.625, 0.25, 1.125, 2.375]`. |
+| GPU startup evidence | NVIDIA renderer before/after each test; every observed GPU process crash count was zero. |
+| Browser audits | Zero console/page errors, cross-origin runtime requests or failed asset requests in the exercised cases. |
+| Phone emulation | Portrait/landscape touch, 200% text and entry-screen re-entry passed; minimum tested button dimension **49 CSS px**, no horizontal overflow. This is Chrome emulation, not physical phone acceptance. |
+| Build size | Complete production output **16,802 bytes**. |
+
+### Failures retained and environment correction
+
+The first clean hardware attempt at `26ad3fdd92aba85e765168c143ffdd44d797f4b9` failed three browser tests in each verifier invocation: initial WebGPU adapter discovery and initial WebGL2/fallback context use. NVIDIA Vulkan enumeration by itself did not establish functioning browser graphics.
+
+The CDP `SystemInfo.getInfo` fixture at `43a4d09a9405a08374bbc6391d860574c2171707` recorded the hardware renderer and crash count, but the first M0 WebGPU test still failed (7/8 browser tests passed). Its later full-release browser invocation passed 8/8. This mixed run was retained as failed overall. No result was assembled from favorable portions of different invocations.
+
+Fresh-HOME/browser diagnostics compared CDP-only startup, a blank compositor frame, and headed Chrome. The first virtual-display diagnostic omitted the temporary Xauthority path from its environment allowlist and failed X11 authorization; it was retained as a harness setup failure. After correcting that diagnostic environment, **30/30 independent browser launches passed**: five WebGPU and five WebGL2 trials for each configuration, with numerical/hardware/error/crash assertions unchanged. All trials used the same allocated VM, so they are cold browser/HOME evidence, not 30 independent GPU allocations.
+
+The maintained runner now creates an authenticated display after filtering the environment, checks `xvfb-run`/`xauth` availability, and records its display mode. Chrome remains headless. There are no added application warm-ups, arbitrary sleeps, retries or relaxed assertions. The subsequent final clean run passed both complete implemented suites. The underlying browser/driver defect was not proven; future environments still require their own verification.
+
+### Evidence, integrity and cleanup
+
+All raw data remains under ignored `artifacts/colab/`. The final archive SHA-256 matched the remote runner, and **all 55 manifest entries** passed size/hash checks with an exact file inventory. Reports identify the clean source commit, browser/driver adapters and both verifier outcomes. The final extracted reports are in `artifacts/colab/xvfb-hardware/evidence/`; screenshots and logs are included.
+
+| Retained artifact | SHA-256 |
+| --- | --- |
+| `failed-hardware-evidence.tar.gz` | `18ae10032bf2ea7d43c80d69a3c8e022142ee7c7dab98862b736f2f998a3e1f0` |
+| `cdp-hardware-evidence.tar.gz` | `079d6bd17dcfa759be048bf08b77c0ec3d332ea875d8dd848ea507eac01ba285` |
+| `cold-matrix-first.tar.gz` (diagnostic authorization failure) | `afbf50ded309880a878b78eb24cc8dfe0de8f83e29b43091b9e32b723d439480` |
+| `cold-matrix-xvfb.tar.gz` (30 successful diagnostic launches) | `6c3cfc25fb0e97e971c502bfb8e04fce2a4b988b22f6c6fc7261bed5a42395e7` |
+| **`xvfb-hardware-evidence.tar.gz`** (final clean verification) | **`8cc46f37e05f45760f56631e571b40d6c1a83f9aa7ee1753da9541d824e4b07f`** |
+
+Downloaded evidence before issuing `stop` only for the exact task-owned suite runtime. The CLI reported termination; subsequent server inventory and usage checks reported **zero active assignments and 0.00 units/hour**. A runtime present at the beginning was also absent at the final check; no stop command targeted it, and the reason for its disappearance was not established. No credentials, OAuth/session data, account balances, proxy details or generated media were committed.
+
+The [operator runbook](../tools/colab/README.md) contains source bundling, H100-first allocation, provisioning, test execution, evidence download, archive/manifest verification and cleanup. [COLAB_TESTING](COLAB_TESTING.md) explains architecture, failure interpretation, version limits, privacy and troubleshooting. The runner's environment/command/failure paths and runbook integrity examples were checked independently. `git diff --check` and credential-pattern scanning passed; SPEC's original hash remains unchanged.
+
+**Remaining:** all 21 later release gates, including solver parity, game/audio/campaign work, representative PC performance and actual Android Chrome/iPhone Safari acceptance. Colab is additional Linux/NVIDIA functional coverage and does not satisfy those missing gates. Documentation changes after the tested source revision do not change executable test inputs. The next authorized game implementation step remains M1.1; M3 and M5 still require user review.

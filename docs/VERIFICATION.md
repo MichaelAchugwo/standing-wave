@@ -87,3 +87,15 @@ Performance fixtures declare domain, source schedule, sensor count, attribution,
 ## Clean-checkout milestone evidence
 
 Commit the completed task with explicit staged paths. In a separate clean checkout, run `npm ci`, then the intended verification command. Preserve the report and browser artifacts locally and commit a concise progress summary naming the exact revision, scope, command, results and unavailable evidence. A full-release check remains unsuccessful during early milestones by design; report that fact alongside any successful scoped result. Do not advance past M3 or M5 without the user's required review.
+
+## Remote Colab evidence
+
+The [Colab testing record](COLAB_TESTING.md) explains the environment and observed results; the [operator runbook](../tools/colab/README.md) contains executable setup, upload, test, download, integrity-check and cleanup steps. Try H100 first, then G4 only after the failed or unsuitable H100 attempt has been released. Record actual allocated hardware rather than inferring it from the requested accelerator name.
+
+`tools/colab/run-tests.py` checks out an exact committed revision from a Git bundle, uses a fresh HOME and restricted inherited environment, installs the lockfile, runs scoped M0 and full-release verification, and confirms that tracked source remains clean. It retains both verifier exit codes. `implemented_checks_passed` is distinct from `complete_release_passed`; the latter cannot be true while any required release gate is missing. Inspect the downloaded structured reports: Colab CLI 0.7.4 can return shell exit 0 even when remote Python raises an exception.
+
+The hardware browser profile requires NVIDIA metadata, a non-fallback WebGPU adapter, actual expected Float32 compute and WebGL2 readback, and zero observed GPU process crashes. Browser console/page/network audits still apply. Chrome feature status, CUDA success, or a successful GPU inventory command alone cannot satisfy F2. Preserve failed runs and diagnostic changes alongside the final result; a later pass does not erase an earlier startup failure.
+
+Keep the archive checksum, per-file manifest, exact source commit, browser/driver/toolchain versions and source-cleanliness result. Store raw logs, screenshots and traces under ignored `artifacts/colab/`, with a concise sanitized result record in Git. Never archive account credentials, CLI sessions, proxy details or arbitrary environment dumps. Release only the test runtime and compare the remaining assignments with the pre-test inventory.
+
+Colab is additional Linux/NVIDIA functional coverage. It cannot satisfy representative PC performance, physical Android Chrome or iPhone Safari acceptance, audible quality, or thermal and lifecycle measurements. Future solver/campaign/performance tests must be implemented before the runner can execute them; uploading the current project does not manufacture that coverage.

@@ -14,6 +14,7 @@ Foundations are implemented: a static capability screen, real WebGPU/WebGL2 nume
 - [Progress](docs/PROGRESS.md): completed work, verification and next steps.
 - [Accepted requirements](docs/REQUIREMENTS.md): later user instructions, including full phone support, take precedence over the original desktop-first brief.
 - [Verification](docs/VERIFICATION.md): exact gates, evidence and scoped reporting.
+- [Colab testing](docs/COLAB_TESTING.md): remote GPU setup, evidence, limitations and troubleshooting, with an [operator runbook](tools/colab/README.md).
 
 ## Run and test
 
@@ -37,9 +38,9 @@ Browser verification uses installed Google Chrome through Playwright, an isolate
 
 Individual commands: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `npm run test:browser`. The browser suite serves the production build at the root and `/nested/standing-wave/`; it also checks storage denial, unavailable graphics, phone orientation and touch. Images are saved locally under ignored `docs/shots/`.
 
-Current coverage: Windows Chrome 154 with software WebGPU/WebGL2 and Chrome-emulated phone layouts. Physical Android Chrome, iPhone Safari, desktop Firefox/Edge/Safari and representative hardware performance have **not been tested**. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
+Current coverage: Windows Chrome 154 with software WebGPU/WebGL2, Linux Chrome 155 on a Colab NVIDIA G4 GPU, and Chrome-emulated phone layouts. Physical Android Chrome, iPhone Safari, desktop Firefox/Edge/Safari and representative hardware performance have **not been tested**. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
 
-Optional [Colab GPU access probes](tools/colab/README.md) are available through the official CLI in Ubuntu WSL. A G4 allocation and actual CUDA readback passed; the H100 allocation attempt returned HTTP 503. Try H100 first in future tests, as requested. Remote browser WebGPU remains unverified.
+Optional [Colab verification](tools/colab/README.md) runs a clean committed checkout through both M0 and full-release verification and downloads checksummed evidence. Actual G4 CUDA, hardware WebGPU compute and WebGL2 float readback have passed. H100 allocation returned HTTP 503; always try H100 first in future attempts. See the [testing record](docs/COLAB_TESTING.md) for suite outcomes and startup limitations. Server GPU results do not establish phone or target-PC performance.
 
 ## Static deployment
 
