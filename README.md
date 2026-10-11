@@ -4,7 +4,7 @@ A browser stealth game where sound briefly reveals a dark, drowned monastery—a
 
 ## Status
 
-Foundations are implemented: a static capability screen, real WebGPU/WebGL2 numerical probes, deterministic input/replay/data contracts and a verification ledger. A production CPU acoustic reference is under validation; there is no playable room, complete GPU solver, monster or campaign yet. Full PC and phone gameplay is required; current midrange Android Chrome and iPhone Safari are the mobile baseline.
+Foundations are implemented: a static capability screen, real WebGPU/WebGL2 numerical probes, deterministic input/replay/data contracts and a verification ledger. The production CPU acoustic reference passed all six physics gates from a clean M1 checkout. Full GPU integration is underway; there is no playable room, monster or campaign yet. Full PC and phone gameplay is required; current midrange Android Chrome and iPhone Safari are the mobile baseline.
 
 The original three-colour GPU layout missed the bare-solver budget on both tested phones. Optimization now passes three sustained trials on each tested phone: iPhone 15 WebGPU at 72.5–72.8 batches/s and 16 ms p95, and Galaxy S23 FE WebGL2 at 73.2–74.7 batches/s and 14.4–15.4 ms p95. Physics and the 60 fps target are unchanged. See the [optimization evidence](docs/SOLVER_OPTIMIZATION.md) and preserved [baseline results](docs/PERFORMANCE_RESULTS.md). Full-game performance and representative device coverage remain unproven.
 

@@ -1,6 +1,6 @@
 # Standing Wave implementation plan
 
-Planning date: 2026-10-11. Status: **M0 foundation scope implemented and verified from a clean checkout; full release incomplete. The original three-colour phone layout was over budget; optimized iPhone WebGPU and Android WebGL2 now pass three sustained bare-fixture trials each on the tested trial phones. Keep M1 production layout provisional, preserve full physics, and retain missing full-pipeline and representative-device coverage.**
+Planning date: 2026-10-11. Status: **M1 CPU physics and foundations verified from a clean checkout; M2 full GPU integration underway and full release incomplete. The original three-colour phone layout was over budget; optimized iPhone WebGPU and Android WebGL2 now pass three sustained bare-fixture trials each on the tested trial phones. Keep M1 production layout provisional, preserve full physics, and retain missing full-pipeline and representative-device coverage.**
 
 This plan was prepared in response to the user's planning request, followed by authorization to initialize the private repository and start implementation using SwiftShader for testing. The user subsequently required the full game on both PC and phone; phone support is now part of the baseline. [SPEC.md](SPEC.md) remains an exact copy of the original attachment. [REQUIREMENTS.md](REQUIREMENTS.md) records authoritative user amendments, including those that supersede the original desktop-first and M8 phone scope. Proposed interpretations below do not independently amend either source. [DECISIONS.md](DECISIONS.md) contains reasoning, calculations, sources, and unresolved questions. [PROGRESS.md](PROGRESS.md) records what has actually been done.
 
@@ -162,7 +162,7 @@ Exit: a documented early feasibility decision with reproducible measurements and
 - [x] M1.6 Build and sweep the rigid pipe lattice; freeze a geometry that passes both center and depth gates using transmitted power over an aperture, not one lucky sensor node.
 - [x] M1.7 Implement substep sensors, resonant-cavity fixtures and total-field mechanism measurements. If attribution is accepted, decompose all pressure, velocity, PML and passive-resonator state; compare summed components against a combined-source solver under nontrivial sources and identical geometry edits.
 - [x] M1.8 Benchmark CPU fixture throughput and project full verification cost. Optimize layout without changing arithmetic; investigate a compiled Float32 accelerator only if justified, preserving the readable oracle and cross-checks.
-- [ ] M1.9 Run every CPU physics gate on a clean checkout; save numeric results and locally generated diagnostic plots. Document all material measurements and unresolved research issues.
+- [x] M1.9 Run every CPU physics gate on a clean checkout; save numeric results and locally generated diagnostic plots. Document all material measurements and unresolved research issues.
 
 Exit: every section 9.1 gate passes. No gameplay until this is true.
 
