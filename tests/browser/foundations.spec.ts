@@ -1,0 +1,129 @@
+import { test as base, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import type { CapabilityReport } from '../../src/platform/capabilities';
+import { strings } from '../../src/ui/strings';
+
+const test = base.extend<{ audit: void }>({
+  audit: [async ({ page, baseURL }, use, testInfo) => {
+    const consoleErrors: string[] = [];
+    const crossOriginRequests: string[] = [];
+    const failedRequests: string[] = [];
+    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('pageerror', (error) => { consoleErrors.push(error.message); });
+    page.on('request', (request) => {
+      if (new URL(request.url()).origin !== new URL(baseURL!).origin) crossOriginRequests.push(request.url());
+    });
+    page.on('requestfailed', (request) => { failedRequests.push(request.url()); });
+    page.on('response', (response) => { if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`); });
+    await use();
+    await testInfo.attach('browser-audit', { body: JSON.stringify({ consoleErrors, crossOriginRequests, failedRequests, browser: page.context().browser()?.version() }), contentType: 'application/json' });
+    expect(consoleErrors).toEqual([]);
+    expect(crossOriginRequests).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  }, { auto: true }],
+});
+
+async function reportFrom(page: Page): Promise<CapabilityReport> {
+  await expect(page.locator('html')).not.toHaveAttribute('data-state', 'checking');
+  return JSON.parse(await page.locator('html').getAttribute('data-capabilities') ?? 'null') as CapabilityReport;
+}
+
+test('WebGPU performs float compute through SwiftShader', async ({ page }, testInfo) => {
+  await page.goto('/?backend=webgpu');
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  const report = await reportFrom(page);
+  expect(report.backend).toBe('webgpu');
+  expect(report.attempts[0]?.numericalValues).toEqual([-0.625, 0.25, 1.125, 2.375]);
+  expect(report.attempts[0]?.software).toBe(true);
+  expect(report.attempts[0]?.adapter?.architecture).toBe('swiftshader');
+  await expect(page.getByRole('status')).toHaveText(strings.software);
+  await testInfo.attach('capability', { body: JSON.stringify(report), contentType: 'application/json' });
+  await page.getByRole('button', { name: strings.check }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+});
+
+test('WebGL2 draws into a float framebuffer and reads back', async ({ page }, testInfo) => {
+  await page.goto('/?backend=webgl2');
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  const report = await reportFrom(page);
+  expect(report.backend).toBe('webgl2');
+  expect(report.attempts[0]?.numericalValues).toEqual([-0.625, 0.25, 1.125, 2.375]);
+  await testInfo.attach('capability', { body: JSON.stringify(report), contentType: 'application/json' });
+});
+
+test('automatic selection falls back when WebGPU is unavailable', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'gpu', { get: () => undefined }); });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  const report = await reportFrom(page);
+  expect(report.backend).toBe('webgl2');
+  expect(report.attempts.map((attempt) => attempt.available)).toEqual([false, true]);
+});
+
+test('neither backend available gives a useful message', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { get: () => undefined });
+    HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto('/');
+  await expect(page.getByRole('status')).toHaveText(strings.unsupported);
+  expect((await reportFrom(page)).available).toBe(false);
+  await expect(page.getByText(strings.unsupportedHelp)).toBeVisible();
+});
+
+test('forced unavailable path stays explicit', async ({ page }) => {
+  await page.goto('/?backend=none');
+  await expect(page.getByRole('status')).toHaveText(strings.unsupported);
+  expect((await reportFrom(page)).attempts).toEqual([]);
+});
+
+test('nested static hosting, storage denial and keyboard retry work', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ['localStorage', 'sessionStorage', 'indexedDB', 'caches']) {
+      Object.defineProperty(window, name, { get() { throw new Error('Storage denied for test'); } });
+    }
+  });
+  await page.goto('/nested/standing-wave/');
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByRole('heading', { name: strings.title })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: strings.check })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  await page.screenshot({ path: 'docs/shots/m0-threshold.png', fullPage: true });
+});
+
+test('built visible and accessible copy uses the audited catalog', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  const text = await page.locator('body').innerText();
+  const withoutTitle = text.replace(strings.title, '');
+  expect(withoutTitle).not.toMatch(/\b(wave|frequency|Hz|resonance|diffraction|interference|band[ -]gap|decibel)\b/i);
+  const accessible = await page.locator('[aria-label], [title], img[alt]').evaluateAll((elements) => elements.map((element) => [element.getAttribute('aria-label'), element.getAttribute('title'), element.getAttribute('alt')]).flat().filter(Boolean));
+  expect(accessible.join(' ')).not.toMatch(/\b(wave|frequency|Hz|resonance|diffraction|interference|band[ -]gap|decibel)\b/i);
+});
+
+test.describe('phone foundations', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('phone portrait and landscape support touch and readable layout', async ({ page }, testInfo) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+    let minTouchTargetCssPx = Infinity;
+    let horizontalOverflowCssPx = 0;
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(viewport);
+      horizontalOverflowCssPx = Math.max(horizontalOverflowCssPx, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+      expect(horizontalOverflowCssPx).toBe(0);
+      const button = page.getByRole('button', { name: strings.check });
+      const bounds = await button.boundingBox();
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      minTouchTargetCssPx = Math.min(minTouchTargetCssPx, bounds!.width, bounds!.height);
+      await button.tap();
+      await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'docs/shots/m0-phone.png', fullPage: true });
+    await testInfo.attach('phone-layout', { body: JSON.stringify({ minTouchTargetCssPx, horizontalOverflowCssPx }), contentType: 'application/json' });
+  });
+});
