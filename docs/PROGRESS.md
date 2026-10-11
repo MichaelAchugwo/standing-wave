@@ -91,3 +91,39 @@
 **Implementation validation so far:** local lint, typecheck, production build, 72 unit tests and eight browser tests pass. WebGPU Float32 compute and WebGL2 Float32 drawing return the expected values. The complete static artifact is 16,695 bytes. The first Playwright run failed its forced WebGPU case because of Playwright's automatic ANGLE flag; removing only that argument restored SwiftShader adapter discovery with the sandbox enabled. A one-line type-import lint issue was also corrected. Failed attempts are not counted as passes.
 
 **Scope:** this is an entry/capability screen and deterministic/tooling foundation, not a playable room. CPU physics, GPU solver parity, field rendering/audio, gameplay, monster and chapters are still unimplemented. Touch tests exercise the foundation screen in Chrome emulation, not real mobile Safari or Android hardware. No Colab runtime or target GPU was used. Clean-checkout validation and task commit identifiers will be recorded below when complete.
+
+### M0 completed implementation and clean-checkout evidence
+
+**Implemented tasks:**
+
+- M0.3: pinned the compatible strict TypeScript/Vite/Vitest/ESLint/Playwright toolchain and lockfile. No runtime library dependencies.
+- M0.4–M0.5: procedural entry screen, real Float32 graphics probes, fallback/forced/unsupported behavior, relative static assets and nested hosting.
+- M0.6: integer clock, resumable seeded RNG, canonical hashes, strict command/replay/level/material schemas and a built, audited player-text catalog. Seven semantic inputs accommodate both PC and touch; hold/release/cancel prevents accidental throws.
+- M0.7: actual command and per-test evidence feed eight foundation gates. The full ledger has 29 gates, including mandatory touch gameplay and physical phone release evidence. The runner rejects stale reports, missing fallback coverage, browser retries/skips, missing audit attachments and source changes during verification.
+- M0.8: documented run/deploy/clean-checkout workflows, current browser/device coverage and credits. Reviewed PC and phone screenshots. Enlarged phone text uses relative font sizes; a 200% test checks computed font size, actual text bounds, touch retry and reload recovery.
+
+**Verified code revision:** `0132c71da9d95aff31d6082379d982bcbcbc8718` in the separate local clone `artifacts/clean-checkout-m0-31b68b3/` (directory retains its original creation name; checked-out revision is `0132c71`).
+
+| Check | Actual result |
+| --- | --- |
+| `npm ci` | Installed 136 packages; npm audit reported 0 vulnerabilities. |
+| `npm run verify -- --milestone=M0` | Exit 0; clean checkout; 8 M0 gates passed, 21 future gates not implemented. |
+| ESLint / strict TypeScript / build | Passed. |
+| Vitest | 72 passed, 0 failed, 0 skipped. |
+| Playwright | 8 passed, 0 failed, 0 skipped, 0 retries; Chrome 154.0.8037.99. |
+| WebGPU / WebGL2 | Actual Float32 compute/draw readback passed through software adapters; no hardware claim. |
+| Runtime console/network | 0 console/page errors, 0 cross-origin requests, 0 failed asset requests in the tested cases. |
+| Complete `dist/` | 16,802 bytes; relative static assets; no gameplay/audio assets yet. |
+| Phone emulation | Portrait/landscape and 200% text passed; minimum tested button dimension 51 CSS px, no horizontal overflow; touch retry and reload passed. |
+| Default `npm run verify` | Exit 1, intentionally incomplete for the same 21 missing future gates; all implemented checks passed again. |
+| SPEC provenance / credential scan | Original SHA-256 unchanged; tracked-file credential pattern scan found no matches. |
+
+The initial clean run at `31b68b3` passed before the text-scaling improvement; the final clean run above covers that correction. Local report copies are `artifacts/m0-clean-report.json` and `artifacts/release-incomplete-report.json`. Detailed command logs, fixture/source hashes, browser and unit reports, and bundle inventory are in the clean clone's ignored `artifacts/verification/` run directories. Captures are under ignored `docs/shots/m0-threshold.png` and `docs/shots/m0-phone.png`; they are not Git assets.
+
+**Task commits:** `141211b` contract/phone scope; `200ab74` toolchain; `2fa1958` graphics probes; `01fc995` deterministic foundations; `877d530` responsive screen/browser checks; `c3946cc` verifier/audits; `31b68b3` workflow/credits; `0132c71` enlarged phone text/reentry. This final progress update changes documentation only, not the executable inputs tested above.
+
+**What the player can do:** open the entry screen, check graphics support, retry using mouse/keyboard/touch, and receive an accurate unsupported or potentially-slow message. There is no gameplay button or simulated room yet.
+
+**Known gaps:** physical iPhone/Android, Firefox/Edge/Safari and target-hardware performance are unverified. Full touch controls, mobile audio/lifecycle, offline caching and every physics/gameplay gate remain required work. Colab is researched only; no account or runtime is connected. Source attribution, sound-speed/product tension and the later fairness/finale contracts remain visible in PLAN/DECISIONS.
+
+**Next authorized step:** M1.1, derive the CPU update/energy and freeze analytical fixture measurements before implementing/tuning the CPU solver. Do not begin gameplay before all P1–P6 gates pass. Preserve M3 and M5 user review stops, and the new full-phone requirements throughout.
