@@ -1,0 +1,29 @@
+# Dependencies and generated builds
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Generated evidence and local tool output
+playwright-report/
+test-results/
+artifacts/
+docs/shots/
+.cache/
+.codex/
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Preserve the supplied brief byte-for-byte, including its original line endings.
+docs/SPEC.md -text
