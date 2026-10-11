@@ -19,6 +19,7 @@ The original three-colour GPU layout missed the bare-solver budget on both teste
 - [Colab testing](docs/COLAB_TESTING.md): remote GPU setup, evidence, limitations and troubleshooting, with an [operator runbook](tools/colab/README.md).
 - [Early GPU feasibility](docs/PERFORMANCE_PREFLIGHT.md): a full-size bare-solver benchmark before M1, with explicit performance limits.
 - [Measured performance](docs/PERFORMANCE_RESULTS.md): dated G4 and physical-phone evidence, failures, cleanup and unresolved target coverage.
+- [Full GPU integration](docs/FULL_SOLVER.md): production solver, parity, complete acoustic workload and limitations.
 - [Physics reference](docs/PHYSICS.md): update order, materials, absorbing halo, conservation and measurement definitions.
 - [Solver optimization](docs/SOLVER_OPTIMIZATION.md): preserving the physical update while investigating layout and pass cost on both phones.
 - [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.

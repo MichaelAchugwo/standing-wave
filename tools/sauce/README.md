@@ -231,3 +231,8 @@ After exporting evidence:
 The current background-launch metadata is an ignored local artifact, not a reusable list of fixed PIDs. Foreground commands above do not create it automatically. A future launcher must record its own returned process IDs and must not overwrite another active launch's metadata.
 
 The encrypted credential can remain locally for subsequent authorized tests. To disconnect permanently, revoke the access key in Sauce and remove only the known private credential/profile files. Remove the single hosts entry and local certificate/key when this workflow is no longer needed, preserving unrelated hosts entries and files. This workflow installs no operating-system trust certificate to remove.
+
+
+## Full physical solver workload
+
+`--workload=full` selects the separately built production acoustic lab, with all materials, absorbing memory, dynamic sources, per-substep sensors and a 1080p field draw. Build using `npx vite build --config tools/acoustic-lab/vite.config.ts`; default manifest becomes `artifacts/acoustic-lab-build/build-info.json`. This mode requires three components and defaults to the validated single-step `fused` kernel. Its `temporal` option is experimental and failed the first local completion check. The original `--workload=bare` remains the default for reproducing preflight work. See [full integration evidence](../../docs/FULL_SOLVER.md). `solverBudgetMet` reports the added acoustic workload budget, not full gameplay/audio acceptance. Credentials, direct delivery and owned-session cleanup are unchanged.

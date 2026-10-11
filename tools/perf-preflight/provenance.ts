@@ -6,6 +6,7 @@ import process from 'node:process';
 
 export interface FileDigest { path: string; bytes: number; sha256: string }
 export interface SourceProvenance {
+  kind?: 'acoustic-lab';
   commit: string;
   dirty: boolean;
   nodeVersion: string;
@@ -35,22 +36,25 @@ async function listFiles(root: string, directory = root): Promise<string[]> {
   return groups.flat().sort();
 }
 
-export async function sourceProvenance(repositoryRoot: string): Promise<SourceProvenance> {
-  const benchmarkPaths = await listFiles(join(repositoryRoot, 'tools/perf-preflight'));
+export async function sourceProvenance(repositoryRoot: string, kind?: 'acoustic-lab'): Promise<SourceProvenance> {
+  if (kind !== undefined && kind !== 'acoustic-lab') throw new Error('Unknown benchmark source scope.');
+  const directories = kind === 'acoustic-lab' ? ['tools/perf-preflight', 'tools/acoustic-lab', 'src/acoustics'] : ['tools/perf-preflight'];
+  const benchmarkPaths = (await Promise.all(directories.map(async (directory) => (await listFiles(join(repositoryRoot, directory))).map((path) => `${directory}/${path}`)))).flat();
   const paths = [
     'package.json', 'package-lock.json', 'tsconfig.json',
-    ...benchmarkPaths.map((path) => `tools/perf-preflight/${path}`),
+    ...benchmarkPaths,
   ].sort();
   const files = await Promise.all(paths.map(async (path) => digest(path, await readFile(join(repositoryRoot, path)))));
   const git = (args: string[]) => execFileSync('git', args, { cwd: repositoryRoot, encoding: 'utf8' }).trim();
   return {
+    ...(kind ? { kind } : {}),
     commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain']).length > 0,
     nodeVersion: process.version, files, fingerprint: fingerprint(files),
   };
 }
 
 export async function emitBuildInfo(repositoryRoot: string, dist: string, source: SourceProvenance): Promise<void> {
-  const after = await sourceProvenance(repositoryRoot);
+  const after = await sourceProvenance(repositoryRoot, source.kind);
   if (source.commit !== after.commit || source.fingerprint !== after.fingerprint) {
     throw new Error('Benchmark source changed during the build; rebuild before testing.');
   }
@@ -73,7 +77,7 @@ export async function verifiedBuild(repositoryRoot: string, dist: string): Promi
   if (info.schemaVersion !== 1 || !Array.isArray(info.assets) || !info.source?.fingerprint) {
     throw new Error('Missing or invalid benchmark build provenance; run npm run bench:build.');
   }
-  const current = await sourceProvenance(repositoryRoot);
+  const current = await sourceProvenance(repositoryRoot, info.source.kind);
   if (info.source.commit !== current.commit || info.source.fingerprint !== current.fingerprint) {
     throw new Error('Stale benchmark build: Git HEAD or benchmark source differs; run npm run bench:build.');
   }
