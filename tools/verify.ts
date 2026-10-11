@@ -5,6 +5,7 @@ import { platform, arch, release } from 'node:os';
 import { auditBuild } from './audit';
 import { createVerificationReport, MILESTONES, reportExitCode } from './gates';
 import type { GateEvidence, GateResult, Milestone } from './gates';
+import type { CapabilityReport } from '../src/platform/capabilities';
 
 interface UnitReport {
   numTotalTests: number;
@@ -92,6 +93,19 @@ const auditComplete = browserExitCode === 0 && browser?.stats.skipped === 0 && b
     test.results[0].attachments.filter((attachment) => attachment.name === 'browser-audit' && attachment.body).length === 1));
 const consoleErrors = auditComplete ? audits.reduce((sum, audit) => sum + audit.consoleErrors.length, 0) : -1;
 const crossOriginRequests = auditComplete ? audits.reduce((sum, audit) => sum + audit.crossOriginRequests.length, 0) : -1;
+// Renderer identity comes from successful browser compute/draw evidence, never the requested profile.
+const capabilityReports = browserSpecs.flatMap((spec) => spec.tests.flatMap((test) => test.results
+  .filter((entry) => entry.status === 'passed')
+  .flatMap((entry) => entry.attachments.filter((attachment) => attachment.name === 'capability' && attachment.body)
+    .map((attachment) => JSON.parse(Buffer.from(attachment.body!, 'base64').toString('utf8')) as CapabilityReport))));
+const observedBackends = (['webgpu', 'webgl2'] as const).map((backend) => {
+  const attempt = capabilityReports.find((report) => report.backend === backend && report.available)?.attempts.find((entry) => entry.backend === backend && entry.available);
+  const renderer = attempt?.software === false ? 'hardware' : attempt?.software === true ? 'software' : 'unknown';
+  const adapter = attempt?.adapter;
+  return { backend, renderer, adapter: adapter ? [adapter.vendor, adapter.architecture, adapter.device, adapter.description].filter(Boolean).join(' ') : 'unavailable' };
+});
+const rendererKind = observedBackends.every((entry) => entry.renderer === 'hardware') ? 'hardware'
+  : observedBackends.every((entry) => entry.renderer === 'software') ? 'software' : 'unknown';
 
 function result(id: string, passed: boolean, measured: NonNullable<GateEvidence['measured']>, reason: string): void {
   results.push({
@@ -99,7 +113,9 @@ function result(id: string, passed: boolean, measured: NonNullable<GateEvidence[
     evidence: {
       fixtureHash, seedCorpusHash: 'not-applicable', machine: `${platform()} ${release()} ${arch()}`,
       browser: audits.find((audit) => audit.browser)?.browser ?? 'Chrome via Playwright; see browser artifact',
-      backend: 'CPU / WebGPU SwiftShader / software WebGL2', rendererKind: 'software', hardwareAccelerated: false,
+      backend: `CPU / ${observedBackends.map((entry) => `${entry.backend} (${entry.renderer})`).join(' / ')}`,
+      adapter: observedBackends.map((entry) => `${entry.backend}: ${entry.adapter}`).join(' / '),
+      rendererKind, hardwareAccelerated: rendererKind === 'hardware',
       measured, durationMs: Date.now() - start, artifacts: [`${runDirectory}/inputs.json`, `${runDirectory}/unit.json`, `${runDirectory}/browser.json`, `${runDirectory}/build-audit.json`],
     },
   });
@@ -107,7 +123,7 @@ function result(id: string, passed: boolean, measured: NonNullable<GateEvidence[
 result('F1', lintExitCode === 0 && typecheckExitCode === 0 && unitExitCode === 0 && !!unit && unit.numTotalTests > 0 && unit.numPassedTests === unit.numTotalTests && unit.numPendingTests === 0,
   { lintExitCode, typecheckExitCode, unitExitCode, testsPassed: unit?.numPassedTests ?? 0 }, 'Toolchain or unit checks failed, were skipped, or produced no evidence.');
 result('F2', browserExitCode === 0, {
-  webgpuPathTested: browserTestPassed('WebGPU performs float compute through SwiftShader') && browserTestPassed('automatic selection falls back when WebGPU is unavailable'),
+  webgpuPathTested: browserTestPassed('WebGPU performs float compute and readback') && browserTestPassed('automatic selection falls back when WebGPU is unavailable'),
   webgl2PathTested: browserTestPassed('WebGL2 draws into a float framebuffer and reads back'),
   unsupportedPathTested: browserTestPassed('neither backend available gives a useful message') && browserTestPassed('forced unavailable path stays explicit'),
 }, 'Required real browser capability cases did not all pass.');

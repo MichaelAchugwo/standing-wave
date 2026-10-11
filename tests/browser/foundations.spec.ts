@@ -28,27 +28,37 @@ async function reportFrom(page: Page): Promise<CapabilityReport> {
   return JSON.parse(await page.locator('html').getAttribute('data-capabilities') ?? 'null') as CapabilityReport;
 }
 
-test('WebGPU performs float compute through SwiftShader', async ({ page }, testInfo) => {
+test('WebGPU performs float compute and readback', async ({ page }, testInfo) => {
   await page.goto('/?backend=webgpu');
-  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
   const report = await reportFrom(page);
-  expect(report.backend).toBe('webgpu');
-  expect(report.attempts[0]?.numericalValues).toEqual([-0.625, 0.25, 1.125, 2.375]);
-  expect(report.attempts[0]?.software).toBe(true);
-  expect(report.attempts[0]?.adapter?.architecture).toBe('swiftshader');
-  await expect(page.getByRole('status')).toHaveText(strings.software);
   await testInfo.attach('capability', { body: JSON.stringify(report), contentType: 'application/json' });
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  expect(report.backend).toBe('webgpu');
+  expect(report.attempts[0]?.available).toBe(true);
+  expect(report.attempts[0]?.numericalValues).toEqual([-0.625, 0.25, 1.125, 2.375]);
+  if (testInfo.project.name === 'chrome-colab-hardware') {
+    expect(report.attempts[0]?.software).toBe(false);
+    expect(report.attempts[0]?.adapter?.isFallbackAdapter).toBe(false);
+    const adapter = report.attempts[0]?.adapter;
+    expect([adapter?.vendor, adapter?.architecture, adapter?.device, adapter?.description].join(' ')).toMatch(/nvidia/i);
+  } else {
+    expect(report.attempts[0]?.software).toBe(true);
+    expect(report.attempts[0]?.adapter?.architecture).toBe('swiftshader');
+    await expect(page.getByRole('status')).toHaveText(strings.software);
+  }
   await page.getByRole('button', { name: strings.check }).click();
   await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
 });
 
 test('WebGL2 draws into a float framebuffer and reads back', async ({ page }, testInfo) => {
   await page.goto('/?backend=webgl2');
-  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
   const report = await reportFrom(page);
-  expect(report.backend).toBe('webgl2');
-  expect(report.attempts[0]?.numericalValues).toEqual([-0.625, 0.25, 1.125, 2.375]);
   await testInfo.attach('capability', { body: JSON.stringify(report), contentType: 'application/json' });
+  await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
+  expect(report.backend).toBe('webgl2');
+  expect(report.attempts[0]?.available).toBe(true);
+  expect(report.attempts[0]?.numericalValues).toEqual([-0.625, 0.25, 1.125, 2.375]);
+  if (testInfo.project.name === 'chrome-colab-hardware') expect(report.attempts[0]?.software).toBe(false);
 });
 
 test('automatic selection falls back when WebGPU is unavailable', async ({ page }) => {

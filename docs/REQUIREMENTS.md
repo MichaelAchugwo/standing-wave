@@ -22,4 +22,8 @@ Use scoped milestone verification to report progress while preserving the full r
 
 ## Colab investigation
 
-The user asked whether Google AI Ultra's Colab compute could help. Official documentation supports hardware WebGPU testing in headless Chrome on Colab, making it a possible later testing environment. No Colab account was connected, runtime started, subscription changed, compute purchased or remote test executed. The hardware path still needs live verification and does not substitute for representative PC/phone performance evidence.
+The user initially asked whether Google AI Ultra's Colab compute could help, then authorized installing the official CLI, interactive login and short H100/G4 access tests. They specified that **H100 must always be tried first**, with G4 afterward. Do not interpret that preference as permission to buy compute or change subscriptions.
+
+Colab CLI 0.7.4 is installed in Ubuntu WSL and authenticated. The H100-first allocation attempt returned HTTP 503; a subsequent G4 runtime passed actual CUDA readback. Its identity was NVIDIA RTX PRO 6000 Blackwell Server Edition. The test runtime was released and server state was checked; the pre-existing runtime was preserved. Keep credentials and CLI session files outside Git. See PROGRESS and tools/colab/README.md for evidence and reproduction.
+
+Official documentation supports hardware WebGPU testing in headless Chrome on Colab, but our remote browser path still needs live verification. CUDA access does not establish WebGPU support and no server GPU substitutes for representative PC/phone performance evidence.

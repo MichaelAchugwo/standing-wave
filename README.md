@@ -39,6 +39,8 @@ Individual commands: `npm run lint`, `npm run typecheck`, `npm test`, `npm run b
 
 Current coverage: Windows Chrome 154 with software WebGPU/WebGL2 and Chrome-emulated phone layouts. Physical Android Chrome, iPhone Safari, desktop Firefox/Edge/Safari and representative hardware performance have **not been tested**. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
 
+Optional [Colab GPU access probes](tools/colab/README.md) are available through the official CLI in Ubuntu WSL. A G4 allocation and actual CUDA readback passed; the H100 allocation attempt returned HTTP 503. Try H100 first in future tests, as requested. Remote browser WebGPU remains unverified.
+
 ## Static deployment
 
 `npm run build` produces `dist/`. Upload its complete contents with `index.html` at the chosen static host's entry point. Relative assets support nested paths. The current artifact has no external runtime requests and no server/API dependency. Offline caching, gameplay and audio arrive in later milestones; merely building this screen does not claim offline reload or a playable release. No public deployment is configured.

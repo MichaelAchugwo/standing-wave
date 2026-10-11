@@ -127,3 +127,21 @@ The initial clean run at `31b68b3` passed before the text-scaling improvement; t
 **Known gaps:** physical iPhone/Android, Firefox/Edge/Safari and target-hardware performance are unverified. Full touch controls, mobile audio/lifecycle, offline caching and every physics/gameplay gate remain required work. Colab is researched only; no account or runtime is connected. Source attribution, sound-speed/product tension and the later fairness/finale contracts remain visible in PLAN/DECISIONS.
 
 **Next authorized step:** M1.1, derive the CPU update/energy and freeze analytical fixture measurements before implementing/tuning the CPU solver. Do not begin gameplay before all P1–P6 gates pass. Preserve M3 and M5 user review stops, and the new full-phone requirements throughout.
+
+## 2026-10-11 — Colab CLI installation and live GPU access
+
+The user authorized installation, interactive Google login and H100/G4 access tests, and then specified H100 first for future attempts. Installed official `google-colab-cli==0.7.4` using uv in the existing Ubuntu-24.04 WSL distribution with Python 3.12.3. `colab version` confirmed 0.7.4. Google login was completed by the user in a separate terminal; authentication and runtime metadata remain in the Linux user's home, outside this repository.
+
+Added `tools/colab/probe.py`, a bounded, dependency-free access probe using an existing Torch installation where available. It queries selected NVIDIA identity fields and runs actual Float32 arithmetic on `cuda:0`, with readback of `[-0.625, 0.25, 1.125, 2.375]`. It also inventories existing Vulkan/Chrome support without installing anything. Missing tools and failed calculations never become passes. A local negative-path run returned exit 2 as intended, and a separate agent reviewed the script before allocation.
+
+| Attempt | Observed result |
+| --- | --- |
+| H100, attempted first | Allocation failed with HTTP 503 Service Unavailable before the script ran. Server assignments afterward matched the pre-test state. This does not establish permanent unavailability or lack of entitlement. |
+| G4 | Allocated NVIDIA RTX PRO 6000 Blackwell Server Edition; driver 580.82.07; reported memory 97,887 MiB. |
+| G4 CUDA operation | Passed through Torch 2.11.0+cu130 / CUDA 13.0, with exact expected four-value readback; probe exit 0. |
+| Remote browser/Vulkan inventory | No Chrome executable in the queried PATH names, no `vulkaninfo`, and no ICD JSON files under `/usr/share/vulkan/icd.d`. These observations do not prove Vulkan is unsupported. WebGPU was not tested. |
+| Runtime cleanup | `colab run` omitted `--keep` and reported termination. A fresh server assignment listing confirmed only the unchanged pre-existing runtime remained. No user runtime was stopped. |
+
+The script execution limit was 90 seconds, with shorter subprocess bounds. No dependency or driver installation was made in the remote runtime. No compute was purchased or subscription changed; a short allocated runtime can consume existing compute units. Account balances, credentials, session identifiers and proxy details are not committed. Reproduction commands and the H100-first preference are in `tools/colab/README.md`.
+
+This proves remote G4 GPU access and a small CUDA calculation only. It does not change the M0 game evidence, satisfy any later solver/graphics gate, or prove phone performance. Remote Chrome/Vulkan setup and a real WGSL dispatch remain necessary before claiming hardware WebGPU. The next game implementation step remains M1.1.
