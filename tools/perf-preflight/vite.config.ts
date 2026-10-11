@@ -17,4 +17,3 @@ export default defineConfig({
     async writeBundle() { await emitBuildInfo(repositoryRoot, output, source); },
   }],
 });
-

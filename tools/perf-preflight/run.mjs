@@ -107,4 +107,3 @@ try {
   const failed = !buildInfoMatches || report.canceled || report.hiddenDuringRun || report.cases.length !== backends.length * components.length || report.cases.some((entry) => entry.status !== 'measured') || Object.values(audit).some((entries) => entries.length) || (hardware && !report.runner.hardwareVerified);
   process.exitCode = failed ? 1 : 0;
 } finally { await session?.detach().catch(() => {}); await browser?.close(); await new Promise((done) => server.close(done)); }
-

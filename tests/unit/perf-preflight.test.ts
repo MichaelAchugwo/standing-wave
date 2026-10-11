@@ -29,4 +29,3 @@ describe('exploratory GPU preflight oracle', () => {
     expect(percentiles(Array.from({ length: 100 }, (_, i) => i + 1))).toEqual({ p50: 50, p95: 95, p99: 99, max: 100, samples: 100 });
   });
 });
-

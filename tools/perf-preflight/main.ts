@@ -146,4 +146,3 @@ node('download').addEventListener('click', () => {
   const link = document.createElement('a'); link.href = url; link.download = 'standing-wave-gpu-preflight.json'; link.click();
   setTimeout(() => { URL.revokeObjectURL(url); }, 1000);
 });
-

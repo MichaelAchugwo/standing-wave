@@ -12,4 +12,3 @@ export interface SolverBackend {
 }
 export const FULL_CONFIG = { width: 704, height: 576, lambda: Math.fround(30 / 840 / 0.078125) } as const;
 export const SUBSTEPS = 14;
-

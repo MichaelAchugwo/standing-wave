@@ -1,2 +1,1 @@
 :root{font-family:system-ui,sans-serif;color:#e6e9ec;background:#10181e;color-scheme:dark}body{margin:0}main{max-width:60rem;margin:auto;padding:1.5rem}p{line-height:1.5}label{display:block;margin:1rem 0}input,select,button{font:inherit;min-height:44px;padding:.5rem;max-width:100%;box-sizing:border-box}input{width:100%}button{margin:.25rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#192630;padding:1rem}canvas{width:16px;height:16px}strong{color:#ffd788}
-

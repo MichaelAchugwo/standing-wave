@@ -70,4 +70,3 @@ export function percentiles(values: number[]) {
   const q = (fraction: number) => sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)]!;
   return { p50: q(0.5), p95: q(0.95), p99: q(0.99), max: sorted.at(-1)!, samples: sorted.length };
 }
-
