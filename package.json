@@ -19,7 +19,8 @@
     "bench:build": "vite build --config tools/perf-preflight/vite.config.ts",
     "bench:serve": "vite preview --config tools/perf-preflight/vite.config.ts --host 127.0.0.1 --port 4175",
     "bench:run": "node tools/perf-preflight/run.mjs",
-    "verify": "tsx tools/verify.ts"
+    "verify": "tsx tools/verify.ts",
+    "test:physics": "tsx tools/physics/run.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

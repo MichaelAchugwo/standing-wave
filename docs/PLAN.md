@@ -155,8 +155,8 @@ Exit: a documented early feasibility decision with reproducible measurements and
 ### M1 — Physics core
 
 - [ ] M1.1 Write the mathematical/update-order note and analytical dispersion/CFL checks; freeze fixture measurement definitions before tuning.
-- [ ] M1.2 Implement the readable Float32 CPU pressure/velocity solver, rigid boundaries, deterministic source injection, non-finite assertions and snapshots.
-- [ ] M1.3 Derive and test discrete energy with nonzero states for 100,000 steps. Publish synchronized physical-energy diagnostics alongside the invariant and trend analysis.
+- [x] M1.2 Implement the readable Float32 CPU pressure/velocity solver, rigid boundaries, deterministic source injection, non-finite assertions and snapshots.
+- [x] M1.3 Derive and test discrete energy with nonzero states for 100,000 steps. Publish synchronized physical-energy diagnostics alongside the invariant and trend analysis.
 - [ ] M1.4 Pass axis/diagonal wave-speed and double-slit gates with documented wavelengths, slits, arc and peak fitting. Include an exactly-20-cell packet so the lower edge is not silently avoided.
 - [ ] M1.5 Implement passive materials and absorbing edges; pass measured reflection for stone/moss and returned-energy gates at both required angles.
 - [ ] M1.6 Build and sweep the rigid pipe lattice; freeze a geometry that passes both center and depth gates using transmitted power over an aperture, not one lucky sensor node.

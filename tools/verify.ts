@@ -151,6 +151,20 @@ try {
 } catch (error) {
   for (const id of ['U1', 'U2']) results.push({ id, status: 'failed', reason: String(error) });
 }
+const physicsPath = `${runDirectory}/physics.json`;
+const physicsExitCode = await run('physics', ['run', 'test:physics', '--', `--out=${physicsPath}`]);
+try {
+  const physics = JSON.parse(await readFile(physicsPath, 'utf8')) as { results: GateResult[] };
+  if (!Array.isArray(physics.results) || physics.results.length !== 6) throw new Error('Missing complete CPU physics ledger.');
+  for (const entry of physics.results) {
+    if (!/^P[1-6]$/.test(entry.id)) throw new Error('Unexpected physics gate identifier.');
+    if (physicsExitCode !== 0 && entry.status === 'passed') {
+      results.push({ ...entry, status: 'failed', reason: 'Physics process failed; retained measurement cannot establish a passing run.' });
+    } else results.push(entry);
+  }
+} catch (error) {
+  results.push({ id: 'P5', status: 'failed', reason: `CPU physics execution/evidence failed: ${String(error)}` });
+}
 if ((await fingerprint()).fixtureHash !== fixtureHash || git('rev-parse', 'HEAD') !== commit) {
   const foundation = results.find((entry) => entry.id === 'F1');
   if (foundation) { foundation.status = 'failed'; foundation.reason = 'Source files or revision changed during verification; rerun on stable inputs.'; }

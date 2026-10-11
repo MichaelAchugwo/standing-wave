@@ -1,0 +1,44 @@
+import { ACOUSTICS } from './config';
+import type { CpuAcoustics } from './cpu/solver';
+import type { SourceTimeline } from './sources';
+export interface SensorPoint { readonly x: number; readonly y: number }
+export interface SensorBlock { readonly firstStep: number; readonly count: number; readonly sensorCount: number; readonly pressure: Float32Array }
+
+/** Sample AFTER every acoustic update. Step 1 is the state after advancing initial step 0. */
+export function advanceCpuTick(solver: CpuAcoustics, sources: SourceTimeline, sensors: readonly SensorPoint[]): SensorBlock {
+  if (sensors.length === 0) throw new Error('At least one sensor is required.');
+  // Validate every position before mutating the field.
+  for (const sensor of sensors) solver.sample(sensor.x, sensor.y);
+  const firstStep = solver.stepIndex + 1;
+  const pressure = new Float32Array(ACOUSTICS.substeps * sensors.length);
+  for (let k = 0; k < ACOUSTICS.substeps; k++) {
+    solver.advance(sources.at(solver.stepIndex));
+    sensors.forEach((sensor, i) => { pressure[k * sensors.length + i] = solver.sample(sensor.x, sensor.y); });
+  }
+  return { firstStep, count: ACOUSTICS.substeps, sensorCount: sensors.length, pressure };
+}
+
+/** Bounded staging for delayed GPU readback. A gap stalls consumption; it never drops or reorders samples. */
+export class SensorInbox {
+  private next: number;
+  private readonly blocks = new Map<number, SensorBlock>();
+  constructor(readonly sensorCount: number, firstStep = 1, readonly capacity = 4) {
+    if (!Number.isSafeInteger(sensorCount) || sensorCount < 1 || !Number.isSafeInteger(firstStep) || firstStep < 1
+      || !Number.isSafeInteger(capacity) || capacity < 1) throw new Error('Invalid sensor inbox.');
+    this.next = firstStep;
+  }
+  get expectedStep() { return this.next; }
+  push(block: SensorBlock): void {
+    if (!Number.isSafeInteger(block.firstStep) || block.firstStep < this.next || block.count !== ACOUSTICS.substeps
+      || block.sensorCount !== this.sensorCount || (block.firstStep - this.next) % ACOUSTICS.substeps !== 0
+      || !Number.isSafeInteger(block.firstStep + block.count) || block.firstStep >= this.next + this.capacity * ACOUSTICS.substeps
+      || !(block.pressure instanceof Float32Array) || block.pressure.length !== block.count * block.sensorCount
+      || block.pressure.some((v) => !Number.isFinite(v)) || this.blocks.has(block.firstStep) || this.blocks.size >= this.capacity) throw new Error('Invalid, duplicate, stale or overflowing sensor block.');
+    this.blocks.set(block.firstStep, { ...block, pressure: block.pressure.slice() });
+  }
+  take(): SensorBlock | undefined {
+    const block = this.blocks.get(this.next);
+    if (!block) return undefined;
+    this.blocks.delete(this.next); this.next += block.count; return block;
+  }
+}
