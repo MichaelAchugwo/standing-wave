@@ -4,6 +4,7 @@ These optional developer tools provide an access probe, graphics provisioning
 and complete currently implemented test execution. Start with the short probe
 below, or use [Complete implemented suites on Colab](#complete-implemented-suites-on-colab).
 The [testing record](../../docs/COLAB_TESTING.md) explains results and limitations.
+For the separate full-size GPU workload, use [Bare-solver performance preflight](#bare-solver-performance-preflight). Its [dated results](../../docs/PERFORMANCE_RESULTS.md) are not release acceptance.
 The access probe itself installs nothing and tests a tiny CUDA calculation;
 browser WebGPU needs the separate provision-and-test workflow.
 
@@ -306,3 +307,98 @@ The verified archive SHA-256 should also match the runner's printed
 exact test session. If release fails or the CLI is interrupted, repeat
 `colab stop -s EXACT_TEST_SESSION` and check again. Leave all pre-existing
 sessions untouched.
+
+## Bare-solver performance preflight
+
+`run-preflight.py` uses the provisioned toolchain and helper functions from
+`run-tests.py`, but runs the separate benchmark instead of the release verifier.
+It clones an uploaded bundle at an exact clean commit, runs `npm ci` and
+`bench:build`, then executes all four quick cases followed by all four standard
+cases (three 10 s + 60 s trials each). Expect approximately 15 minutes after
+provisioning. The standard subprocess has a 1,200-second limit.
+
+Use the H100-first allocation, provisioning and owned-session cleanup procedure
+above. If H100 fails, retain the failure and confirm cleanup before trying G4.
+Do not reuse or stop a runtime belonging to other work. With `sw_session` set to
+the exact runtime allocated by that procedure, run these commands from WSL in
+the repository:
+
+```sh
+test -z "$(git status --porcelain)"
+sw_commit=$(git rev-parse HEAD)
+git bundle create artifacts/colab/standing-wave-perf.bundle HEAD
+~/.local/bin/colab upload -s "$sw_session" artifacts/colab/standing-wave-perf.bundle /content/standing-wave-perf.bundle
+~/.local/bin/colab upload -s "$sw_session" tools/colab/run-tests.py /content/standing-wave-run-tests.py
+~/.local/bin/colab upload -s "$sw_session" tools/colab/run-preflight.py /content/standing-wave-run-preflight.py
+```
+
+Save this wrapper as ignored `artifacts/colab/perf-cell.py`:
+
+```python
+import os
+import subprocess
+import sys
+
+result = subprocess.run([
+    sys.executable, "/content/standing-wave-run-preflight.py",
+    "--commit", os.environ["SW_TEST_COMMIT"],
+], timeout=3000, check=False, capture_output=True, text=True)
+print(result.stdout, end="")
+print(result.stderr, end="", file=sys.stderr)
+if result.returncode:
+    raise RuntimeError(f"Preflight runner exited {result.returncode}; inspect retained evidence")
+```
+
+Execute and download the completed archive before cleanup:
+
+```sh
+~/.local/bin/colab exec -s "$sw_session" -f artifacts/colab/perf-cell.py --env "SW_TEST_COMMIT=$sw_commit" --timeout 3060 || true
+sw_archive="artifacts/colab/$sw_session-perf-evidence.tar.gz"
+~/.local/bin/colab download -s "$sw_session" /content/standing-wave-perf-evidence.tar.gz "$sw_archive"
+~/.local/bin/colab download -s "$sw_session" /content/standing-wave-perf-evidence.sha256 "$sw_archive.sha256"
+```
+
+The outer limits allow the cumulative setup/command bounds and archive cleanup;
+they are not a planned measurement duration. Missing helper/toolchain files or
+early environment/display setup failures can occur before the archive guard and
+leave no archive. Preserve the provisioning report and CLI error in that case.
+The guarded execution command keeps evidence retrieval reachable under `set -e`;
+it does not turn the run into a pass. If execution reports an error, still attempt
+evidence download; a CLI exit code does not determine success. Confirm the
+summary's start/finish timestamps belong to this attempt, especially if manually
+repeating a run in an existing runtime. Use the archive/manifest integrity check in the
+previous section with these paths and `sw_commit`. Replace its suite-specific
+`passed` predicate with the following preflight predicate, keeping all archive
+digest, member, manifest size/hash, duplicate-path and inventory checks:
+
+```python
+passed = (summary.get("requested_commit") == sys.argv[3]
+          and summary.get("status") == "measured"
+          and summary.get("source_clean_after") is True
+          and summary.get("quick", {}).get("status") == "measured"
+          and summary.get("standard", {}).get("status") == "measured"
+          and type(summary.get("runner_exit_code")) is int
+          and summary.get("runner_exit_code") == 0)
+```
+
+Read `standard.json`, `standard-outcome.json` and `summary.json`. A measured
+status requires all API/component cases, CPU comparisons, finite/nonzero final
+states, identified NVIDIA hardware, clean source and empty browser error audits.
+It does **not** require `bareBudgetMet` to be true: preserve slow results as valid
+measurements. Inspect all twelve trial flags and timings separately. The runner
+copies its executed source into evidence, records helper/bundle hashes, and
+records before/after GPU snapshots without changing clocks or power settings.
+
+After downloading and verifying evidence, stop only `sw_session` and check the
+fresh session inventory. The Python runner does not allocate or stop runtimes.
+Keep the enclosing cleanup trap active on all failure paths. Do not run another
+kernel status command while the long benchmark cell owns the kernel; it may
+queue behind the workload and time out without indicating a benchmark failure.
+
+The first recorded G4 run used an archived wrapper with identical execution and
+classification logic but a G4-specific display label and cleanup message. The
+maintained wrapper generalizes those descriptions for future NVIDIA allocations
+and resolves a supplied bundle path before changing working directories;
+actual adapter metadata, not the label, establishes the device. See the
+[performance record](../../docs/PERFORMANCE_RESULTS.md) for the exact tested source
+and evidence hash.

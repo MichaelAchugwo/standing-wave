@@ -1,6 +1,6 @@
 # Early GPU performance preflight
 
-Status on **2026-10-11**: the isolated benchmark is implemented under `tools/perf-preflight/`; measured Colab results and representative PC/phone results are pending. This document describes the current fixture and interpretation, not a completed performance acceptance run. See [PROGRESS.md](PROGRESS.md) for subsequent dated evidence.
+Status on **2026-10-11**: the isolated benchmark is implemented under `tools/perf-preflight/`; sustained G4 and early physical Android/iPhone measurements are complete. All sustained three-colour phone trials missed the bare budget. See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for measurements, failures, source identity and cleanup. Representative target coverage and full-game performance acceptance remain incomplete.
 
 Run this investigation **before committing to the M1 state layout**. It asks whether the proposed maximum grid and source-colour representation are plausible enough to justify the complete solver. The phone requirement remains the full game on current midrange Android Chrome and iPhone Safari at **60 fps with p95 frame time ≤16.7 ms**, with the same physics as PC. The independent desktop 1080p/Iris Xe/M1 requirement remains unchanged.
 
@@ -51,7 +51,7 @@ Output is `artifacts/perf-preflight/dist/`, with relative assets. It is separate
 npm run bench:serve
 ```
 
-Open `http://127.0.0.1:4175`. For a cloud phone, serve the unchanged static artifact through a trusted HTTPS origin/private tunnel and verify the page's secure context. For an owned Android phone, USB port forwarding can expose the host server as phone localhost. Provider limits and device instructions are in [REAL_DEVICE_TESTING.md](REAL_DEVICE_TESTING.md).
+Open `http://127.0.0.1:4175`. For a cloud phone, use the verified direct WebDriver delivery helper or serve the unchanged static artifact through a trusted HTTPS origin/private tunnel, verifying the secure context. Direct delivery establishes GPU execution, not production hosting behavior. For an owned Android phone, USB port forwarding can expose the host server as phone localhost. Provider limits and device instructions are in [REAL_DEVICE_TESTING.md](REAL_DEVICE_TESTING.md).
 
 The [Sauce runbook](../tools/sauce/README.md) documents the installed private HTTPS/tunnel workflow and the separate real-phone WebDriver adapter. That adapter does not inherit the Colab runner's NVIDIA-only hardware classification.
 
@@ -116,7 +116,7 @@ Case status `measured` means execution produced data, not that the budget was me
 
 The workload omits PML/absorption auxiliary state, material coefficients and edits, ongoing sources, substep sensor history/readback, field/scene drawing, audio, and gameplay. The full grid includes the proposed halo's *area* but does not execute an absorbing halo. The short CPU reference is deliberately independent of the future production solver and cannot take its place.
 
-A slow result identifies an early problem with this implementation, layout, synchronization strategy or tested environment. Investigate it before building content. A fast result only shows room for the omitted work on that measured environment; it does not guarantee that the complete game will fit. Preserve physics, timestep, precision and source/sensor timing when optimizing. Rendering resolution/decorative quality may later scale; the phone campaign and simulation may not silently be reduced.
+A slow result identifies an early problem with this implementation, layout, synchronization strategy or tested environment. Investigate it before building content. A fast result leaves a remaining budget on that environment, but the cost of the omitted work is unmeasured; it does not establish sufficient headroom for the complete game. Preserve physics, timestep, precision and source/sensor timing when optimizing. Rendering resolution/decorative quality may later scale; the phone campaign and simulation may not silently be reduced.
 
 Record actual device/model, OS/browser, backend/adapter identity, secure context, exact build, component selection, raw samples, visibility, and relevant instrumentation/thermal conditions. Software adapters remain software evidence even if execution succeeds. Missing GPU identity remains unconfirmed. Browser-level NVIDIA diagnostics are applicable to the Colab runner, not an iPhone acceptance recipe. Cloud video smoothness cannot replace device-side measurements.
 
@@ -124,9 +124,9 @@ Current outcome ledger:
 
 | Environment | Measured performance conclusion |
 | --- | --- |
-| Colab hardware, standard matrix | **Pending**; existing M0 capability passes do not establish this workload's speed. |
+| Colab hardware, standard matrix | G4: all 12 trials measured and met the bare budget; [dated evidence](PERFORMANCE_RESULTS.md). |
 | Representative PC target | **Pending** |
-| Current midrange Android Chrome | **Pending** |
-| Current midrange iPhone Safari | **Pending** |
+| Android Chrome trial hardware | Galaxy S23 FE: scalar met the bare budget; three colours failed all three WebGL2 trials. No WebGPU adapter. Representative current-midrange selection remains open. |
+| iPhone Safari trial hardware | iPhone 15: three colours failed all three trials on each API. Scalar tested only in quick mode. Representative current-midrange selection remains open. |
 
 M2 must still implement and measure the complete pipeline. M7/T2 still requires all chapters, full touch controls, audio/lifecycle behavior, identical physics, and the unchanged target frame timing on actual representative phones. See [PLAN.md](PLAN.md), [REQUIREMENTS.md](REQUIREMENTS.md), and [VERIFICATION.md](VERIFICATION.md).

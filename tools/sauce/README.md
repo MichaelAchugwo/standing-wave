@@ -6,6 +6,10 @@ For automated testing, complete account connection, build the benchmark, then us
 
 Setup checked **2026-10-11**: the selected account region is `eu-central-1`; tunnel readiness returned HTTP 200, the HTTPS build manifest was retrieved through the restricted local proxy with an explicit trusted certificate, and a CONNECT request to port 8032 was rejected with HTTP 403. These checks establish connectivity and the local port restriction. They do not establish a phone adapter, measured phone performance, or full-game acceptance. Dated phone outcomes belong in [PROGRESS.md](../../docs/PROGRESS.md).
 
+Direct WebDriver delivery subsequently completed a sustained Galaxy S23 FE run; the three-component solver was over budget. See [PERFORMANCE_RESULTS.md](../../docs/PERFORMANCE_RESULTS.md) for all timings and failures. The manifest comparison canonicalizes JSON object keys because WebDriver can reorder them; array order, values and digests must still match. Cleanup success and `completed` status establish delivery/measurement completion, not a budget or full-game pass. Inspect CPU validation, every trial, actual adapter identity and `bareBudgetMet` separately.
+
+If the local process is interrupted before it saves a report, reconcile the exact test by name, creation time and device through Sauce's [real-device job API](https://docs.saucelabs.com/dev/api/rdc/) before allocating another phone. Retain a sanitized failure record. Do not stop unrelated jobs or infer cleanup merely because the local process disappeared. An idle Appium timeout is a setup/transport failure, not a GPU result.
+
 ## Optional tunnel files and network boundaries
 
 | File | Purpose |

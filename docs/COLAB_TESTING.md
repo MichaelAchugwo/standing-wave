@@ -15,6 +15,8 @@ revisions belong in [PROGRESS](PROGRESS.md); this guide does not supersede them.
 
 ## Current status: implemented checks passed; release incomplete
 
+The separate full-size bare-solver preflight also completed all 12 standard trials on G4. Its [performance record](PERFORMANCE_RESULTS.md) preserves timings, source identity, archive verification and runtime cleanup. It is independent of the M0 suite below and passes no additional release gate. Use [`run-preflight.py`](../tools/colab/run-preflight.py) with the [preflight runbook](../tools/colab/README.md#bare-solver-performance-preflight) to reproduce it.
+
 The following is the state of the investigation on **2026-10-11**. Preserve
 unsuccessful attempts when recording the final result.
 

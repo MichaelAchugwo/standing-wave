@@ -6,6 +6,8 @@ A browser stealth game where sound briefly reveals a dark, drowned monastery—a
 
 Foundations are implemented: a static capability screen, real WebGPU/WebGL2 numerical probes, deterministic input/replay/data contracts and a verification ledger. There is no playable room, physics solver, monster or campaign yet. Full PC and phone gameplay is required; current midrange Android Chrome and iPhone Safari are the mobile baseline.
 
+An isolated early GPU benchmark now exposes a performance risk: the proposed three-colour layout missed the bare-solver budget on the tested Galaxy S23 FE and iPhone 15. The layout remains provisional and the 60 fps target is unchanged. See [measured results](docs/PERFORMANCE_RESULTS.md).
+
 ## Project documents
 
 - [Specification](docs/SPEC.md): the original brief, preserved verbatim.
@@ -16,6 +18,7 @@ Foundations are implemented: a static capability screen, real WebGPU/WebGL2 nume
 - [Verification](docs/VERIFICATION.md): exact gates, evidence and scoped reporting.
 - [Colab testing](docs/COLAB_TESTING.md): remote GPU setup, evidence, limitations and troubleshooting, with an [operator runbook](tools/colab/README.md).
 - [Early GPU feasibility](docs/PERFORMANCE_PREFLIGHT.md): a full-size bare-solver benchmark before M1, with explicit performance limits.
+- [Measured performance](docs/PERFORMANCE_RESULTS.md): dated G4 and physical-phone evidence, failures, cleanup and unresolved target coverage.
 - [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.
 
 ## Run and test
@@ -40,7 +43,7 @@ Browser verification uses installed Google Chrome through Playwright, an isolate
 
 Individual commands: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `npm run test:browser`. The browser suite serves the production build at the root and `/nested/standing-wave/`; it also checks storage denial, unavailable graphics, phone orientation and touch. Images are saved locally under ignored `docs/shots/`.
 
-Current coverage: Windows Chrome 154 with software WebGPU/WebGL2, Linux Chrome 155 on a Colab NVIDIA G4 GPU, and Chrome-emulated phone layouts. Physical Android Chrome, iPhone Safari, desktop Firefox/Edge/Safari and representative hardware performance have **not been tested**. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
+Current foundation-suite coverage: Windows Chrome 154 with software WebGPU/WebGL2, Linux Chrome 155 on a Colab NVIDIA G4 GPU, and Chrome-emulated phone layouts. The separate bare-solver benchmark now has sustained G4 measurements and physical-phone investigation; see the [dated results](docs/PERFORMANCE_RESULTS.md). That does not establish full-game phone acceptance or representative PC performance. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
 
 Optional [Colab verification](tools/colab/README.md) runs a clean committed checkout through both M0 and full-release verification and downloads checksummed evidence. Actual G4 CUDA, hardware WebGPU compute and WebGL2 float readback have passed. H100 allocation returned HTTP 503; always try H100 first in future attempts. See the [testing record](docs/COLAB_TESTING.md) for suite outcomes and startup limitations. Server GPU results do not establish phone or target-PC performance.
 

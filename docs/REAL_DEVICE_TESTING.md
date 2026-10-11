@@ -2,7 +2,7 @@
 
 Research checked **2026-10-11**. The required targets remain current midrange Android phones running Chrome and current midrange iPhones running Safari. Exact models must be selected from actual available hardware and justified at the test date; a provider's default flagship is not automatically representative.
 
-The recommendation is to try **Sauce Labs' no-card trial** for initial sustained browser GPU measurements, subject to suitable trial-device availability. **AWS Device Farm** offers substantially more trial time with additional account and Appium setup. **TestMu AI** offers small recurring free live sessions suitable for capability checks. No cloud-provider account or phone session was created by this research; sign-in, inventory checks, and actual phone measurements remain pending.
+The user connected **Sauce Labs' no-card trial**, and the early physical-phone benchmark ran on Galaxy S23 FE and iPhone 15. Actual results and remaining coverage are in [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md). **AWS Device Farm** offers substantially more trial time with additional account and Appium setup. **TestMu AI** offers small recurring free live sessions suitable for capability checks. Those alternatives were researched only; no account or test session was created there.
 
 ## Free options and their limits
 

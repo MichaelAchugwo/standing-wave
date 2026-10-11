@@ -1,6 +1,6 @@
 # Standing Wave implementation plan
 
-Planning date: 2026-10-11. Status: **M0 foundation scope implemented and verified from a clean checkout; full release incomplete. Next: early performance preflight before committing to the M1 state layout.**
+Planning date: 2026-10-11. Status: **M0 foundation scope implemented and verified from a clean checkout; full release incomplete. Early phone measurements found the three-colour solver over budget. Next: investigate layout/pass cost before freezing M1 state; retain missing representative-device coverage.**
 
 This plan was prepared in response to the user's planning request, followed by authorization to initialize the private repository and start implementation using SwiftShader for testing. The user subsequently required the full game on both PC and phone; phone support is now part of the baseline. [SPEC.md](SPEC.md) remains an exact copy of the original attachment. [REQUIREMENTS.md](REQUIREMENTS.md) records authoritative user amendments, including those that supersede the original desktop-first and M8 phone scope. Proposed interpretations below do not independently amend either source. [DECISIONS.md](DECISIONS.md) contains reasoning, calculations, sources, and unresolved questions. [PROGRESS.md](PROGRESS.md) records what has actually been done.
 
@@ -143,10 +143,10 @@ Exit: a responsive static build that starts with desktop or touch input and accu
 
 ### Before M1 — Early performance preflight
 
-The standalone fixture exists under `tools/perf-preflight/`. Its measurement and evidence review are in progress; a measured Colab outcome and representative phone results are not yet recorded here. This investigation introduces no weaker release gate and does not mark M1 physics or M2 GPU implementation complete.
+The standalone fixture exists under `tools/perf-preflight/`. Local diagnostics and the sustained G4 matrix are complete; real-phone measurements and their limits are recorded in [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md). Target coverage and the layout decision remain open. This investigation introduces no weaker release gate and does not mark M1 physics or M2 GPU implementation complete.
 
-- [ ] PF.1 Validate the standalone rigid-boundary 704 × 576 solver's actual compute/draw/readback on both WebGPU and WebGL2, comparing one active component with three components stored in four lanes. Preserve the proposal's 14 substeps per batch and report the storage/traffic cost of padding.
-- [ ] PF.2 Run local SwiftShader diagnostics and an independently identified Colab hardware run. Save raw reports, source/build identity, failures, submission/completion/GPU timing distinctions, and the omitted-work list. Neither environment is representative phone performance evidence.
+- [x] PF.1 Validate the standalone rigid-boundary 704 × 576 solver's actual compute/draw/readback on both WebGPU and WebGL2, comparing one active component with three components stored in four lanes. Preserve the proposal's 14 substeps per batch and report the storage/traffic cost of padding.
+- [x] PF.2 Run local SwiftShader diagnostics and an independently identified Colab hardware run. Save raw reports, source/build identity, failures, submission/completion/GPU timing distinctions, and the omitted-work list. Neither environment is representative phone performance evidence.
 - [ ] PF.3 Run the same built page on actual current-midrange Android Chrome and iPhone Safari, and seek the required representative PC hardware. Use trusted origins, verify the actual backend and adapter, and record missing or unavailable paths explicitly. Cloud trial access and owned-device routes are documented in [REAL_DEVICE_TESTING.md](REAL_DEVICE_TESTING.md).
 - [ ] PF.4 Review standard-duration results before committing to the M1 layout. If the bare solver is over budget, investigate layout, pass count, memory traffic and synchronization overhead while retaining identical physics, precision, timestep and full phone scope. Keep the 60 fps / p95 ≤16.7 ms target. Any contract change requires a separate explicit decision.
 
