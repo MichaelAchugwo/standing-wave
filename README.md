@@ -8,7 +8,7 @@ Foundations are implemented: a static capability screen, real WebGPU/WebGL2 nume
 
 The original three-colour GPU layout missed the bare-solver budget on both tested phones. Optimization now passes three sustained trials on each tested phone: iPhone 15 WebGPU at 72.5–72.8 batches/s and 16 ms p95, and Galaxy S23 FE WebGL2 at 73.2–74.7 batches/s and 14.4–15.4 ms p95. Physics and the 60 fps target are unchanged. See the [optimization evidence](docs/SOLVER_OPTIMIZATION.md) and preserved [baseline results](docs/PERFORMANCE_RESULTS.md). Full-game performance and representative device coverage remain unproven.
 
-The subsequent **full physical solver** passes the current CPU comparison on both real phones, but its short phone-tier measurements still miss budget: iPhone 64.34 completed batches/s / 17 ms p95; Android 27.22 / 38.8 ms. The lab now includes the fixed-tick gameplay handoff. Clean cumulative verification passes all implemented physics/parity gates; M2 target performance remains open. See [full solver evidence](docs/FULL_SOLVER.md) for scope, failed optimization candidates and reproduction.
+The subsequent **full physical solver** passes the current CPU comparison on both real phones, but its latest short phone-tier measurements still miss budget: iPhone 62.91 completed batches/s / 18 ms p95; Android 22.77 / 47.8 ms. The lab now includes the fixed-tick gameplay handoff. Clean cumulative verification passes all implemented physics/parity gates; M2 target performance remains open. See [full solver evidence](docs/FULL_SOLVER.md) for scope, browser-version differences, failed optimization candidates and reproduction.
 
 ## Project documents
 
