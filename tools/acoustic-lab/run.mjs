@@ -6,7 +6,8 @@ import { resolve } from 'node:path';
 import { verifiedBuild } from '../perf-preflight/provenance.ts';
 const output = process.argv[2] ?? 'artifacts/acoustic-lab/webgpu-parity.json';
 const backend = process.argv[3] ?? 'webgpu';
-const temporal = process.argv[4] === 'temporal';
+const temporal = ['temporal', 'partitioned'].includes(process.argv[4]);
+const partition = process.argv[4] === 'partitioned';
 const mode = process.argv[5] ?? 'parity';
 const offscreen = process.argv[6] === 'offscreen';
 const build = await verifiedBuild(process.cwd(), resolve('artifacts/acoustic-lab-build'));
@@ -33,8 +34,8 @@ try {
   await page.goto('http://127.0.0.1:4176');
   await page.waitForFunction(() => !!window.acousticLab);
   const result = await Promise.race([
-    page.evaluate(({ backend, temporal, mode, offscreen }) => mode === 'parity' ? window.acousticLab.parity(backend, temporal, offscreen)
-      : window.acousticLab.runFullSolver({ backends: [backend], components: [3], kernel: temporal ? 'temporal' : 'fused', warmupSeconds: 0, measuredSeconds: 1, runs: 1, offscreen }), { backend, temporal, mode, offscreen }),
+    page.evaluate(({ backend, temporal, mode, offscreen, partition }) => mode === 'parity' ? window.acousticLab.parity(backend, temporal, offscreen, partition)
+      : window.acousticLab.runFullSolver({ backends: [backend], components: [3], kernel: partition ? 'partitioned' : temporal ? 'temporal' : 'fused', warmupSeconds: 0, measuredSeconds: 1, runs: 1, offscreen }), { backend, temporal, mode, offscreen, partition }),
     new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Full solver parity exceeded 180 seconds.')), 180000); }),
   ]);
   await mkdir(resolve(output, '..'), { recursive: true });

@@ -1,3 +1,4 @@
+import { COURANT } from '../config';
 import type { AcousticConfig } from '../config';
 import { gpuLayout } from './layout';
 
@@ -8,6 +9,7 @@ export function acousticShader(config: AcousticConfig) {
   const layout = gpuLayout(config);
   return `
 const W:u32=${w}u; const H:u32=${h}u; const C:u32=${c}u;
+const L:f32=${COURANT.toExponential(9)};
 const N:u32=${layout.cells}u; const V:u32=${layout.values}u; const HC:u32=${layout.haloCells}u; const HALO:u32=${halo}u;
 struct Coeff { face:vec4f, pressure:vec4f, tail:vec4f }
 struct Params { step:u32, sensors:u32 }
@@ -31,17 +33,23 @@ fn haloIndex(i:u32)->u32 {
 fn right(i:u32)->u32 { ${config.boundary === 'periodic' ? 'return select(i+1u,i+1u-W,i%W==W-1u);' : 'return min(i+1u,N-1u);'} }
 fn down(i:u32)->u32 { ${config.boundary === 'periodic' ? 'return (i+W)%N;' : 'return min(i+W,N-1u);'} }
 fn vx(i:u32,c:u32)->f32 {
- let k=coeff[indices[i]].face; if(k.y==0.0){return 0.0;}
+ let k=coeff[indices[i]&0x7fffffffu].face; if(k.y==0.0){return 0.0;}
  let difference=old[c*N+right(i)]-old[c*N+i];
  let damped=k.x*old[V+c*N+i]; let gradient=k.y*difference; return damped-gradient;
 }
 fn vy(i:u32,c:u32)->f32 {
- let k=coeff[indices[i]].face; if(k.w==0.0){return 0.0;}
+ let k=coeff[indices[i]&0x7fffffffu].face; if(k.w==0.0){return 0.0;}
  let difference=old[c*N+down(i)]-old[c*N+i];
  let damped=k.z*old[2u*V+c*N+i]; let gradient=k.w*difference; return damped-gradient;
 }
 fn update(i:u32,c:u32)->Cell {
- let k=coeff[indices[i]]; var result=Cell(0.0,vx(i,c),vy(i,c),0.0,0.0);
+ if((indices[i]&0x80000000u)!=0u){
+  let j=c*N+i;let p=old[j];
+  let x=old[V+j]-L*(old[j+1u]-p);let y=old[2u*V+j]-L*(old[j+W]-p);
+  let left=old[V+j-1u]-L*(p-old[j-1u]);let up=old[2u*V+j-W]-L*(p-old[j-W]);
+  return inject(Cell(p-L*((x-left)+(y-up)),x,y,0.0,0.0),i,c,false);
+ }
+ let k=coeff[indices[i]&0x7fffffffu]; var result=Cell(0.0,vx(i,c),vy(i,c),0.0,0.0);
  if(k.tail.w!=0.0){return result;}
  var left=0.0; var up=0.0;
  if(i%W>0u){left=vx(i-1u,c);} ${config.boundary === 'periodic' ? 'else{left=vx(i+W-1u,c);}' : ''}
@@ -53,29 +61,32 @@ fn update(i:u32,c:u32)->Cell {
   result.py=k.tail.x*old[a+C*HC]-k.tail.y*dy;
   result.p=result.px+result.py;
  }else{result.p=k.pressure.x*old[c*N+i]-k.pressure.y*(dx+dy);}
- var s=heads[i];
+ return inject(result,i,c,k.tail.z!=0.0);
+}
+fn inject(value:Cell,i:u32,c:u32,split:bool)->Cell {
+ var result=value;var s=heads[i];
  loop { if(s==0u){break;} let source=sources[s];
   if(source.y==params.step && source.z==c){let value=bitcast<f32>(source.w);
-   if(k.tail.z!=0.0){let half=value*0.5; result.px+=half;result.py+=half;result.p=result.px+result.py;}
+   if(split){let half=value*0.5; result.px+=half;result.py+=half;result.p=result.px+result.py;}
    else{result.p+=value;}
   } s=source.x;
  }
  return result;
 }
-fn total(i:u32)->f32 { var p=0.0;for(var c=0u;c<C;c++){p+=update(i,c).p;}return p; }
-fn sample(position:vec2f)->f32 {
- let x=u32(position.x);let y=u32(position.y);let xx=min(x+1u,W-1u);let yy=min(y+1u,H-1u);
- let a=total(y*W+x);let b=total(y*W+xx);let d=total(yy*W+x);let e=total(yy*W+xx);
- let top=a+(position.x-f32(x))*(b-a);let bottom=d+(position.x-f32(x))*(e-d);
- return top+(position.y-f32(y))*(bottom-top);
-}
 @compute @workgroup_size(64,4)
 fn main(@builtin(global_invocation_id) id:vec3u){
- if(id.x>=W*C || id.y>=H){return;}
+ if(id.x>=W*C){return;}
+ if(id.y<H){
  let c=id.x/W;let i=id.y*W+id.x%W;let j=c*N+i;
  let result=update(i,c);next[j]=result.p;next[V+j]=result.vx;next[2u*V+j]=result.vy;
- if(coeff[indices[i]].tail.z!=0.0){let a=3u*V+c*HC+haloIndex(i);next[a]=result.px;next[a+C*HC]=result.py;}
- if(id.y==0u && id.x<params.sensors){history[params.step*params.sensors+id.x]=sample(sensors[id.x]);}
+ if((indices[i]&0x80000000u)==0u && coeff[indices[i]&0x7fffffffu].tail.z!=0.0){let a=3u*V+c*HC+haloIndex(i);next[a]=result.px;next[a+C*HC]=result.py;}
+ }
+ let slot=id.y*W*C+id.x;
+ if(slot<params.sensors*C*4u){
+  let sensor=slot/(C*4u);let c=(slot/4u)%C;let corner=slot%4u;
+  let position=min(vec2u(sensors[sensor])+vec2u(corner%2u,corner/2u),vec2u(W-1u,H-1u));
+  history[params.step*params.sensors*C*4u+slot]=update(position.y*W+position.x,c).p;
+ }
 }
 `;
 }

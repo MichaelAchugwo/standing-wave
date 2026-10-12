@@ -282,3 +282,13 @@ Diagnostic PNG/PDF plots were generated from this exact report under `artifacts/
 ## 2026-10-11 — Full GPU physical baseline and local integration tests
 
 Added production WebGPU and WebGL2 solvers with all material and halo terms, ordered dynamic sources, all three attribution classes, substep total-field sensor history and complete snapshot transfer. Added a separate full-solver lab with frozen parity corpus, maximum-grid live-source/sensor workload, 1080p field rendering and build provenance. Both single-step GPU paths matched every CPU state field and sensor exactly in the local corpus. The software WebGPU canvas path failed; explicit offscreen rendering passed and remains clearly labeled. The generic temporal WebGL candidate timed out and remains opt-in. FULL_SOLVER.md retains these distinctions, commands, layout tradeoffs and known gaps. Full GPU/gameplay performance is not yet accepted.
+
+
+## 2026-10-11 — Hardware parity and full-workload budget regression measured
+
+Actual iPhone 15 WebGPU and Galaxy S23 FE WebGL2 passed all three production parity scenes and canvas presentation, with maximum state error 1.2815e-5 of the fixed unit peak. The first short full-workload timing runs missed budget: iPhone 56.024 batches/s / 20 ms p95; Android 25.530 / 42.8 ms. This explicitly supersedes any assumption that bare-fixture success carries into full physics. The 60 fps requirement, source classes, grid, timestep, material physics and precision remain unchanged.
+
+An Appium response-envelope problem initially prevented progress polling. JSON-string return transport fixed controlled runs on both devices; original failed sessions/reports remain retained and owned-session deletion was confirmed. Added exact-coefficient air specialization, more compact sensor evaluation and a revised two-step stencil. The temporal WebGL candidate now passes local parity instead of hanging during its test. Phone optimization and sustained qualification remain in progress; gameplay work is still behind M2 completion.
+
+
+Further optimization retained physics and added source-buffer reuse, sparse changed-head uploads and exact corner-history reconstruction. The iPhone short run reached 62.438 batches/s but still missed latency at 18 ms p95. Android temporal/compact/partitioned experiments remained below target; compact storage is disabled by default. Rendering-only phone/desktop tiers are now explicit and recorded. R1/R2 are wired into cumulative verification; R3 stays open. The evidence and failed candidates are documented in FULL_SOLVER.md, with all raw reports ignored and all owned phone sessions confirmed closed.

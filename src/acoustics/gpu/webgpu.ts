@@ -1,7 +1,8 @@
 import { CpuAcoustics } from '../cpu/solver';
 import type { AcousticSnapshot, SourceIncrement } from '../cpu/solver';
 import type { SensorBlock, SensorPoint } from '../sensors';
-import { gpuCoefficients, gpuLayout, gpuSources } from './layout';
+import { gatherSensorCorners, gpuCoefficients, gpuLayout, gpuSources } from './layout';
+import type { SourceWorkspace } from './layout';
 import { acousticShader } from './shader';
 
 /** Full physical WebGPU implementation. One in-flight batch, pooled sensor
@@ -23,6 +24,7 @@ export class WebGpuAcoustics {
   private pending = false;
   private failure: string | undefined;
   private destroyed = false;
+  private sourceWorkspace: SourceWorkspace | undefined;
   private presentation: { context?: GPUCanvasContext; target?: GPUTexture; pipeline: GPURenderPipeline; groups: GPUBindGroup[] } | undefined;
   private constructor(readonly device: GPUDevice, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[]) {
     this.initial = CpuAcoustics.restore(snapshot).snapshot(); this.completed = snapshot.step;
@@ -36,8 +38,8 @@ export class WebGpuAcoustics {
     device.queue.writeBuffer(this.states[0], 0, packed); device.queue.writeBuffer(this.states[1], 0, packed);
     this.heads = buffer(this.layout.cells * 4, storage, 'source heads');
     this.sources = buffer(2049 * 16, storage, 'ordered source records');
-    this.history = buffer(14 * sensors.length * 4, storage | GPUBufferUsage.COPY_SRC, 'substep sensor history');
-    this.staging = buffer(14 * sensors.length * 4, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST, 'pooled sensor readback');
+    this.history = buffer(14 * sensors.length * snapshot.config.components * 4 * 4, storage | GPUBufferUsage.COPY_SRC, 'substep sensor corner history');
+    this.staging = buffer(14 * sensors.length * snapshot.config.components * 4 * 4, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST, 'pooled sensor readback');
     this.params = buffer(14 * 256, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, 'substep uniforms');
     const parameters = new Uint32Array(14 * 64);
     for (let step = 0; step < 14; step++) { parameters[step * 64] = step; parameters[step * 64 + 1] = sensors.length; }
@@ -66,7 +68,7 @@ export class WebGpuAcoustics {
       this.buffers.push(buffer); if (data.byteLength) device.queue.writeBuffer(buffer, 0, data); return buffer;
     };
     const coefficientBuffer = storage(table.data, 'interned acoustic coefficients');
-    const indexBuffer = storage(table.indices, 'acoustic coefficient indices');
+    const indexBuffer = storage(table.fastIndices, 'acoustic coefficient indices and exact air specialization');
     const sensorBuffer = storage(new Float32Array(this.sensors.flatMap((point) => [point.x, point.y])), 'sensor coordinates');
     const shader = device.createShaderModule({ code: acousticShader(this.initial.config), label: 'full acoustic stencil and sensors' });
     const messages = (await shader.getCompilationInfo()).messages.filter((message) => message.type === 'error');
@@ -109,20 +111,22 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
   async advance(steps: readonly (readonly SourceIncrement[])[]): Promise<SensorBlock> {
     this.ready();
     if (!Number.isSafeInteger(this.completed + steps.length)) throw new Error('Acoustic step overflow.');
-    const sources = gpuSources(this.initial.config, this.initial.materials, steps);
+    const sources = gpuSources(this.initial.config, this.initial.materials, steps, this.sourceWorkspace); this.sourceWorkspace = sources.workspace;
     const firstStep = this.completed + 1;
     this.pending = true;
     try {
-      this.device.queue.writeBuffer(this.heads, 0, sources.heads); this.device.queue.writeBuffer(this.sources, 0, sources.words);
+      for (const update of sources.updates) this.device.queue.writeBuffer(this.heads, update.cell * 4, new Uint32Array([update.head]));
+      this.device.queue.writeBuffer(this.sources, 0, sources.words);
       const encoder = this.device.createCommandEncoder({ label: 'complete acoustic batch' });
       const pass = encoder.beginComputePass(); pass.setPipeline(this.pipeline!);
       for (let step = 0; step < steps.length; step++) {
         pass.setBindGroup(0, this.groups![this.side]!, [step * 256]);
-        pass.dispatchWorkgroups(Math.ceil(this.initial.config.width * this.initial.config.components / 64), Math.ceil(this.initial.config.height / 4));
+        const rows = Math.max(this.initial.config.height, Math.ceil(this.sensors.length * 4 / this.initial.config.width));
+        pass.dispatchWorkgroups(Math.ceil(this.initial.config.width * this.initial.config.components / 64), Math.ceil(rows / 4));
         this.side = 1 - this.side;
       }
       pass.end();
-      const bytes = steps.length * this.sensors.length * 4;
+      const bytes = steps.length * this.sensors.length * this.initial.config.components * 4 * 4;
       if (this.presentation) {
         const draw = encoder.beginRenderPass({ colorAttachments: [{ view: (this.presentation.target ?? this.presentation.context!.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
         draw.setPipeline(this.presentation.pipeline); draw.setBindGroup(0, this.presentation.groups[this.side]!); draw.draw(3); draw.end();
@@ -133,7 +137,7 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
       let pressure: Float32Array;
       if (bytes) {
         await this.staging.mapAsync(GPUMapMode.READ, 0, bytes);
-        pressure = new Float32Array(this.staging.getMappedRange(0, bytes).slice(0)); this.staging.unmap();
+        pressure = gatherSensorCorners(new Float32Array(this.staging.getMappedRange(0, bytes).slice(0)), steps.length, this.initial.config.components, this.sensors, 1); this.staging.unmap();
       } else { await this.device.queue.onSubmittedWorkDone(); pressure = new Float32Array(); }
       if (this.failure || pressure.some((value) => !Number.isFinite(value))) throw new Error(this.failure ?? 'Nonfinite acoustic sensor.');
       this.completed += steps.length;

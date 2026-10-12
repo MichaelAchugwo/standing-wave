@@ -167,6 +167,17 @@ try {
 } catch (error) {
   results.push({ id: 'P5', status: 'failed', reason: `CPU physics execution/evidence failed: ${String(error)}` });
 }
+const acousticBuildExitCode = await run('acoustic-build', ['run', 'acoustic:build']);
+const gpuPath = `${runDirectory}/gpu.json`;
+const gpuExitCode = acousticBuildExitCode === 0 ? await run('gpu', ['run', 'test:gpu', '--', `--out=${gpuPath}`]) : 1;
+try {
+  const gpu = JSON.parse(await readFile(gpuPath, 'utf8')) as { results: GateResult[] };
+  if (gpuExitCode !== 0 || !Array.isArray(gpu.results) || gpu.results.length !== 2
+    || new Set(gpu.results.map((entry) => entry.id)).size !== 2 || gpu.results.some((entry) => !['R1', 'R2'].includes(entry.id))) throw new Error('GPU execution or complete parity ledger failed.');
+  results.push(...gpu.results);
+} catch (error) {
+  for (const id of ['R1', 'R2']) results.push({ id, status: 'failed', reason: `GPU parity failed: ${String(error)}` });
+}
 if ((await fingerprint()).fixtureHash !== fixtureHash || git('rev-parse', 'HEAD') !== commit) {
   const foundation = results.find((entry) => entry.id === 'F1');
   if (foundation) { foundation.status = 'failed'; foundation.reason = 'Source files or revision changed during verification; rerun on stable inputs.'; }

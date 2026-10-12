@@ -1,8 +1,10 @@
 import { CpuAcoustics } from '../cpu/solver';
 import type { AcousticSnapshot, SourceIncrement } from '../cpu/solver';
 import type { SensorBlock, SensorPoint } from '../sensors';
-import { gpuCoefficients, gpuSources } from './layout';
+import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuSources } from './layout';
+import type { SourceWorkspace } from './layout';
 import { acousticFragment, acousticVertex } from './gl-shader';
+import { airFragment } from './air-gl-shader';
 
 type Scheduler = { postTask(callback: () => void, options: { delay: number; priority: 'user-visible' }): Promise<void> };
 /** Full WebGL2 path, with exact intermediate sources and sensors in two-step fusion. */
@@ -12,6 +14,8 @@ export class WebGlAcoustics {
   private readonly textures: WebGLTexture[] = [];
   private readonly framebuffers: WebGLFramebuffer[] = [];
   private readonly programs: WebGLProgram[] = [];
+  private readonly computePrograms: WebGLProgram[] = [];
+  private readonly airPrograms: WebGLProgram[] = [];
   private readonly shaders: WebGLShader[] = [];
   private readonly vao: WebGLVertexArrayObject;
   private readonly staging: WebGLBuffer;
@@ -20,20 +24,25 @@ export class WebGlAcoustics {
   private readonly textureWidth: number;
   private readonly historyRows: number;
   private readonly textureHeight: number;
+  private readonly compact;
   private completed: number;
   private side = 0;
   private busy = false;
   private failure: string | undefined;
   private disposed = false;
+  private sourceWorkspace: SourceWorkspace | undefined;
   private presentation: WebGLProgram | undefined;
   private readonly onLost = (event: Event) => { event.preventDefault(); this.failure = 'Acoustic WebGL context lost.'; };
-  constructor(readonly canvas: HTMLCanvasElement, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[] = [], readonly temporal = false) {
+  constructor(readonly canvas: HTMLCanvasElement, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[] = [], readonly temporal = false, readonly partition = false, compactRequested = false) {
     const cpu = CpuAcoustics.restore(snapshot); this.initial = cpu.snapshot(); this.completed = snapshot.step;
     if (sensors.length > 16) throw new Error('Too many acoustic sensors.');
     for (const sensor of sensors) cpu.sample(sensor.x, sensor.y);
     this.sensors = sensors.map((point) => ({ ...point }));
     const { width, height, components } = snapshot.config;
-    this.textureWidth = width * components; this.historyRows = Math.ceil(14 * sensors.length / this.textureWidth); this.textureHeight = height + this.historyRows;
+    this.compact = compactHaloLayout(snapshot.config);
+    this.compact.enabled &&= compactRequested;
+    if (this.compact.enabled && partition) throw new Error('Compact halo and partitioned draws cannot be combined.');
+    this.textureWidth = width * components; this.historyRows = Math.ceil(14 * sensors.length * components * 4 / this.textureWidth); this.textureHeight = height + this.historyRows;
     canvas.width = this.textureWidth; canvas.height = this.textureHeight;
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false });
     if (!gl) throw new Error('WebGL2 unavailable.'); this.gl = gl;
@@ -47,21 +56,34 @@ export class WebGlAcoustics {
         const i = c * width * height + y * width + x, j = y * this.textureWidth + c * width + x;
         state.set([snapshot.state.p[i]!, snapshot.state.vx[i]!, snapshot.state.vy[i]!, snapshot.state.px[i]!], j * 4); py[j] = snapshot.state.py[i]!;
       }
+      if (this.compact.enabled) {
+        for (let c = 0; c < components; c++) for (let i = 0; i < width * height; i++) {
+          if (this.compact.haloIndex(i) < 0) state[(Math.floor(i / width) * this.textureWidth + c * width + i % width) * 4 + 3] = 0;
+        }
+        for (let c = 0; c < components; c++) for (let h = 0; h < this.compact.haloCells; h++) {
+          const proxy = this.compact.proxy(h), cell = this.compact.cell(h);
+          state[(Math.floor(proxy / width) * this.textureWidth + c * width + proxy % width) * 4 + 3] = snapshot.state.py[c * width * height + cell]!;
+        }
+      }
       for (let side = 0; side < 2; side++) {
-        const pair: [WebGLTexture, WebGLTexture] = [this.texture(this.textureWidth, this.textureHeight, gl.RGBA32F, gl.RGBA, gl.FLOAT, state), this.texture(this.textureWidth, this.textureHeight, gl.R32F, gl.RED, gl.FLOAT, py)];
+        const pair: [WebGLTexture, WebGLTexture] = [this.texture(this.textureWidth, this.textureHeight, gl.RGBA32F, gl.RGBA, gl.FLOAT, state),
+          this.compact.enabled ? this.texture(1, 1, gl.R32F, gl.RED, gl.FLOAT, new Float32Array(1)) : this.texture(this.textureWidth, this.textureHeight, gl.R32F, gl.RED, gl.FLOAT, py)];
         this.states.push(pair); const fbo = gl.createFramebuffer()!; this.framebuffers.push(fbo); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-        pair.forEach((texture, index) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + index, gl.TEXTURE_2D, texture, 0));
-        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+        pair.forEach((texture, index) => { if (!this.compact.enabled || index === 0) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + index, gl.TEXTURE_2D, texture, 0); });
+        gl.drawBuffers(this.compact.enabled ? [gl.COLOR_ATTACHMENT0] : [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Incomplete acoustic float framebuffer.');
       }
       const table = gpuCoefficients(snapshot.config, snapshot.materials), rows = Math.ceil(table.data.length / (256 * 4));
       const data = new Float32Array(rows * 256 * 4); data.set(table.data);
       if (rows > Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) throw new Error('Acoustic coefficient table exceeds texture limits.');
       this.fixed.push(this.texture(256, rows, gl.RGBA32F, gl.RGBA, gl.FLOAT, data),
-        this.texture(width, height, gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, table.indices),
+        this.texture(width, height, gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, table.temporalIndices),
         this.texture(width, height, gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, new Uint32Array(width * height)),
         this.texture(256, 9, gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT, new Uint32Array(256 * 9 * 4)));
-      for (const count of (temporal ? [1, 2] : [1]) as (1 | 2)[]) this.programs.push(this.program(count));
+      for (const count of (temporal ? [1, 2] : [1]) as (1 | 2)[]) {
+        const main = this.program(count); this.programs.push(main); this.computePrograms.push(main);
+        if (partition) { const air = this.program(count, true); this.programs.push(air); this.airPrograms.push(air); }
+      }
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.staging); gl.bufferData(gl.PIXEL_PACK_BUFFER, Math.max(16, this.historyRows * this.textureWidth * 16), gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       this.check();
     } catch (error) { this.destroy(); throw error; }
@@ -72,14 +94,14 @@ export class WebGlAcoustics {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data); return texture;
   }
-  private program(steps: 1 | 2) {
+  private program(steps: 1 | 2, air = false) {
     const gl = this.gl, program = gl.createProgram()!;
     const compile = (kind: number, source: string) => {
       const shader = gl.createShader(kind)!; this.shaders.push(shader); gl.shaderSource(shader, source); gl.compileShader(shader);
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Acoustic shader compilation failed.'); return shader;
     };
     try {
-      gl.attachShader(program, compile(gl.VERTEX_SHADER, acousticVertex)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, acousticFragment(this.initial.config, steps))); gl.linkProgram(program);
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, acousticVertex)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, air ? airFragment(this.initial.config, steps) : acousticFragment(this.initial.config, steps, this.compact.enabled, this.partition))); gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Acoustic shader link failed.');
       gl.useProgram(program);
       ['state', 'splitY', 'coefficients', 'indices', 'heads', 'sources'].forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
@@ -129,21 +151,27 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+i
   async advance(steps: readonly (readonly SourceIncrement[])[]): Promise<SensorBlock> {
     this.ready();
     if (!Number.isSafeInteger(this.completed + steps.length)) throw new Error('Acoustic step overflow.');
-    const packed = gpuSources(this.initial.config, this.initial.materials, steps), firstStep = this.completed + 1;
+    const packed = gpuSources(this.initial.config, this.initial.materials, steps, this.sourceWorkspace), firstStep = this.completed + 1; this.sourceWorkspace = packed.workspace;
     this.busy = true;
     const gl = this.gl, { width, height } = this.initial.config;
     try {
-      gl.bindTexture(gl.TEXTURE_2D, this.fixed[2]!); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RED_INTEGER, gl.UNSIGNED_INT, packed.heads);
-      const records = new Uint32Array(256 * 9 * 4); records.set(packed.words);
-      gl.bindTexture(gl.TEXTURE_2D, this.fixed[3]!); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 9, gl.RGBA_INTEGER, gl.UNSIGNED_INT, records);
+      gl.bindTexture(gl.TEXTURE_2D, this.fixed[2]!);
+      for (const update of packed.updates) gl.texSubImage2D(gl.TEXTURE_2D, 0, update.cell % width, Math.floor(update.cell / width), 1, 1, gl.RED_INTEGER, gl.UNSIGNED_INT, new Uint32Array([update.head]));
+      const rows = Math.ceil(packed.words.length / (256 * 4)), records = new Uint32Array(256 * rows * 4); records.set(packed.words);
+      gl.bindTexture(gl.TEXTURE_2D, this.fixed[3]!); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, records);
       gl.bindVertexArray(this.vao); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DITHER);
       gl.viewport(0, 0, this.textureWidth, this.textureHeight);
       for (let step = 0; step < steps.length;) {
-        const count = this.temporal && step + 1 < steps.length ? 2 : 1, program = this.programs[count - 1]!;
+        const count = this.temporal && step + 1 < steps.length ? 2 : 1, program = this.computePrograms[count - 1]!;
         gl.useProgram(program); gl.uniform1i(gl.getUniformLocation(program, 'step'), step);
         [...this.states[this.side]!, ...this.fixed].forEach((texture, unit) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texture); });
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[1 - this.side]!); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-        gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        const attachments = this.compact.enabled ? [gl.COLOR_ATTACHMENT0] : [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[1 - this.side]!); gl.drawBuffers(attachments);
+        gl.invalidateFramebuffer(gl.FRAMEBUFFER, attachments); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (this.partition) {
+          const air = this.airPrograms[count - 1]!; gl.useProgram(air); gl.uniform1i(gl.getUniformLocation(air, 'step'), step);
+          gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
         this.side = 1 - this.side; step += count;
       }
       if (this.sensors.length) {
@@ -155,11 +183,11 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+i
         gl.useProgram(this.presentation); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.states[this.side]![0]); gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       await this.complete();
-      const pressure = new Float32Array(steps.length * this.sensors.length);
+      let pressure = new Float32Array(steps.length * this.sensors.length);
       if (pressure.length) {
         const data = new Float32Array(this.textureWidth * this.historyRows * 4);
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.staging); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        for (let i = 0; i < pressure.length; i++) pressure[i] = data[i * 4]!;
+        pressure = gatherSensorCorners(data, steps.length, this.initial.config.components, this.sensors);
         if (pressure.some((value) => !Number.isFinite(value))) throw new Error('Nonfinite acoustic sensor.');
       }
       this.check(); this.completed += steps.length; return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
@@ -173,12 +201,21 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+i
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[this.side]!); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       const state = new Float32Array(this.textureWidth * height * 4), py = new Float32Array(state.length);
       gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, this.textureWidth, height, gl.RGBA, gl.FLOAT, state);
-      gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, this.textureWidth, height, gl.RGBA, gl.FLOAT, py); this.check();
+      if (!this.compact.enabled) { gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, this.textureWidth, height, gl.RGBA, gl.FLOAT, py); } this.check();
       const result = CpuAcoustics.restore(this.initial).snapshot(); result.step = this.completed;
       for (let c = 0; c < components; c++) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         const i = c * width * height + y * width + x, j = y * this.textureWidth + c * width + x;
         result.state.p[i] = state[j * 4]!; result.state.vx[i] = state[j * 4 + 1]!; result.state.vy[i] = state[j * 4 + 2]!;
-        result.state.px[i] = state[j * 4 + 3]!; result.state.py[i] = py[j * 4]!;
+        if (!this.compact.enabled) {
+          if ((this.initial.config.haloLoss ?? 120) > 0 && this.compact.haloIndex(y * width + x) >= 0) { result.state.px[i] = state[j * 4 + 3]!; result.state.py[i] = py[j * 4]!; }
+        }
+        else {
+          const h = this.compact.haloIndex(y * width + x);
+          if (h >= 0) {
+            const proxy = this.compact.proxy(h), address = Math.floor(proxy / width) * this.textureWidth + c * width + proxy % width;
+            result.state.px[i] = state[j * 4 + 3]!; result.state.py[i] = state[address * 4 + 3]!;
+          }
+        }
       }
       for (const name of ['p', 'vx', 'vy', 'px', 'py'] as const) if (result.state[name].some((value) => !Number.isFinite(value))) throw new Error('Nonfinite acoustic GPU state.');
       return result;

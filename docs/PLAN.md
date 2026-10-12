@@ -168,7 +168,7 @@ Exit: every section 9.1 gate passes. No gameplay until this is true.
 
 ### M2 — GPU and platform feasibility
 
-- [ ] M2.1 Implement WebGPU pressure/velocity, materials, sources and absorbing halo using the same solver contract.
+- [x] M2.1 Implement WebGPU pressure/velocity, materials, sources and absorbing halo using the same solver contract.
 - [ ] M2.2 Pass the unchanged 1,000-step WebGPU parity gate on available PC and real phone WebGPU paths; investigate spatial error, coefficient order and arithmetic differences instead of relaxing tolerance. Record missing hardware/backend evidence explicitly.
 - [ ] M2.3 Implement WebGL2 float ping-pong passes and pass its independent parity gate on available PC and real phone fallback paths. Cover material edits, cavities and absorption in supplementary cases.
 - [ ] M2.4 Add all attribution channels and substep probe history. Implement pooled asynchronous staging/PBO readback and fixed-tick consumption; test late, reordered and missing packets.

@@ -8,7 +8,7 @@ Both APIs use the CPU's pre-rounded passive-material/halo coefficients, ordered 
 
 `src/acoustics/gpu/` contains shared coefficient interning and ordered sparse source chains. Coincident additions retain their individual order and Float32 rounding. WebGPU uses one fused dependency stencil per substep and stores px/py only in the absorbing halo. WebGL2 uses Float32 p/vx/vy/px and py textures; its working baseline performs one original update per draw. The larger WebGL state footprint remains an optimization concern. Both paths use bounded one-batch submission, pooled asynchronous sensor readback, real completion and full checkpoint readback. Geometry edits currently restore/modify/re-upload a checkpoint, which is correct but stalls; it is not the final live-edit performance path.
 
-Sensors are evaluated from the updated physical field at every substep. WebGPU writes a small step-major history buffer. WebGL stores that history in extra atlas rows and reads it through a pooled pixel-pack buffer. Source and halo arithmetic remain active at intermediate steps. Full-state snapshots validate finite values. Context/device loss stops further updates rather than pretending progress; checkpoint recovery integration remains unfinished.
+Sensors record updated corner pressures from every source component at every substep. WebGPU uses a step-major history buffer; WebGL stores the same data in extra atlas rows and reads it through a pooled pixel-pack buffer. The host reconstructs the reference Float32 component sum and bilinear sample without time interpolation. Source and halo arithmetic remain active at intermediate steps. Full-state snapshots validate finite values. Context/device loss stops further updates rather than pretending progress; checkpoint recovery integration remains unfinished.
 
 ## Reproduction
 
@@ -43,3 +43,38 @@ pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=full --device=Samsung
 ```
 
 One phone at a time. Full mode forces three source classes, checks the acoustic build manifest and uses actual canvas presentation. Standard mode retains three trials of 10 seconds warm-up plus 60 seconds measurement. Check each `solverBudgetMet`, all parity scenes, source identity, visibility and `cleanup.confirmed`. The historical bare-fixture phone passes do not validate this new workload. No new hardware result has been recorded at this document revision.
+
+
+## First full-solver phone observations and next optimization
+
+After preserving four failed provider attempts, isolated an Appium return-envelope failure: returning progress objects directly could produce HTTP 500, while retrieving the benchmark payload sometimes still worked. Encoding browser return values as JSON strings and parsing them in the host fixed controlled runs on **both** phones. Request phase/command diagnostics and sanitized provider stacks are now retained. The timing/solver code was unchanged by this transport fix. All owned sessions from these attempts were deleted successfully.
+
+Short, non-qualifying full-workload observations (`iphone-full-json-envelope.json`, `android-full-json-envelope.json`):
+
+| Actual device/backend | Completed batches/s | Completion p95 | Maximum state error / fixed CPU peak |
+| --- | ---: | ---: | ---: |
+| iPhone 15 / Safari / Apple WebGPU | 56.024 | 20 ms | 0.0000128150 |
+| Galaxy S23 FE / Chrome / Xclipse 920 WebGL2 | 25.530 | 42.8 ms | 0.0000128150 |
+
+Both passed all three physical 1,000-step parity scenes and actual canvas presentation, with matching build manifests and nonzero finite final fields. Neither met the unchanged budget. These runs had only one second warm-up and two seconds measurement; they are optimization diagnostics, not sustained qualification. The full source/asset hashes in each report identify the development tree separately from the committed baseline.
+
+The next candidate marks an air specialization only when every coefficient in the complete incoming staggered stencil exactly equals its lossless-air value. Material boundaries, damping, the halo and rigid edges retain the general update. This removes redundant coefficient lookups and multiplications by one without changing arithmetic or sources. A unit check verifies the complete stencil conditions, and the GPU corpus remains the acceptance check.
+
+WebGL sensor history now stores actual per-component pressure at each of the four bilinear corners **for every acoustic substep**. After one frame readback, the host performs the CPU reference's exact Float32 component sum and spatial interpolation order. There is no interpolation in time and no omitted sample. This avoids duplicating twelve physical stencils inside each sensor shader invocation, reducing compiled shader complexity. A direct corner-history/CPU test covers rounding and boundary clamping. The two-step stencil now reuses five first-step cells explicitly. The previously timing-out temporal candidate subsequently completed all three local 1,000-step scenes with zero state/sensor error; it remains opt-in pending phone measurements.
+
+`npm run acoustic:build` and `npm run test:gpu` now produce a two-entry R1/R2 numerical ledger; the cumulative verifier imports it. WebGPU local validation explicitly uses offscreen rendering, while phone runs always use actual canvas rendering. This does not close R3 or phone gameplay acceptance.
+
+
+### Further diagnostic candidates
+
+Sparse source heads now reuse their storage and upload only changed locations, including clearing moved/stopped sources. Both APIs record corner pressures and reconstruct samples with the same Float32 sum/interpolation. Unit tests cover moving/removal updates and both scalar/RGBA readback layouts. The parity corpus now also moves coincident sources and switches the halo source on/off, so stale source heads cannot be hidden by a stationary fixture.
+
+The iPhone diagnostic improved to **62.438 batches/s**, but **18 ms p95** still fails the unchanged latency limit (`iphone-full-pooled-corners.json`). The air-only specialization by itself did not improve its earlier short result. Generic temporal WebGL measured 24.799 batches/s / 45.2 ms p95; a compact halo layout using unused interior texture lanes was slower still. That compact representation passes numerical tests but is **disabled by default**, with its reports retained. Do not select it merely because it saves memory.
+
+A further WebGL candidate uses separate air and general-material draws, with masks derived from the complete one/two-step coefficient dependency stencil. Every output cell is covered exactly once, and every original source and sensor substep remains present. Both ordinary and temporal paths pass local parity, including moving/stopped sources. Immutable, unused interior split-memory values are restored from the checkpoint; only halo split memory evolves physically. The short partitioned Android run with the phone rendering tier still failed: 23.956 batches/s / 46.1 ms p95. This is not an accepted performance improvement.
+
+Rendering-only tiers are explicit: `--quality=desktop` keeps 1920 x 1080; `--quality=phone` draws 540 x 960 in portrait or 960 x 540 in landscape. Only the output pixel count changes; field dimensions, coefficients, source classes, timestep, sensors and gameplay requirements remain identical. The report records the tier, render dimensions, viewport and pixel ratio. This implements the planned rendering-quality control, not permission to reduce phone physics or the 60 fps target. Default benchmark quality remains desktop for comparison with existing reports.
+
+All cited runs are short diagnostics. Neither phone has yet passed sustained full-solver qualification. No gameplay milestone or full-release gate is declared complete.
+
+The ordinary single-step path remains the default. Use `--kernel=partitioned` only to reproduce the separate-air temporal experiment; it is opt-in because it did not improve measured Android throughput. `--kernel=temporal` selects generic two-step fusion. Compact halo storage is also disabled by default. Current local validation includes 94 unit tests, plus all moving-source GPU parity scenes.

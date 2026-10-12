@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
 import { coefficients } from '../../src/acoustics/materials';
-import { gpuCoefficients, gpuLayout, gpuSources } from '../../src/acoustics/gpu/layout';
+import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuLayout, gpuSources } from '../../src/acoustics/gpu/layout';
+import { COURANT } from '../../src/acoustics/config';
 
 describe('production GPU data contract', () => {
   it('packs compact halo corners without overlaps and preserves all five fields', () => {
@@ -30,5 +31,66 @@ describe('production GPU data contract', () => {
     expect(chain).toEqual([[0, 2, 1], [0, 0, 2], [1, 2, 4]]);
     ids[5] = 1; expect(() => gpuSources(config, ids, steps)).toThrow();
     expect(() => gpuSources(config, ids, [])).toThrow();
+  });
+  it('specializes only cells whose complete incoming stencil is exactly lossless air', () => {
+    const config = { width: 32, height: 24, halo: 4, components: 3 as const };
+    const ids = new Uint8Array(32 * 24); ids[12 * 32 + 16] = 1; ids[12 * 32 + 18] = 3;
+    const cpu = coefficients(config, ids), gpu = gpuCoefficients(config, ids);
+    expect(gpu.fastIndices.some((value) => value >= 0x80000000)).toBe(true);
+    expect(gpu.fastIndices.some((value) => value < 0x80000000)).toBe(true);
+    for (let i = 0; i < ids.length; i++) {
+      expect(gpu.fastIndices[i]! & 0x7fffffff).toBe(gpu.indices[i]);
+      if ((gpu.temporalIndices[i]! & 0x40000000) !== 0) {
+        for (const j of [i, i - 1, i + 1, i - 32, i + 32]) expect(gpu.fastIndices[j]! >= 0x80000000).toBe(true);
+      }
+      if (gpu.fastIndices[i]! < 0x80000000) continue;
+      expect(cpu.split[i]).toBe(0); expect(cpu.solid[i]).toBe(0); expect(cpu.ap[i]).toBe(1); expect(cpu.bp[i]).toBe(COURANT);
+      for (const j of [i, i - 1]) { expect(cpu.ax[j]).toBe(1); expect(cpu.bx[j]).toBe(COURANT); }
+      for (const j of [i, i - 32]) { expect(cpu.ay[j]).toBe(1); expect(cpu.by[j]).toBe(COURANT); }
+    }
+  });
+  it('maps each compact split to a distinct unused interior lane and falls back when it cannot fit', () => {
+    for (const config of [{ width: 704, height: 576, halo: 32 }, { width: 40, height: 32, halo: 4 }, { width: 9, height: 7, halo: 0 }]) {
+      const layout = compactHaloLayout({ ...config, components: 3 });
+      expect(layout.enabled).toBe(true);
+      const used = new Set<number>();
+      for (let h = 0; h < layout.haloCells; h++) {
+        expect(layout.haloIndex(layout.cell(h))).toBe(h);
+        expect(layout.haloIndex(layout.proxy(h))).toBe(-1);
+        used.add(layout.proxy(h));
+      }
+      expect(used.size).toBe(layout.haloCells);
+    }
+    expect(compactHaloLayout({ width: 12, height: 12, halo: 5, components: 3 }).enabled).toBe(false);
+  });
+  it('updates only changed sparse heads and clears moved or removed sources', () => {
+    const config = { width: 8, height: 8, components: 3 as const }, ids = new Uint8Array(64);
+    const first = gpuSources(config, ids, [[{ cell: 10, component: 0, value: 1 }]]);
+    expect(first.updates).toEqual([{ cell: 10, head: 1 }]);
+    const same = gpuSources(config, ids, [[{ cell: 10, component: 1, value: 2 }]], first.workspace);
+    expect(same.updates).toEqual([]); expect(same.heads).toBe(first.heads);
+    const moved = gpuSources(config, ids, [[{ cell: 20, component: 1, value: 2 }]], same.workspace);
+    expect(moved.updates).toEqual([{ cell: 10, head: 0 }, { cell: 20, head: 1 }]);
+    const stopped = gpuSources(config, ids, [[]], moved.workspace);
+    expect(stopped.updates).toEqual([{ cell: 20, head: 0 }]); expect(stopped.heads.some(Boolean)).toBe(false);
+  });
+  it('reconstructs actual substep corner data with the CPU sum and rounding order', () => {
+    const cpu = new CpuAcoustics({ width: 8, height: 8, components: 3 });
+    const sensors = [{ x: 3.375, y: 2.625 }, { x: 7, y: 7 }];
+    const history = new Float32Array(2 * sensors.length * 3 * 4 * 4), expected: number[] = [];
+    for (let step = 0; step < 2; step++) {
+      for (let i = 0; i < cpu.state.p.length; i++) cpu.state.p[i] = Math.sin(i * 0.4 + step) * 100;
+      sensors.forEach((point, s) => {
+        expected.push(cpu.sample(point.x, point.y));
+        for (let c = 0; c < 3; c++) for (let k = 0; k < 4; k++) {
+          const x = Math.min(7, Math.floor(point.x) + k % 2), y = Math.min(7, Math.floor(point.y) + Math.floor(k / 2));
+          history[(((step * sensors.length + s) * 3 + c) * 4 + k) * 4] = cpu.state.p[c * 64 + y * 8 + x]!;
+        }
+      });
+    }
+    expect(Array.from(gatherSensorCorners(history, 2, 3, sensors))).toEqual(expected);
+    expect(Array.from(gatherSensorCorners(history.filter((_, i) => i % 4 === 0), 2, 3, sensors, 1))).toEqual(expected);
+    expect(() => gatherSensorCorners(history.subarray(0, 2), 2, 3, sensors)).toThrow();
+    history[0] = NaN; expect(() => gatherSensorCorners(history, 2, 3, sensors)).toThrow();
   });
 });

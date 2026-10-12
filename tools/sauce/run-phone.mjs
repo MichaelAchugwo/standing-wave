@@ -1,5 +1,5 @@
 // Standalone W3C/Appium runner. Credentials and session IDs remain in memory only.
-/* global window, document, location, navigator, AbortController, AbortSignal, fetch, Response */
+/* global window, document, location, navigator, AbortController, AbortSignal, fetch, Response, setTimeout */
 import process from 'node:process';
 import console from 'node:console';
 import { Buffer } from 'node:buffer';
@@ -45,7 +45,7 @@ function safeObject(value) {
 function log(value) { console.log(JSON.stringify(safeObject(value))); }
 function parseArgs() {
   const result = {};
-  const known = new Set(['device', 'platform', 'standard', 'quick', 'components', 'backends', 'kernel', 'out', 'manifest', 'delivery', 'workload']);
+  const known = new Set(['device', 'platform', 'standard', 'quick', 'components', 'backends', 'kernel', 'out', 'manifest', 'delivery', 'workload', 'quality']);
   for (let index = 2; index < process.argv.length; index++) {
     const argument = process.argv[index];
     if (!argument.startsWith('--')) throw new Error('Use named --device, --components, --backends and --out arguments.');
@@ -80,15 +80,24 @@ async function request(url, method, body, timeoutMs = 45_000, cleanup = false) {
   catch { throw new Error(`Sauce returned a non-JSON response (HTTP ${response.status}).`); }
   if (!response.ok || payload.value?.error) {
     const message = payload.value?.message ?? payload.message ?? `HTTP ${response.status}`;
+    if (finalReport && payload.value?.stacktrace) finalReport.providerErrorStack = redact(payload.value.stacktrace).slice(0, 8000);
     throw new Error(`Sauce command failed (HTTP ${response.status}): ${redact(message).slice(0, 1000)}`);
   }
   return payload;
 }
 async function command(method, path, body, timeoutMs) {
   if (!ownedSession) throw new Error('No owned WebDriver session is available.');
-  return (await request(`${endpoint}/session/${encodeURIComponent(ownedSession)}${path}`, method, body, timeoutMs)).value;
+  if (finalReport) finalReport.lastCommand = { method, path };
+  try { return (await request(`${endpoint}/session/${encodeURIComponent(ownedSession)}${path}`, method, body, timeoutMs)).value; }
+  catch (error) { throw new Error(`${method} ${path}: ${errorText(error)}`, { cause: error }); }
 }
-function execute(fn, args = []) { return command('POST', '/execute/sync', { script: `return (${fn.toString()}).apply(null, arguments);`, args }); }
+async function execute(fn, args = []) {
+  // Keep application keys such as status/error out of Appium's legacy response envelope.
+  const value = await command('POST', '/execute/sync', { script: `return JSON.stringify((${fn.toString()}).apply(null, arguments));`, args });
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') throw new Error('WebDriver did not return the serialized application payload.');
+  return JSON.parse(value);
+}
 function identity(capabilities) {
   const allowed = ['platformName', 'platformVersion', 'appium:platformVersion', 'browserName', 'browserVersion',
     'deviceModel', 'appium:deviceModel', 'deviceManufacturer', 'appiumVersion',
@@ -132,15 +141,16 @@ try {
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
     || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
   const kernel = String(args.kernel ?? (workload === 'full' ? 'fused' : 'baseline'));
-  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed'].includes(kernel)) throw new Error('Invalid kernel selection.');
-  const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device };
+  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed', ...(workload === 'full' ? ['partitioned'] : [])].includes(kernel)) throw new Error('Invalid kernel selection.');
+  if (args.quality && (workload !== 'full' || !['desktop', 'phone'].includes(args.quality))) throw new Error('Rendering tiers apply only to the full solver: --quality=desktop|phone.');
+  const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device, ...(args.quality ? { quality: args.quality } : {}) };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
   const manifestPath = resolve(args.manifest ?? (workload === 'full' ? 'artifacts/acoustic-lab-build/build-info.json' : 'artifacts/perf-preflight/dist/build-info.json'));
   const expected = JSON.parse(await readFile(manifestPath, 'utf8'));
   const build = await verifiedBuild(process.cwd(), dirname(manifestPath));
   if ((expected.source?.kind === 'acoustic-lab') !== (workload === 'full')) throw new Error('Build provenance does not match selected workload.');
-  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal'].includes(kernel))) throw new Error('Full solver requires three components and fused, packed or experimental temporal kernel.');
+  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
   const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   if (expected.schemaVersion !== 1 || expected.assetFingerprint !== hash(expected.assets) || expected.source?.fingerprint !== hash(expected.source?.files)) throw new Error('Expected benchmark manifest is invalid; rebuild the benchmark.');
   finalReport = { schemaVersion: 1, kind: `sauce-real-phone-${workload}-solver`, startedAt: startedAt.toISOString(),
@@ -202,14 +212,17 @@ try {
   } while (Date.now() < readinessDeadline);
   finalReport.page = page;
   if (!page?.secureContext || page.origin !== new URL(benchmarkUrl).origin || !page.hasBenchmark || page.visibility !== 'visible') throw new Error('The trusted HTTPS benchmark is not ready, visible, or in a secure context.');
+  finalReport.phase = 'starting-workload';
+  log({ status: 'starting-workload', device: args.device, workload });
   await execute((runOptions) => {
     window.__standingWavePhoneRun = { done: false };
-    Promise.resolve().then(() => window.runPreflight(runOptions)).then((result) => {
+    setTimeout(() => { Promise.resolve().then(() => window.runPreflight(runOptions)).then((result) => {
       window.__standingWavePhoneRun.result = result; window.__standingWavePhoneRun.done = true;
-    }, (error) => { window.__standingWavePhoneRun.error = String(error); window.__standingWavePhoneRun.done = true; });
+    }, (error) => { window.__standingWavePhoneRun.error = String(error); window.__standingWavePhoneRun.done = true; }); }, 1000);
     return { started: true };
   }, [options]);
   finalReport.status = 'running';
+  finalReport.phase = 'polling-workload';
   while (true) {
     const progress = await execute(() => ({ done: window.__standingWavePhoneRun?.done === true,
       error: window.__standingWavePhoneRun?.error ?? null, readyState: document.readyState,

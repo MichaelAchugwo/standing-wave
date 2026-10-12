@@ -114,3 +114,6 @@ The production CPU ledger now runs through `npm run test:physics` and is importe
 
 
 Clean M1 verification at `bebdfdc` passed all six actual CPU physics gates plus foundations. Reproduction remains `npm run verify -- --milestone=M1` on a separate clean checkout after `npm ci`. The full physics suite took several minutes on this VPS; later GPU/campaign gates remain explicitly incomplete. The runner now includes all six fixtures and supplementary physical cavity checks; see PHYSICS.md for numeric results and metrology history. Generated plots can be reproduced with `python tools/physics/plot.py <physics-report.json>` (matplotlib and its dependencies required).
+
+
+The cumulative verifier now also builds the production acoustic lab and runs `npm run test:gpu`, importing R1/R2 after checking a unique complete ledger. Each API must pass the same three 1,000-step physical scenes, every-substep sensors, finite state and browser-error checks. Local WebGPU draws into an explicitly labeled offscreen GPU texture because actual software canvas presentation fails on this Windows host. Actual phone canvas parity is recorded separately in FULL_SOLVER.md. Software numerical parity cannot establish R3, a physical-phone performance pass, checkpoint recovery, or gameplay acceptance.
