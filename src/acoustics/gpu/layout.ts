@@ -66,6 +66,34 @@ export function gpuPackedLayout(config: AcousticConfig) {
     } };
 }
 
+/** Four RGBA targets carry all fifteen floats at one spatial pixel. RGB lanes
+ * hold independent source classes; pressure/velocity alpha carries halo px. */
+export function vectorTextureLayout(config: AcousticConfig, textureHeight = config.height) {
+  if (config.components !== 3 || textureHeight < config.height) throw new Error('Invalid vector texture layout.');
+  const cells = config.width * config.height, planeSize = config.width * textureHeight * 4, base = gpuLayout(config);
+  return {
+    pack(state: AcousticState) {
+      const planes = Array.from({ length: 4 }, () => new Float32Array(planeSize));
+      for (let i = 0; i < cells; i++) for (let c = 0; c < 3; c++) {
+        const j = c * cells + i;
+        planes[0]![i * 4 + c] = state.p[j]!; planes[1]![i * 4 + c] = state.vx[j]!; planes[2]![i * 4 + c] = state.vy[j]!;
+        planes[c]![i * 4 + 3] = state.px[j]!; planes[3]![i * 4 + c] = state.py[j]!;
+      }
+      return planes;
+    },
+    unpack(planes: Float32Array[], initial: AcousticState): AcousticState {
+      if (planes.length !== 4 || planes.some((plane) => plane.length < cells * 4)) throw new Error('Truncated vector texture state.');
+      const state = { p: new Float32Array(cells * 3), vx: new Float32Array(cells * 3), vy: new Float32Array(cells * 3), px: initial.px.slice(), py: initial.py.slice() };
+      for (let i = 0; i < cells; i++) for (let c = 0; c < 3; c++) {
+        const j = c * cells + i;
+        state.p[j] = planes[0]![i * 4 + c]!; state.vx[j] = planes[1]![i * 4 + c]!; state.vy[j] = planes[2]![i * 4 + c]!;
+        if (base.haloIndex(i) >= 0 && (config.haloLoss ?? 120) > 0) { state.px[j] = planes[c]![i * 4 + 3]!; state.py[j] = planes[3]![i * 4 + c]!; }
+      }
+      return state;
+    },
+  };
+}
+
 /** Unused fourth lanes in interior p/v texels hold the halo's second split.
  * No physical cell or pressure component is removed. */
 export function compactHaloLayout(config: AcousticConfig) {

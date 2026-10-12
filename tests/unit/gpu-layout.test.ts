@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
 import { coefficients } from '../../src/acoustics/materials';
-import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuLayout, gpuPackedLayout, gpuSources } from '../../src/acoustics/gpu/layout';
+import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuLayout, gpuPackedLayout, gpuSources, vectorTextureLayout } from '../../src/acoustics/gpu/layout';
 import { COURANT } from '../../src/acoustics/config';
 import { coefficientRegions, splitSourceRegions } from '../../src/acoustics/gpu/regions';
 
 describe('production GPU data contract', () => {
+  it('preserves all attribution fields in vector lanes and excludes sensor padding', () => {
+    for (const haloLoss of [0, 120]) {
+      const cpu = new CpuAcoustics({ width: 19, height: 13, halo: 4, haloLoss, components: 3 });
+      for (const [k, field] of Object.values(cpu.state).entries()) for (let i = 0; i < field.length; i++) field[i] = (k + 1) * 10000 + i;
+      const layout = vectorTextureLayout(cpu.config, 18), planes = layout.pack(cpu.state);
+      expect(layout.unpack(planes, cpu.state)).toEqual(cpu.state);
+      for (const plane of planes) plane.fill(NaN, 19 * 13 * 4);
+      expect(layout.unpack(planes, cpu.state)).toEqual(cpu.state);
+      expect(() => layout.unpack(planes.slice(0, 3), cpu.state)).toThrow();
+    }
+  });
   it('restores inactive halo auxiliaries when packed shaders omit damping updates', () => {
     const solver = new CpuAcoustics({ width: 19, height: 13, halo: 4, components: 3, haloLoss: 0 });
     solver.state.px.fill(0.25); solver.state.py.fill(-0.5);

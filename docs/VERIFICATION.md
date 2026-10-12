@@ -129,3 +129,11 @@ WebGPU GPU timestamps are optional interval diagnostics. Retain pass start offse
 Phone sweeps run baseline bookends in one allocation and validate the exact ordered case inventory. Use them for controlled short comparisons, then individually qualify a successful candidate with standard sustained trials. Provider startup failures are unexecuted tests. Cleanup after an unknown creation outcome requires an exact unique owned-job match and terminal status plus an end timestamp; a populated end timestamp alone is insufficient.
 
 Latest clean cumulative run: `bbdef2df15b6f4aab0380a089404b4cee6f73448`, after `npm ci`, passed F1–F6, P1–P6, local R1/R2 and U1/U2; 103 unit/nine browser tests passed. M2 scope is incomplete for R3, and full release is incomplete. Report and checksum are in FULL_SOLVER.md. Do not describe exit 1 as a passing M2 run or the absent target-performance gate as skipped.
+
+## Player/room development — 2026-10-12
+
+The subsequent development revision passes lint, typecheck, 109 unit tests and ten browser tests. Every GPU parity run now also requires the ordinary player CPU/GPU comparison (56 ticks, 784 steps, 2,352 sensor samples); the original scenes and their tolerances remain unchanged. Both APIs pass locally and on physical iPhone; WebGL2 passes on physical Android. These finite comparisons establish the tested command-to-field integration, not finished gameplay or performance.
+
+`/room.html` is a small authored prototype, separate from the full-size benchmark. Its local browser test covers nested hosting, keyboard/mouse, concurrent emulated touch, cancellation and pause/resume. Physical input checks require actual trusted simultaneous touch plus movement/hum and separately inspect click trust. Initial iPhone automation failures are retained; native accessibility targeting corrected the driver's coordinate errors. Exact attempts and checksums are in [ROOM_PROTOTYPE.md](ROOM_PROTOTYPE.md). No phone lock, orientation, audio or full-game gate is promoted by these checks.
+
+Latest full-size results still fail the combined >=60 batches/s and p95 <=16.7 ms target. Vector packing experiments are opt-in and slower in Android comparisons. Raw reports remain ignored and independently fingerprinted; clean evidence above does not apply retroactively to dirty-tree development runs.

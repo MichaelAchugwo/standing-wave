@@ -1,0 +1,105 @@
+/* global window, document */
+import { setTimeout as sleep } from 'node:timers/promises';
+
+/** WebDriver clicks may be provider atoms; report their trust separately.
+ * Concurrent input requires actual trusted W3C touch events. */
+export async function checkRoom(command, execute, evidence, platform) {
+  const snapshot = () => execute(() => window.roomPrototype.snapshot());
+  const wait = async (predicate, label) => {
+    const deadline = Date.now() + 20000;
+    do { const state = await snapshot(); evidence.lastState = state; if (state.failure) throw new Error(state.failure); if (predicate(state)) return state; await sleep(250); } while (Date.now() < deadline);
+    throw new Error(`Room check timed out: ${label}`);
+  };
+  const click = async (selector) => {
+    if (platform === 'iOS') {
+      const label = await execute((selector) => {
+        const element = document.querySelector(selector);
+        element.scrollIntoView({ block: 'center' });
+        return element.textContent.trim();
+      }, [selector]);
+      const context = await command('GET', '/context');
+      await command('POST', '/context', { name: 'NATIVE_APP' });
+      try {
+        const element = await command('POST', '/element', { using: 'accessibility id', value: label });
+        const id = element['element-6066-11e4-a52e-4f735466cecf'] ?? element.ELEMENT;
+        if (!id) throw new Error('Missing native room control.');
+        await command('POST', `/element/${encodeURIComponent(id)}/click`, {});
+      } finally { await command('POST', '/context', { name: context }); }
+      return;
+    }
+    const element = await command('POST', '/element', { using: 'css selector', value: selector });
+    const id = element['element-6066-11e4-a52e-4f735466cecf'] ?? element.ELEMENT;
+    if (!id) throw new Error('Missing room control element.');
+    await command('POST', `/element/${encodeURIComponent(id)}/click`, {});
+  };
+  evidence.checks = [];
+  await click('#start');
+  const initial = await wait((s) => s.active && s.player.step > 0, 'initialization');
+  evidence.checks.push({ name: 'initialization', passed: true });
+  evidence.buildInfo = await execute(() => window.roomPrototype.buildInfo());
+  await click('#clap');
+  await wait((s) => s.measuredPeak > 0, 'clap reaches sensors');
+  evidence.checks.push({ name: 'clap-field-response', passed: true });
+  let points = await execute(() => {
+    document.querySelector('.controls').scrollIntoView({ block: 'center' });
+    return ['right', 'hum'].map((name) => { const r = document.querySelector(`[data-held="${name}"]`).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; });
+  });
+  evidence.cssPoints = points;
+  const webContext = platform === 'iOS' ? await command('GET', '/context') : undefined;
+  if (webContext) {
+    // Native accessibility rectangles already include Safari chrome and viewport
+    // scaling. Do not treat CSS viewport coordinates as native screen points.
+    await command('POST', '/context', { name: 'NATIVE_APP' });
+    try {
+      points = [];
+      evidence.nativeControls = [];
+      for (const label of ['Move right', 'Hum']) {
+        const element = await command('POST', '/element', { using: 'accessibility id', value: label });
+        const id = element['element-6066-11e4-a52e-4f735466cecf'] ?? element.ELEMENT;
+        if (!id) throw new Error(`Native control unavailable: ${label}`);
+        const rect = await command('GET', `/element/${encodeURIComponent(id)}/rect`);
+        evidence.nativeControls.push({ label, rect });
+        if (!(rect.width > 0 && rect.height > 0)) throw new Error('Invalid native control rectangle.');
+        points.push({ x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) });
+      }
+    } finally { await command('POST', '/context', { name: webContext }); }
+  }
+  evidence.actionPoints = points;
+  // Observe page state during the native action: providers need not retain a
+  // physical contact across separate HTTP commands.
+  await execute(() => {
+    window.__roomTouchObservations = [];
+    window.__roomTouchTimer = window.setInterval(() => { if (window.__roomTouchObservations.length < 100) window.__roomTouchObservations.push(window.roomPrototype.snapshot()); }, 50);
+  });
+  try {
+    if (webContext) await command('POST', '/context', { name: 'NATIVE_APP' });
+    await command('POST', '/actions', { actions: points.map((point, index) => ({ type: 'pointer', id: `room-touch-${index}`, parameters: { pointerType: 'touch' }, actions: [
+      { type: 'pointerMove', duration: 0, origin: 'viewport', ...point }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 1200 }, { type: 'pointerUp', button: 0 },
+    ] })) });
+    if (webContext) await command('POST', '/context', { name: webContext });
+    const observations = await execute(() => window.__roomTouchObservations);
+    evidence.touchObservations = observations;
+    const held = observations.find((s) => s.player.hum && s.player.x > initial.player.x + 0.02);
+    if (!held) throw new Error('Concurrent movement and hum were not observed during native touches.');
+    evidence.heldState = held;
+    const realTouches = held.inputEvents.filter((event) => event.type === 'pointerdown' && event.pointerType === 'touch' && event.trusted);
+    if (!['right', 'hum'].every((action) => realTouches.some((event) => event.action === action))) throw new Error('Provider did not deliver both trusted touch contacts.');
+    evidence.checks.push({ name: 'concurrent-trusted-touch', passed: true });
+  } finally {
+    try { await command('DELETE', '/actions'); }
+    finally { if (webContext) await command('POST', '/context', { name: webContext }); await execute(() => window.clearInterval(window.__roomTouchTimer)); }
+  }
+  await wait((s) => !s.player.hum && s.player.humGain === 0 && s.player.moveX === 0 && s.player.moveY === 0, 'release');
+  evidence.checks.push({ name: 'release-clears-held-controls', passed: true });
+  await click('#pause'); const paused = await wait((s) => !s.active && !s.inFlight, 'pause');
+  await sleep(500); if ((await snapshot()).player.step !== paused.player.step) throw new Error('Player advanced while paused.');
+  evidence.checks.push({ name: 'coherent-pause', passed: true });
+  await click('#pause'); await wait((s) => s.active && s.player.step > paused.player.step, 'resume');
+  evidence.checks.push({ name: 'resume', passed: true });
+  await click('#pause'); await wait((s) => !s.active && !s.inFlight, 'final pause');
+  const final = await snapshot();
+  evidence.trustedClicks = ['start', 'clap', 'pause'].every((action) => final.inputEvents.some((event) => event.type === 'click' && event.trusted && event.action === action));
+  if (!evidence.trustedClicks) throw new Error('Provider did not deliver trusted start/clap/pause clicks.');
+  evidence.passed = true;
+  evidence.scope = 'Small prototype input/physics integration only. No full-game, audio, lock/background or full-size performance acceptance.';
+}

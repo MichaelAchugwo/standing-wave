@@ -7,7 +7,7 @@ let source: SourceProvenance;
 
 export default defineConfig({
   base: './',
-  build: { target: 'es2022', rolldownOptions: { input: { index: resolve('index.html'), bench: resolve('bench.html') } } },
+  build: { target: 'es2022', rolldownOptions: { input: { index: resolve('index.html'), bench: resolve('bench.html'), room: resolve('room.html') } } },
   plugins: [{
     name: 'auditable-player-text',
     generateBundle() {

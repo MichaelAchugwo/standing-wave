@@ -10,7 +10,7 @@ const download = document.querySelector<HTMLButtonElement>('#export')!;
 const output = document.querySelector<HTMLPreElement>('#results')!;
 let report: Awaited<ReturnType<typeof runFullSolver>> | undefined;
 function kernels() {
-  const options = backend.value === 'webgpu' ? ['fused', 'narrow', 'packed'] : ['fused', 'temporal', 'partitioned', 'regions', 'regions-single', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions'];
+  const options = backend.value === 'webgpu' ? ['fused', 'narrow', 'packed'] : ['fused', 'temporal', 'partitioned', 'regions', 'regions-single', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'vector', 'vector-temporal'];
   kernel.replaceChildren(...options.map((value) => new Option(value === 'fused' ? 'Baseline full solver' : `${value} (experimental)`, value)));
 }
 kernels(); backend.addEventListener('change', kernels);

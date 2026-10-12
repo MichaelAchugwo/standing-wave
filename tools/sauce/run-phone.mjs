@@ -12,6 +12,7 @@ import { verifiedBuild } from '../perf-preflight/provenance.ts';
 import { manifestsMatch } from './manifest-equality.ts';
 import { fullKernelSequence } from '../acoustic-lab/kernels.ts';
 import { endedRdcJob } from './job-status.ts';
+import { checkRoom } from './room-check.mjs';
 
 const TUNNEL_URL = 'https://benchmark.standing-wave.test:8443/';
 const INLINE_ORIGIN = 'https://example.com/';
@@ -134,7 +135,8 @@ try {
   endpoint = `https://ondemand.${region}.saucelabs.com/wd/hub`;
   const standard = args.standard === true;
   const workload = args.workload ?? 'bare';
-  if (!['bare', 'full'].includes(workload)) throw new Error('Choose --workload=bare or --workload=full.');
+  if (!['bare', 'full', 'room'].includes(workload)) throw new Error('Choose --workload=bare|full|room.');
+  if (workload === 'room' && (standard || args.backends || args.kernel || args.quality || args.components || (args.delivery && args.delivery !== 'webdriver'))) throw new Error('Room checks use --quick and automatic graphics with direct WebDriver delivery.');
   const delivery = args.delivery ?? 'webdriver';
   if (!['webdriver', 'tunnel'].includes(delivery)) throw new Error('Choose --delivery=webdriver or --delivery=tunnel.');
   const benchmarkUrl = delivery === 'tunnel' ? TUNNEL_URL : INLINE_ORIGIN;
@@ -143,23 +145,25 @@ try {
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
     || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
   const kernel = String(args.kernel ?? (workload === 'full' ? 'fused' : 'baseline'));
-  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed', ...(workload === 'full' ? ['partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'sweep'] : [])].includes(kernel)) throw new Error('Invalid kernel selection.');
+  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed', ...(workload === 'full' ? ['partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'vector', 'vector-temporal', 'vector-sweep', 'sweep'] : [])].includes(kernel)) throw new Error('Invalid kernel selection.');
   if (args.quality && (workload !== 'full' || !['desktop', 'phone'].includes(args.quality))) throw new Error('Rendering tiers apply only to the full solver: --quality=desktop|phone.');
-  if (kernel === 'sweep' && standard) throw new Error('Sweeps require --quick.');
+  if (kernel.endsWith('sweep') && standard) throw new Error('Sweeps require --quick.');
+  if (kernel.startsWith('vector') && backends.some((backend) => backend !== 'webgl2')) throw new Error('Vector kernels require WebGL2.');
   const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device, ...(args.quality ? { quality: args.quality } : {}) };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
-  const manifestPath = resolve(args.manifest ?? (workload === 'full' ? 'artifacts/acoustic-lab-build/build-info.json' : 'artifacts/perf-preflight/dist/build-info.json'));
+  const manifestPath = resolve(args.manifest ?? (workload === 'room' ? 'artifacts/room-build/build-info.json' : workload === 'full' ? 'artifacts/acoustic-lab-build/build-info.json' : 'artifacts/perf-preflight/dist/build-info.json'));
   const expected = JSON.parse(await readFile(manifestPath, 'utf8'));
   const build = await verifiedBuild(process.cwd(), dirname(manifestPath));
-  if ((expected.source?.kind === 'acoustic-lab') !== (workload === 'full')) throw new Error('Build provenance does not match selected workload.');
-  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'sweep'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
+  if ((expected.source?.kind ?? 'bare') !== (workload === 'room' ? 'room-prototype' : workload === 'full' ? 'acoustic-lab' : 'bare')) throw new Error('Build provenance does not match selected workload.');
+  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'vector', 'vector-temporal', 'vector-sweep', 'sweep'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
   const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   if (expected.schemaVersion !== 1 || expected.assetFingerprint !== hash(expected.assets) || expected.source?.fingerprint !== hash(expected.source?.files)) throw new Error('Expected benchmark manifest is invalid; rebuild the benchmark.');
   finalReport = { schemaVersion: 1, kind: `sauce-real-phone-${workload}-solver`, startedAt: startedAt.toISOString(),
-    requested: { region, deviceId: args.device, mode: standard ? 'standard' : 'quick', ...options },
+    requested: { region, deviceId: args.device, mode: workload === 'room' ? 'controls' : standard ? 'standard' : 'quick', ...(workload === 'room' ? { backend: 'automatic' } : options) },
     benchmarkUrl, delivery, expectedBuild: { commit: expected.source.commit, sourceFingerprint: expected.source.fingerprint, assetFingerprint: expected.assetFingerprint },
     harnessSha256: createHash('sha256').update(await readFile(new URL(import.meta.url))).digest('hex'),
+    ...(workload === 'room' ? { roomHarnessSha256: createHash('sha256').update(await readFile(new URL('./room-check.mjs', import.meta.url))).digest('hex') } : {}),
     deliveryNote: delivery === 'webdriver' ? 'Verified built JS/CSS and benchmark body delivered through authenticated WebDriver into a fresh HTTPS example.com document. Manifest fetch is served from memory; other fetches disabled. This is GPU execution evidence, not production hosting/network acceptance.' : 'Private Sauce Connect tunnel to verified frozen HTTPS build.',
     status: 'starting', cleanup: { attempted: false, confirmed: false } };
   const catalogResponse = await request(`https://api.${region}.saucelabs.com/v1/rdc/devices`, 'GET');
@@ -190,7 +194,7 @@ try {
   await command('POST', '/url', { url: benchmarkUrl }, 90_000);
   if (delivery === 'webdriver') {
     const decode = (path) => Buffer.from(build.bytes.get(path)).toString('utf8');
-    const body = decode('index.html').match(/<body>([\s\S]*?)<\/body>/i)?.[1];
+    const body = decode(workload === 'room' ? 'room.html' : 'index.html').match(/<body>([\s\S]*?)<\/body>/i)?.[1];
     const scripts = build.info.assets.filter((entry) => entry.path.endsWith('.js'));
     const styles = build.info.assets.filter((entry) => entry.path.endsWith('.css'));
     if (!body || scripts.length !== 1 || styles.length !== 1) throw new Error('Inline delivery requires the audited single-script/single-style build.');
@@ -208,14 +212,21 @@ try {
   let page;
   const readinessDeadline = Math.min(Date.now() + 60_000, deadline - CLEANUP_RESERVE_MS);
   do {
-    page = await execute(() => ({ readyState: document.readyState, secureContext: window.isSecureContext,
-      origin: location.origin, hasBenchmark: typeof window.runPreflight === 'function', visibility: document.visibilityState,
-      userAgent: navigator.userAgent, webgpuExposed: !!navigator.gpu }));
+    page = await execute((room) => ({ readyState: document.readyState, secureContext: window.isSecureContext,
+      origin: location.origin, hasBenchmark: room ? typeof window.roomPrototype?.snapshot === 'function' : typeof window.runPreflight === 'function', visibility: document.visibilityState,
+      userAgent: navigator.userAgent, webgpuExposed: !!navigator.gpu }), [workload === 'room']);
     if (page?.hasBenchmark) break;
     await sleep(2000, undefined, { signal: stop.signal });
   } while (Date.now() < readinessDeadline);
   finalReport.page = page;
   if (!page?.secureContext || page.origin !== new URL(benchmarkUrl).origin || !page.hasBenchmark || page.visibility !== 'visible') throw new Error('The trusted HTTPS benchmark is not ready, visible, or in a secure context.');
+  if (workload === 'room') {
+    finalReport.phase = 'checking-room'; finalReport.room = { passed: false };
+    try { await checkRoom(command, execute, finalReport.room, platform); }
+    finally { finalReport.buildMatches = manifestsMatch(finalReport.room.buildInfo, expected); }
+    if (!finalReport.buildMatches) throw new Error('Room build identity mismatch.');
+    finalReport.status = 'completed'; exitCode = 0;
+  } else {
   finalReport.phase = 'starting-workload';
   log({ status: 'starting-workload', device: args.device, workload });
   await execute((runOptions) => {
@@ -251,6 +262,7 @@ try {
     && (workload !== 'full' || backends.flatMap((backend) => fullKernelSequence(backend, kernel).map((kernel) => ({ backend, kernel }))).every((expectedCase, i) => finalReport.benchmark.cases[i]?.backend === expectedCase.backend && finalReport.benchmark.cases[i]?.kernel === expectedCase.kernel));
   finalReport.status = complete ? 'completed' : 'incomplete-or-unavailable';
   exitCode = complete ? 0 : 2;
+  }
 } catch (error) {
   if (finalReport) { finalReport.status = 'failed'; finalReport.error = errorText(error); }
   else log({ status: 'failed-before-session', error: errorText(error) });

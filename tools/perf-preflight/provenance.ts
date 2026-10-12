@@ -6,7 +6,7 @@ import process from 'node:process';
 
 export interface FileDigest { path: string; bytes: number; sha256: string }
 export interface SourceProvenance {
-  kind?: 'acoustic-lab';
+  kind?: 'acoustic-lab' | 'room-prototype';
   commit: string;
   dirty: boolean;
   nodeVersion: string;
@@ -36,13 +36,13 @@ async function listFiles(root: string, directory = root): Promise<string[]> {
   return groups.flat().sort();
 }
 
-export async function sourceProvenance(repositoryRoot: string, kind?: 'acoustic-lab'): Promise<SourceProvenance> {
-  if (kind !== undefined && kind !== 'acoustic-lab') throw new Error('Unknown benchmark source scope.');
-  const directories = kind === 'acoustic-lab' ? ['tools/perf-preflight', 'tools/acoustic-lab', 'src'] : ['tools/perf-preflight'];
+export async function sourceProvenance(repositoryRoot: string, kind?: 'acoustic-lab' | 'room-prototype'): Promise<SourceProvenance> {
+  if (kind !== undefined && kind !== 'acoustic-lab' && kind !== 'room-prototype') throw new Error('Unknown benchmark source scope.');
+  const directories = kind ? ['tools/perf-preflight', 'tools/acoustic-lab', 'src'] : ['tools/perf-preflight'];
   const benchmarkPaths = (await Promise.all(directories.map(async (directory) => (await listFiles(join(repositoryRoot, directory))).map((path) => `${directory}/${path}`)))).flat();
   const paths = [
     'package.json', 'package-lock.json', 'tsconfig.json',
-    ...(kind === 'acoustic-lab' ? ['index.html', 'bench.html', 'vite.config.ts'] : []),
+    ...(kind ? ['index.html', 'bench.html', 'room.html', 'vite.config.ts'] : []),
     ...benchmarkPaths,
   ].sort();
   const files = await Promise.all(paths.map(async (path) => digest(path, await readFile(join(repositoryRoot, path)))));

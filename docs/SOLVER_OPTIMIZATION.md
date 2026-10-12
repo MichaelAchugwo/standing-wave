@@ -170,3 +170,7 @@ Final provider reconciliation found all 19 inspected Standing Wave jobs ended an
 ## Full-solver continuation — 2026-10-12
 
 The historical results above apply to the bare fixture. The full material/absorber/source/sensor solver now exists and passes its current numerical corpus on both tested real phones, but its full-size workload misses the unchanged performance target. Controlled same-allocation sweeps tested six further layouts/dispatch choices without finding an accepted replacement. See [FULL_SOLVER_OPTIMIZATION.md](FULL_SOLVER_OPTIMIZATION.md) for the measured table, exact provenance, timestamp limits and `/bench.html` development. The original bare passes must not be presented as full-game performance.
+
+## Later full-solver and gameplay development
+
+The bare-fixture successes above do not carry over to the complete physical solver. The 2026-10-12 [full-solver record](FULL_SOLVER_OPTIMIZATION.md) includes two additional vector attribution experiments (slower than Android baseline bookends), player CPU/GPU comparisons passing on both phones, and still-failed full-size timing. The [room prototype](ROOM_PROTOTYPE.md) now has physical movement/source integration and real-phone input checks. Its smaller authored map never replaces the 704 × 576 acceptance workload. Three Float32 attribution classes, fourteen substeps and the 60 fps/p95 requirement remain unchanged.

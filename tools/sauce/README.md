@@ -250,4 +250,22 @@ The normal project build also exposes `/bench.html` for manual testing/export. D
 
 Every new attempt receives a unique job name. If session creation returns no identifier, the runner looks for exactly that name in the latest 100 RDC jobs, stops only a unique owned match and checks terminal status plus an end timestamp. A provider can populate `end_time` while a job is still `in progress`; this was observed and regression-tested. No unique match means cleanup remains unconfirmed. The automated recovery path has not yet been exercised by another actual no-ID creation failure; normal cleanup was confirmed on subsequent successful runs.
 
+The additional WebGL-only `--kernel=vector-sweep` runs fused/vector/vector-temporal/fused. Both vector layouts preserve three Float32 attribution classes and every physical update. Their controlled Android diagnostics were slower; neither is the default. Use `--backends=webgl2 --quick` and consult the dated optimization record.
+
+## Prototype physical controls
+
+Build the separate single-bundle room artifact and run one phone at a time:
+
+```powershell
+npx vite build --config tools/acoustic-lab/room.config.ts
+pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=room --device=iPhone_15_free --out=artifacts/room/iphone-controls-new.json
+pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=room --device=Samsung_Galaxy_S23_FE_free --out=artifacts/room/android-controls-new.json
+```
+
+Room mode uses automatic graphics and rejects solver/kernel/quality/component selections and standard timing mode. The default manifest is `artifacts/room-build/build-info.json`, source kind `room-prototype`. Both runner and room-helper hashes are recorded. Build matching is reported even when a subsequent control check fails. Successful execution here means the prototype control sequence passed, not any performance budget.
+
+The helper checks start, clap-to-field response, concurrent movement/hum with two trusted touch contacts, held-control release, coherent pause and resume, and trusted start/clap/pause clicks. Android uses browser element clicks and W3C touch coordinates. iOS switches temporarily to native context: accessibility element rectangles provide touch centers that include Safari's chrome/viewport offset; button clicks target native accessibility elements. It always restores web context and releases actions. CSS coordinates alone hit incorrect iPhone controls; `nativeWebTap` fixed initial clicks but still mis-targeted a scrolled Pause, so it is not used by the final helper. No DOM-dispatched event substitutes for trusted-touch evidence.
+
+Provider atoms can emit untrusted web clicks. Native taps and coordinate behavior are described in the official [XCUITest capabilities](https://appium.github.io/appium-xcuitest-driver/latest/reference/capabilities/) and [hybrid guide](https://appium.github.io/appium-xcuitest-driver/latest/guides/hybrid/). The guide's WebKit automation session is Simulator-only and was not substituted for physical Safari. Failures and physical results are retained in [ROOM_PROTOTYPE.md](../../docs/ROOM_PROTOTYPE.md). The fixture tests no audio activation, production network behavior, screen lock, thermal stability or complete gameplay.
+
 Run the read-only sanitized inventory with `pwsh -NoProfile -File tools/sauce/audit-jobs.ps1`. Its output covers matching full-solver jobs in the latest 100 results, not all account history. The 2026-10-12 final inventory found 26 matching jobs and zero active. It prints no credentials or job/session identifiers. Keep raw artifacts ignored and never interpret an ended failed allocation as a solver pass.

@@ -1,10 +1,11 @@
 import { CpuAcoustics } from '../cpu/solver';
 import type { AcousticSnapshot, SourceIncrement } from '../cpu/solver';
 import type { SensorBlock, SensorPoint } from '../sensors';
-import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuSources } from './layout';
+import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuSources, vectorTextureLayout } from './layout';
 import type { SourceWorkspace } from './layout';
 import { acousticFragment, acousticVertex } from './gl-shader';
 import { airFragment } from './air-gl-shader';
+import { vectorAcousticFragment } from './vector-gl-shader';
 import type { AcousticBatchTiming } from './timing';
 import { coefficientRegions, regionVertex, splitSourceRegions } from './regions';
 
@@ -42,7 +43,7 @@ export class WebGlAcoustics {
   lastTiming: AcousticBatchTiming | undefined;
   private presentation: WebGLProgram | undefined;
   private readonly onLost = (event: Event) => { event.preventDefault(); this.failure = 'Acoustic WebGL context lost.'; };
-  constructor(readonly canvas: HTMLCanvasElement, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[] = [], readonly temporal = false, readonly partition = false, compactRequested = false, readonly regions = false, readonly scalar = false, readonly sparse = false) {
+  constructor(readonly canvas: HTMLCanvasElement, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[] = [], readonly temporal = false, readonly partition = false, compactRequested = false, readonly regions = false, readonly scalar = false, readonly sparse = false, readonly vector = false) {
     const cpu = CpuAcoustics.restore(snapshot); this.initial = cpu.snapshot(); this.completed = snapshot.step;
     if (sensors.length > 16) throw new Error('Too many acoustic sensors.');
     for (const sensor of sensors) cpu.sample(sensor.x, sensor.y);
@@ -54,7 +55,8 @@ export class WebGlAcoustics {
     if (regions && !partition) throw new Error('Region draws require partitioning.');
     if (scalar && this.compact.enabled) throw new Error('Scalar textures cannot use compact halo storage.');
     if (sparse && !regions) throw new Error('Sparse source specialization requires region draws.');
-    this.textureWidth = width * components; this.historyRows = Math.ceil(14 * sensors.length * components * 4 / this.textureWidth); this.textureHeight = height + this.historyRows;
+    if (vector && (components !== 3 || partition || compactRequested || regions || scalar || sparse)) throw new Error('Incompatible vector texture options.');
+    this.textureWidth = vector ? width : width * components; this.historyRows = Math.ceil(14 * sensors.length * components * 4 / this.textureWidth); this.textureHeight = height + this.historyRows;
     canvas.width = this.textureWidth; canvas.height = this.textureHeight;
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false });
     if (!gl) throw new Error('WebGL2 unavailable.'); this.gl = gl;
@@ -64,7 +66,7 @@ export class WebGlAcoustics {
       if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('Float render targets unavailable.');
       if (Math.max(this.textureWidth, this.textureHeight) > Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) throw new Error('Acoustic field exceeds texture limits.');
       const state = new Float32Array(this.textureWidth * this.textureHeight * 4), py = new Float32Array(this.textureWidth * this.textureHeight);
-      for (let c = 0; c < components; c++) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      for (let c = 0; !vector && c < components; c++) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         const i = c * width * height + y * width + x, j = y * this.textureWidth + c * width + x;
         state.set([snapshot.state.p[i]!, snapshot.state.vx[i]!, snapshot.state.vy[i]!, snapshot.state.px[i]!], j * 4); py[j] = snapshot.state.py[i]!;
       }
@@ -78,7 +80,7 @@ export class WebGlAcoustics {
         }
       }
       for (let side = 0; side < 2; side++) {
-        const pair: WebGLTexture[] = scalar ? [0, 1, 2].map((lane) => this.texture(this.textureWidth, this.textureHeight, gl.R32F, gl.RED, gl.FLOAT, state.filter((_, i) => i % 4 === lane))) : [this.texture(this.textureWidth, this.textureHeight, gl.RGBA32F, gl.RGBA, gl.FLOAT, state),
+        const pair: WebGLTexture[] = vector ? vectorTextureLayout(snapshot.config, this.textureHeight).pack(snapshot.state).map((plane) => this.texture(this.textureWidth, this.textureHeight, gl.RGBA32F, gl.RGBA, gl.FLOAT, plane)) : scalar ? [0, 1, 2].map((lane) => this.texture(this.textureWidth, this.textureHeight, gl.R32F, gl.RED, gl.FLOAT, state.filter((_, i) => i % 4 === lane))) : [this.texture(this.textureWidth, this.textureHeight, gl.RGBA32F, gl.RGBA, gl.FLOAT, state),
           this.compact.enabled ? this.texture(1, 1, gl.R32F, gl.RED, gl.FLOAT, new Float32Array(1)) : this.texture(this.textureWidth, this.textureHeight, gl.R32F, gl.RED, gl.FLOAT, py)];
         if (scalar) {
           const aux = new Float32Array(py.length * 2);
@@ -142,10 +144,10 @@ export class WebGlAcoustics {
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Acoustic shader compilation failed.'); return shader;
     };
     try {
-      gl.attachShader(program, compile(gl.VERTEX_SHADER, this.regions ? regionVertex(this.textureWidth, this.textureHeight) : acousticVertex)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, air ? airFragment(this.initial.config, steps, this.regions, this.scalar, quiet) : acousticFragment(this.initial.config, steps, this.compact.enabled, this.partition && !this.regions, this.scalar, this.regions, proxy))); gl.linkProgram(program);
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, this.regions ? regionVertex(this.textureWidth, this.textureHeight) : acousticVertex)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, this.vector ? vectorAcousticFragment(this.initial.config, steps) : air ? airFragment(this.initial.config, steps, this.regions, this.scalar, quiet) : acousticFragment(this.initial.config, steps, this.compact.enabled, this.partition && !this.regions, this.scalar, this.regions, proxy))); gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Acoustic shader link failed.');
       gl.useProgram(program);
-      (this.scalar ? ['state', 'velocityX', 'velocityY', 'splitY', 'coefficients', 'indices', 'heads', 'sources'] : ['state', 'splitY', 'coefficients', 'indices', 'heads', 'sources']).forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
+      (this.scalar || this.vector ? ['state', 'velocityX', 'velocityY', 'splitY', 'coefficients', 'indices', 'heads', 'sources'] : ['state', 'splitY', 'coefficients', 'indices', 'heads', 'sources']).forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
       gl.uniform1i(gl.getUniformLocation(program, 'sensorCount'), this.sensors.length);
       if (this.sensors.length) gl.uniform2fv(gl.getUniformLocation(program, 'sensors'), this.sensors.flatMap((point) => [point.x, point.y]));
       return program;
@@ -155,7 +157,7 @@ export class WebGlAcoustics {
     if (this.disposed || this.failure || this.gl.isContextLost()) throw new Error(this.failure ?? 'Acoustic WebGL unavailable.');
     const error = this.gl.getError(); if (error !== this.gl.NO_ERROR) throw new Error(`Acoustic WebGL error 0x${error.toString(16)}.`);
   }
-  private attachments() { return Array.from({ length: this.scalar ? 4 : this.compact.enabled ? 1 : 2 }, (_, i) => this.gl.COLOR_ATTACHMENT0 + i); }
+  private attachments() { return Array.from({ length: this.scalar || this.vector ? 4 : this.compact.enabled ? 1 : 2 }, (_, i) => this.gl.COLOR_ATTACHMENT0 + i); }
   private ready() { this.check(); if (this.busy) throw new Error('Acoustic operation already in flight.'); }
   private async complete() {
     const gl = this.gl, fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -181,7 +183,7 @@ precision highp float;precision highp int;
 uniform sampler2D field;uniform vec2 size;out vec4 color;
 void main(){ivec2 p=ivec2(min(gl_FragCoord.xy/size*vec2(${w}.0,${h}.0),vec2(${w - 1}.0,${h - 1}.0)));
 vec3 tint[3]=vec3[3](vec3(0.4,0.9,1.0),vec3(1.0,0.3,0.2),vec3(0.6,0.8,0.35));vec3 result=vec3(0.015,0.025,0.03);
-for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+ivec2(c*${w},0),0).r)*24.0);color=vec4(result,1.0);}`]] as const) {
+for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'texelFetch(field,p,0)[c]' : `texelFetch(field,p+ivec2(c*${w},0),0).r`})*24.0);color=vec4(result,1.0);}`]] as const) {
       const shader = gl.createShader(type)!; this.shaders.push(shader); gl.shaderSource(shader, code); gl.compileShader(shader);
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) { gl.deleteProgram(program); throw new Error(gl.getShaderInfoLog(shader) ?? 'Presentation compile failed.'); }
       gl.attachShader(program, shader);
@@ -272,6 +274,14 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+i
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[this.side]!); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       const state = new Float32Array(this.textureWidth * height * 4), py = new Float32Array(state.length);
       gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, this.textureWidth, height, gl.RGBA, gl.FLOAT, state);
+      if (this.vector) {
+        const planes = [state];
+        for (let lane = 1; lane < 4; lane++) { const data = new Float32Array(state.length); gl.readBuffer(gl.COLOR_ATTACHMENT0 + lane); gl.readPixels(0, 0, this.textureWidth, height, gl.RGBA, gl.FLOAT, data); planes.push(data); }
+        this.check();
+        const result: AcousticSnapshot = { ...this.initial, step: this.completed, config: { ...this.initial.config }, materials: this.initial.materials.slice(), state: vectorTextureLayout(this.initial.config).unpack(planes, this.initial.state) };
+        if ((['p', 'vx', 'vy', 'px', 'py'] as const).some((name) => result.state[name].some((value) => !Number.isFinite(value)))) throw new Error('Nonfinite vector GPU state.');
+        return result;
+      }
       if (this.scalar) {
         const result = CpuAcoustics.restore(this.initial).snapshot(); result.step = this.completed;
         const planes = [state];
