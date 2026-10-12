@@ -4,6 +4,7 @@ import type { SensorBlock, SensorPoint } from '../sensors';
 import { gatherSensorCorners, gpuCoefficients, gpuLayout, gpuSources } from './layout';
 import type { SourceWorkspace } from './layout';
 import { acousticShader } from './shader';
+import type { AcousticBatchTiming } from './timing';
 
 /** Full physical WebGPU implementation. One in-flight batch, pooled sensor
  * staging, explicit completion. Timing must include this completion boundary. */
@@ -25,6 +26,7 @@ export class WebGpuAcoustics {
   private failure: string | undefined;
   private destroyed = false;
   private sourceWorkspace: SourceWorkspace | undefined;
+  lastTiming: AcousticBatchTiming | undefined;
   private presentation: { context?: GPUCanvasContext; target?: GPUTexture; pipeline: GPURenderPipeline; groups: GPUBindGroup[] } | undefined;
   private constructor(readonly device: GPUDevice, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[]) {
     this.initial = CpuAcoustics.restore(snapshot).snapshot(); this.completed = snapshot.step;
@@ -110,6 +112,7 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
   }
   async advance(steps: readonly (readonly SourceIncrement[])[]): Promise<SensorBlock> {
     this.ready();
+    const started = performance.now(); this.lastTiming = undefined;
     if (!Number.isSafeInteger(this.completed + steps.length)) throw new Error('Acoustic step overflow.');
     const sources = gpuSources(this.initial.config, this.initial.materials, steps, this.sourceWorkspace); this.sourceWorkspace = sources.workspace;
     const firstStep = this.completed + 1;
@@ -134,13 +137,17 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
       // Readback follows drawing so its completion includes the entire batch.
       if (bytes) encoder.copyBufferToBuffer(this.history, 0, this.staging, 0, bytes);
       this.device.queue.submit([encoder.finish()]);
+      const submitted = performance.now();
+      let completed: number;
       let pressure: Float32Array;
       if (bytes) {
         await this.staging.mapAsync(GPUMapMode.READ, 0, bytes);
+        completed = performance.now();
         pressure = gatherSensorCorners(new Float32Array(this.staging.getMappedRange(0, bytes).slice(0)), steps.length, this.initial.config.components, this.sensors, 1); this.staging.unmap();
-      } else { await this.device.queue.onSubmittedWorkDone(); pressure = new Float32Array(); }
+      } else { await this.device.queue.onSubmittedWorkDone(); completed = performance.now(); pressure = new Float32Array(); }
       if (this.failure || pressure.some((value) => !Number.isFinite(value))) throw new Error(this.failure ?? 'Nonfinite acoustic sensor.');
       this.completed += steps.length;
+      this.lastTiming = { submissionMs: submitted - started, completionWaitMs: completed - submitted, sensorDecodeMs: performance.now() - completed };
       return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
     } catch (error) { this.failure = String(error); throw error; }
     finally { this.pending = false; }

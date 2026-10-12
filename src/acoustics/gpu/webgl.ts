@@ -5,6 +5,7 @@ import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuSources } f
 import type { SourceWorkspace } from './layout';
 import { acousticFragment, acousticVertex } from './gl-shader';
 import { airFragment } from './air-gl-shader';
+import type { AcousticBatchTiming } from './timing';
 
 type Scheduler = { postTask(callback: () => void, options: { delay: number; priority: 'user-visible' }): Promise<void> };
 /** Full WebGL2 path, with exact intermediate sources and sensors in two-step fusion. */
@@ -31,6 +32,7 @@ export class WebGlAcoustics {
   private failure: string | undefined;
   private disposed = false;
   private sourceWorkspace: SourceWorkspace | undefined;
+  lastTiming: AcousticBatchTiming | undefined;
   private presentation: WebGLProgram | undefined;
   private readonly onLost = (event: Event) => { event.preventDefault(); this.failure = 'Acoustic WebGL context lost.'; };
   constructor(readonly canvas: HTMLCanvasElement, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[] = [], readonly temporal = false, readonly partition = false, compactRequested = false) {
@@ -150,6 +152,7 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+i
   }
   async advance(steps: readonly (readonly SourceIncrement[])[]): Promise<SensorBlock> {
     this.ready();
+    const started = performance.now(); this.lastTiming = undefined;
     if (!Number.isSafeInteger(this.completed + steps.length)) throw new Error('Acoustic step overflow.');
     const packed = gpuSources(this.initial.config, this.initial.materials, steps, this.sourceWorkspace), firstStep = this.completed + 1; this.sourceWorkspace = packed.workspace;
     this.busy = true;
@@ -182,7 +185,9 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+i
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.drawBuffers([gl.BACK]); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
         gl.useProgram(this.presentation); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.states[this.side]![0]); gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
+      const submitted = performance.now();
       await this.complete();
+      const completed = performance.now();
       let pressure = new Float32Array(steps.length * this.sensors.length);
       if (pressure.length) {
         const data = new Float32Array(this.textureWidth * this.historyRows * 4);
@@ -190,7 +195,9 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(texelFetch(field,p+i
         pressure = gatherSensorCorners(data, steps.length, this.initial.config.components, this.sensors);
         if (pressure.some((value) => !Number.isFinite(value))) throw new Error('Nonfinite acoustic sensor.');
       }
-      this.check(); this.completed += steps.length; return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
+      this.check(); this.completed += steps.length;
+      this.lastTiming = { submissionMs: submitted - started, completionWaitMs: completed - submitted, sensorDecodeMs: performance.now() - completed };
+      return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
     } catch (error) { this.failure = String(error); throw error; } finally { this.busy = false; }
   }
   async snapshot(): Promise<AcousticSnapshot> {

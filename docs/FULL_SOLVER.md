@@ -42,7 +42,7 @@ pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=full --device=iPhone_
 pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=full --device=Samsung_Galaxy_S23_FE_free --quick --backends=webgl2 --kernel=fused --out=artifacts/acoustic-lab/android-full-quick.json
 ```
 
-One phone at a time. Full mode forces three source classes, checks the acoustic build manifest and uses actual canvas presentation. Standard mode retains three trials of 10 seconds warm-up plus 60 seconds measurement. Check each `solverBudgetMet`, all parity scenes, source identity, visibility and `cleanup.confirmed`. The historical bare-fixture phone passes do not validate this new workload. No new hardware result has been recorded at this document revision.
+One phone at a time. Full mode forces three source classes, checks the acoustic build manifest and uses actual canvas presentation. Standard mode retains three trials of 10 seconds warm-up plus 60 seconds measurement. Check each `solverBudgetMet`, all parity scenes, source identity, visibility and `cleanup.confirmed`. The historical bare-fixture phone passes do not validate this new workload. Actual full-solver observations follow below.
 
 
 ## First full-solver phone observations and next optimization
@@ -77,4 +77,25 @@ Rendering-only tiers are explicit: `--quality=desktop` keeps 1920 x 1080; `--qua
 
 All cited runs are short diagnostics. Neither phone has yet passed sustained full-solver qualification. No gameplay milestone or full-release gate is declared complete.
 
-The ordinary single-step path remains the default. Use `--kernel=partitioned` only to reproduce the separate-air temporal experiment; it is opt-in because it did not improve measured Android throughput. `--kernel=temporal` selects generic two-step fusion. Compact halo storage is also disabled by default. Current local validation includes 94 unit tests, plus all moving-source GPU parity scenes.
+The ordinary single-step path remains the default. Use `--kernel=partitioned` only to reproduce the separate-air temporal experiment; it is opt-in because it did not improve measured Android throughput. `--kernel=temporal` selects generic two-step fusion. Compact halo storage is also disabled by default.
+
+### Tick integration and host timing
+
+`AcousticTicks` connects the solver to the existing integer gameplay clock. It submits exactly fourteen ordered source steps, allows only one outstanding tick, and advances the gameplay clock only after validating the completed backend interval and all substep sensor samples. It copies commands and sensor packets, pauses at a coherent completed boundary, and never converts wall-clock delay into omitted updates or background catch-up. Failed or incomplete output requires restoring a valid checkpoint; automatic device recovery and browser lifecycle wiring remain unfinished. The maximum-size lab now runs through this coordinator. Four focused tests cover delayed completion, overlap, pause/resume, corrupt packets, checkpoint alignment, clock disagreement and command ownership; the unit suite now has 98 tests.
+
+Both backends expose host-clock submission, completion-wait and sensor-decode phases. Raw phases are retained per measured batch. Submission can include driver stalls; completion can include GPU execution, transfers and browser scheduling. These values are **not** GPU-only simulation/render timings, and no phase is subtracted from the acceptance measurement. Performance samples include the coordinator's extra work.
+
+Additional short phone-tier diagnostics, with all numerical scenes passing and owned-session cleanup confirmed:
+
+| Report | Completed batches/s | Completion p95 | Budget |
+| --- | ---: | ---: | --- |
+| `iphone-full-phone-tier-3cdbe49.json` (clean 3cdbe49) | 64.339 | 17 ms | Failed |
+| `android-full-host-phases.json` (fingerprinted timing development build, before tick coordinator) | 27.224 | 38.8 ms | Failed |
+
+Android mean host phases were 0.416 ms submission, 34.502 ms completion wait and 1.087 ms sensor decode. Command preparation is a small part of the measured cost; the wait cannot by itself distinguish shader execution from transfers or scheduling. The raw Android report SHA-256 is `d6d20dd96976a9c6d81b51a616fe1c5dde55d2ab621b761603977096b8123381`. These remain one-second warm-up/two-second observations, not thermal or sustained qualification. Neither result passes the unchanged combined criterion.
+
+### Clean cumulative verification
+
+At clean commit `3cdbe49249d1a575ec02ba59a3389ff5656c22b3`, `npm ci` followed by `npm run verify -- --milestone=M2` passed F1–F6, P1–P6, local software R1/R2 and U1/U2. **M2 scope and full release remain incomplete** because R3 has no accepted implementation result. This does not claim target-PC coverage, automatic recovery or gameplay. Report: `artifacts/clean-m2-3cdbe49/artifacts/verification/2026-10-12T00-06-49.125Z/report.json`, SHA-256 `17e258d5b6cea7b24cb9a188762cee40d5a53e45d05b2fa64b967ad7db2f6d0f`. The later timing/coordinator edits are separate from this clean evidence.
+
+After the coordinator edits, lint, typecheck and all 98 unit tests passed. Both local GPU paths again passed every 1,000-step scene with zero observed state/sensor error, then completed maximum-grid batches through the coordinator with finite nonzero fields. Reports: `tick-integrated-webgpu-retry.json` and `tick-integrated-webgl2.json` under `artifacts/acoustic-lab/`. WebGPU uses the disclosed offscreen software path. An earlier attempt collided with the clean verifier's occupied port 4176 and is retained separately; reran only after that owned verifier finished. These checks validate integration, not real-time software performance or phone acceptance.

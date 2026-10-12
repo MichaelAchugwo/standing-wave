@@ -3,6 +3,8 @@ import type { AcousticSnapshot, SourceIncrement } from '../../src/acoustics/cpu/
 import { WebGpuAcoustics } from '../../src/acoustics/gpu/webgpu';
 import { WebGlAcoustics } from '../../src/acoustics/gpu/webgl';
 import type { SensorPoint } from '../../src/acoustics/sensors';
+import type { AcousticBatchTiming } from '../../src/acoustics/gpu/timing';
+import { AcousticTicks } from '../../src/acoustics/tick';
 import './style.css';
 
 export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal = false, offscreen = false, partition = false) {
@@ -51,6 +53,7 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
             for (const sensor of sensors) expected.push(cpu.sample(sensor.x, sensor.y));
           }
           const block = await gpu.advance(steps);
+          if (!gpu.lastTiming || Object.values(gpu.lastTiming).some((value) => !Number.isFinite(value) || value < 0)) throw new Error('Invalid host batch timing.');
           if (block.firstStep !== cpu.stepIndex - count + 1 || block.count !== count) throw new Error('Incorrect sensor timestamps.');
           block.pressure.forEach((value, i) => { sensorError = Math.max(sensorError, Math.abs(value - expected[i]!)); }); samples += block.pressure.length;
           if (cpu.stepIndex === 500 || cpu.stepIndex === 1000) {
@@ -81,7 +84,7 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
   } finally { device?.destroy(); if (backend === 'webgl2') canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); }
 }
 interface LabOptions { backends: ('webgpu' | 'webgl2')[]; components: number[]; kernel: string; warmupSeconds: number; measuredSeconds: number; runs: number; deviceLabel?: string; offscreen?: boolean; quality?: 'desktop' | 'phone' }
-interface Trial { run: number; status: string; samples: number[]; completedSteps: number; durationMs: number; batchesPerSecond: number; p95Ms: number; solverBudgetMet: boolean }
+interface Trial { run: number; status: string; samples: number[]; hostPhases: AcousticBatchTiming[]; completedSteps: number; durationMs: number; batchesPerSecond: number; p95Ms: number; solverBudgetMet: boolean }
 interface LabCase { backend: string; components: number; status: string; validation?: Awaited<ReturnType<typeof parity>>; error?: string; trials: Trial[]; finalPeaks?: number[] }
 let lastReport: { kind: string; buildInfo: unknown; hiddenDuringRun: boolean; canceled: boolean; cases: LabCase[]; options: LabOptions; workload: unknown } | undefined;
 let running = false;
@@ -105,6 +108,7 @@ export async function runFullSolver(options: LabOptions) {
   lastReport = { kind: 'full-acoustic-solver', buildInfo, options, hiddenDuringRun: document.visibilityState !== 'visible', canceled: false, cases: [],
     workload: { width: 704, height: 576, components: 3, halo: 32, stepsPerBatch: 14, sampleRate: 840, precision: 'Float32', renderWidth, renderHeight,
       renderingTier: options.quality ?? 'desktop', viewport: [innerWidth, innerHeight], devicePixelRatio,
+      phaseTimingMethod: 'Host performance.now: submission includes source packing, uploads, command encoding and possible driver stalls; completion wait includes GPU work, transfers and browser scheduling; sensor decode includes host transfer, interpolation and checks. These are not GPU-only simulation/render timings. No phase is subtracted from acceptance.',
       sourcesPerStep: 6, sensors: 4, includes: ['all passive materials', 'split PML', 'ordered live source samples', 'every-substep total-field sensors', 'field visualization at declared rendering tier', 'actual GPU completion'],
       excludes: ['gameplay', 'audio processing', 'moving geometry during timed trials', 'thermal qualification beyond recorded duration'],
       acceptance: 'Full physical solver timing only. This does not establish complete gameplay or R3/T2 acceptance.' } };
@@ -131,21 +135,24 @@ export async function runFullSolver(options: LabOptions) {
           if (backend === 'webgpu') { const adapter = await navigator.gpu.requestAdapter(); if (!adapter) throw new Error('No WebGPU adapter.'); device = await adapter.requestDevice(); solver = await WebGpuAcoustics.create(device, initial.snapshot(), sensors); }
           else solver = new WebGlAcoustics(canvas, initial.snapshot(), sensors, temporal, partition);
           await solver.presentOn(canvas, renderWidth, renderHeight, options.offscreen === true);
-          const batch = () => Array.from({ length: 14 }, (_, k) => Array.from({ length: 6 }, (_, source) => ({
+          const ticks = new AcousticTicks(solver, sensors.length);
+          const sourceAt = (step: number) => Array.from({ length: 6 }, (_, source) => ({
             cell: (120 + source * 50) * 704 + 120 + source * 20, component: source % 3,
-            value: Math.fround(0.01 * Math.sin(2 * Math.PI * (6 + source * 3) * (solver!.stepIndex + k) / 840)),
-          })));
+            value: Math.fround(0.01 * Math.sin(2 * Math.PI * (6 + source * 3) * step / 840)),
+          }));
           for (let run = 0; run < options.runs; run++) {
             entry.status = 'warming'; document.querySelector('main')!.textContent = `Checking ${backend} ${run + 1}/${options.runs}`;
             const warmupEnd = performance.now() + options.warmupSeconds * 1000;
-            while (performance.now() < warmupEnd) { hidden(); if (lastReport.hiddenDuringRun) throw new Error('Page became hidden.'); await solver.advance(batch()); }
-            const trial: Trial = { run, status: 'measuring', samples: [], completedSteps: 0, durationMs: 0, batchesPerSecond: 0, p95Ms: 0, solverBudgetMet: false }; entry.trials.push(trial);
+            while (performance.now() < warmupEnd) { hidden(); if (lastReport.hiddenDuringRun) throw new Error('Page became hidden.'); await ticks.advance(sourceAt); }
+            const trial: Trial = { run, status: 'measuring', samples: [], hostPhases: [], completedSteps: 0, durationMs: 0, batchesPerSecond: 0, p95Ms: 0, solverBudgetMet: false }; entry.trials.push(trial);
             const started = performance.now();
             do {
               hidden(); if (lastReport.hiddenDuringRun) throw new Error('Page became hidden.');
-              const before = performance.now(); const block = await solver.advance(batch());
+              const before = performance.now(); const block = await ticks.advance(sourceAt);
               if (block.count !== 14 || block.pressure.length !== 56) throw new Error('Incomplete substep sensor block.');
               trial.samples.push(performance.now() - before); trial.completedSteps += 14;
+              if (!solver.lastTiming || Object.values(solver.lastTiming).some((value) => !Number.isFinite(value) || value < 0)) throw new Error('Invalid host batch timing.');
+              trial.hostPhases.push({ ...solver.lastTiming });
             } while (performance.now() - started < options.measuredSeconds * 1000);
             trial.durationMs = performance.now() - started; trial.batchesPerSecond = trial.samples.length / (trial.durationMs / 1000);
             const sorted = [...trial.samples].sort((a, b) => a - b); trial.p95Ms = sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)]!;

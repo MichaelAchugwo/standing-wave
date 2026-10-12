@@ -292,3 +292,9 @@ An Appium response-envelope problem initially prevented progress polling. JSON-s
 
 
 Further optimization retained physics and added source-buffer reuse, sparse changed-head uploads and exact corner-history reconstruction. The iPhone short run reached 62.438 batches/s but still missed latency at 18 ms p95. Android temporal/compact/partitioned experiments remained below target; compact storage is disabled by default. Rendering-only phone/desktop tiers are now explicit and recorded. R1/R2 are wired into cumulative verification; R3 stays open. The evidence and failed candidates are documented in FULL_SOLVER.md, with all raw reports ignored and all owned phone sessions confirmed closed.
+
+## 2026-10-11 — Clean M2 ledger and fixed-tick handoff
+
+Clean source `3cdbe49` passed all implemented foundations, six CPU physics gates and both local GPU parity gates. M2 and full release remain incomplete because target performance R3 is outstanding. Full phone-tier diagnostics still fail: iPhone 64.339 batches/s / 17 ms p95; Android 27.224 / 38.8 ms. Android host profiling attributes most elapsed time to completion wait, which includes GPU, transfer and scheduling rather than measuring GPU execution alone. FULL_SOLVER.md records report hashes and exact scope.
+
+Added a bounded acoustic-to-gameplay tick coordinator and exercised it in the maximum-size lab. It consumes all fourteen substep samples before advancing integer gameplay time, supports pause at a coherent boundary, and rejects incomplete or overlapping work. New focused tests bring the unit suite to 98; typecheck and lint pass. Physics and the phone target are unchanged. The Listening Room, automatic recovery and sustained full-solver qualification remain unfinished.
