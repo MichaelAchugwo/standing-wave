@@ -166,3 +166,7 @@ Reproduction measures the current clean committed build; check out the cited rev
 The complete physics/gameplay workload still needs implementation and measurements. Specifically, preserve material interfaces, absorption/PML, live source injection and per-substep sensor delivery when integrating these kernels; add renderer, audio, controls and gameplay before claiming full-game 60 fps. The remaining 1–2 ms completion margin is too small to assume that all omitted work will fit. No lower phone target or reduced physics/gameplay was adopted.
 
 Final provider reconciliation found all 19 inspected Standing Wave jobs ended and zero active owned jobs. The sanitized local cleanup record is `artifacts/sauce/optimization-job-cleanup.json`; no Colab runtime was allocated during this optimization work.
+
+## Full-solver continuation — 2026-10-12
+
+The historical results above apply to the bare fixture. The full material/absorber/source/sensor solver now exists and passes its current numerical corpus on both tested real phones, but its full-size workload misses the unchanged performance target. Controlled same-allocation sweeps tested six further layouts/dispatch choices without finding an accepted replacement. See [FULL_SOLVER_OPTIMIZATION.md](FULL_SOLVER_OPTIMIZATION.md) for the measured table, exact provenance, timestamp limits and `/bench.html` development. The original bare passes must not be presented as full-game performance.

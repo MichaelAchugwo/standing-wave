@@ -47,7 +47,7 @@ All remain opt-in. Local software parity observed zero state/sensor error in the
 
 Host submission, completion wait and sensor decoding include driver, transfer and scheduling work. Android baseline completion wait averaged about 34–35 ms in the sweep, but that is not a GPU execution timer. WebGL GPU queries are not implemented; their intervals are null.
 
-Optional WebGPU queries record compute/render durations, union span, overlap, render tail and starts relative to the earliest pass start. The API supplies pass-boundary timestamps ([GPUWeb compute descriptor](https://gpuweb.github.io/types/interfaces/GPUComputePassDescriptor.html), [render timestamp writes](https://gpuweb.github.io/types/interfaces/GPURenderPassTimestampWrites.html)). Observed intervals overlap: **do not add them or describe them as exclusive costs.** No driver-level cause is inferred. Query readback remains inside acceptance timing.
+Optional WebGPU queries record compute/render durations, overall span, overlap, render tail and starts relative to the earliest pass start. The API supplies pass-boundary timestamps ([GPUWeb compute descriptor](https://gpuweb.github.io/types/interfaces/GPUComputePassDescriptor.html), [render timestamp writes](https://gpuweb.github.io/types/interfaces/GPURenderPassTimestampWrites.html)). Observed intervals overlap: **do not add them or describe them as exclusive costs.** No driver-level cause is inferred. Query readback remains inside acceptance timing.
 
 A follow-up physical iPhone baseline confirmed mean compute 13.579 ms, render 13.878 ms, span 13.884 ms and overlap 13.573 ms. The render interval extended 0.246 ms past compute; that tail does not isolate rendering cost. Throughput **61.630 batches/s**, p95 **18 ms**, still failed. All parity checks and cleanup passed.
 
@@ -80,6 +80,6 @@ Final `artifacts/sauce/full-optimization-final-audit-20261012.json` found **26 m
 
 ## Verification and remaining work
 
-Lint, typecheck, **103 unit tests** and **nine browser tests** passed. Every candidate received local parity testing; measured phone candidates passed their physical numerical checks before timing. Clean cumulative evidence is recorded separately in FULL_SOLVER.md.
+Lint, typecheck, **103 unit tests** and **nine browser tests** passed. Every candidate received local parity testing; measured phone candidates passed their physical numerical checks before timing. After a fresh `npm ci`, clean `bbdef2d` passed F1–F6, P1–P6, local R1/R2 and U1/U2. The cumulative M2 command correctly exits 1 because R3 remains unimplemented in the release ledger; this is not a clean M2 acceptance. Exact report identity is recorded in FULL_SOLVER.md.
 
 M2 remains open: timed geometry changes, device/context recovery, mobile lifecycle/lock/orientation tests, sustained full-workload success and representative Iris Xe/M1/current-midrange coverage. M3's playable room and field audio are not implemented. Next optimization should isolate Android shader/bandwidth cost and readback scheduling; current evidence does not support more packing/partitioning as a default. Any replacement must pass full numerical and controlled phone tests without reducing physical work.

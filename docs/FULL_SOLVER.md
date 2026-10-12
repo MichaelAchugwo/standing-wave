@@ -109,3 +109,9 @@ One bounded retry with identical requested device/capabilities succeeded. Clean 
 ## 2026-10-12 continuation
 
 See [full-solver optimization results](FULL_SOLVER_OPTIMIZATION.md) for the controlled real-phone sweeps, experimental layouts, timestamp overlap measurements, `/bench.html`, validation and cleanup recovery. The default solver remains unchanged because no candidate qualified. The 103-unit/nine-browser development checks are distinct from the earlier clean `3cdbe49` evidence above; a later clean cumulative result is recorded below when available.
+
+### Clean verification of the optimization/tooling revision
+
+After `npm ci`, clean commit `bbdef2df15b6f4aab0380a089404b4cee6f73448` completed `npm run verify -- --milestone=M2`. All 16 implemented gates passed: F1–F6, P1–P6, local software R1/R2 and U1/U2. This includes 103 unit tests and nine browser tests. Report: `artifacts/verification/2026-10-12T09-52-20.672Z/report.json`, SHA-256 `55ad78e938b5b66e52be737e1f9490d3e5ff944de5a795e56dd6c0fb1085a963`. Input fingerprint: `b2df0385463503262a218f7bd1c8f979ff5b24d5e2594f1027e021a6bf11c0e3`. The working tree stayed unchanged throughout the run.
+
+The verifier exits 1 with M2 scope incomplete because R3 has no accepted target-performance result; all 13 unimplemented release gates remain visible. This clean local result does not relabel the preceding dirty-tree physical phone measurements or establish hardware performance, recovery or gameplay. Subsequent changes only add this evidence to documentation.
