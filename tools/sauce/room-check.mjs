@@ -32,14 +32,45 @@ export async function checkRoom(command, execute, evidence, platform) {
     if (!id) throw new Error('Missing room control element.');
     await command('POST', `/element/${encodeURIComponent(id)}/click`, {});
   };
+  const touchHold = async (controls, duration) => {
+    let points = await execute((selectors) => {
+      document.querySelector('.controls').scrollIntoView({ block: 'center' });
+      return selectors.map((selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; });
+    }, [controls.map((control) => control.selector)]);
+    const context = platform === 'iOS' ? await command('GET', '/context') : undefined;
+    try {
+      if (context) {
+        await command('POST', '/context', { name: 'NATIVE_APP' }); points = [];
+        for (const { label } of controls) {
+          const element = await command('POST', '/element', { using: 'accessibility id', value: label });
+          const id = element['element-6066-11e4-a52e-4f735466cecf'] ?? element.ELEMENT;
+          const rect = await command('GET', `/element/${encodeURIComponent(id)}/rect`);
+          points.push({ x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) });
+        }
+      }
+      await command('POST', '/actions', { actions: points.map((point, index) => ({ type: 'pointer', id: `room-extra-${index}`, parameters: { pointerType: 'touch' }, actions: [
+        { type: 'pointerMove', duration: 0, origin: 'viewport', ...point }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration }, { type: 'pointerUp', button: 0 },
+      ] })) });
+    } finally { try { await command('DELETE', '/actions'); } finally { if (context) await command('POST', '/context', { name: context }); } }
+  };
   evidence.checks = [];
   await click('#start');
   const initial = await wait((s) => s.active && s.player.step > 0, 'initialization');
   evidence.checks.push({ name: 'initialization', passed: true });
   evidence.buildInfo = await execute(() => window.roomPrototype.buildInfo());
+  if (initial.audio?.state !== 'running') throw new Error('Audio did not start from the real gesture.');
+  await click('#interact'); await wait((s) => s.player.hiding, 'hide');
+  await click('#interact'); await wait((s) => !s.player.hiding, 'unhide');
+  evidence.checks.push({ name: 'hide-and-unhide', passed: true });
   await click('#clap');
   await wait((s) => s.measuredPeak > 0, 'clap reaches sensors');
   evidence.checks.push({ name: 'clap-field-response', passed: true });
+  const audible = await wait((s) => s.audio?.stats?.nonzero > 0 && s.audio.stats.peak > 0, 'field audio output');
+  evidence.audioAfterClap = audible.audio;
+  evidence.checks.push({ name: 'gesture-started-field-audio', passed: true });
+  await touchHold([{ selector: '#throw', label: 'Throw' }], 350);
+  await wait((s) => s.player.impacts === 1 && !s.player.carrying, 'thrown stone impact');
+  evidence.checks.push({ name: 'touch-throw-impact', passed: true });
   let points = await execute(() => {
     document.querySelector('.controls').scrollIntoView({ block: 'center' });
     return ['right', 'hum'].map((name) => { const r = document.querySelector(`[data-held="${name}"]`).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; });
@@ -94,12 +125,17 @@ export async function checkRoom(command, execute, evidence, platform) {
   await click('#pause'); const paused = await wait((s) => !s.active && !s.inFlight, 'pause');
   await sleep(500); if ((await snapshot()).player.step !== paused.player.step) throw new Error('Player advanced while paused.');
   evidence.checks.push({ name: 'coherent-pause', passed: true });
+  await wait((s) => s.audio.state === 'suspended', 'audio pause');
   await click('#pause'); await wait((s) => s.active && s.player.step > paused.player.step, 'resume');
   evidence.checks.push({ name: 'resume', passed: true });
-  await click('#pause'); await wait((s) => !s.active && !s.inFlight, 'final pause');
+  await wait((s) => s.audio.state === 'running', 'gesture audio resume');
+  await touchHold([{ selector: '[data-held="right"]', label: 'Move right' }, { selector: '[data-held="run"]', label: 'Run' }], 3500);
+  await wait((s) => s.player.x > 5.85, 'reach exit');
+  await click('#interact'); await wait((s) => s.player.completed && !s.active && !s.inFlight, 'ordinary exit');
+  evidence.checks.push({ name: 'touch-room-completion', passed: true });
   const final = await snapshot();
   evidence.trustedClicks = ['start', 'clap', 'pause'].every((action) => final.inputEvents.some((event) => event.type === 'click' && event.trusted && event.action === action));
   if (!evidence.trustedClicks) throw new Error('Provider did not deliver trusted start/clap/pause clicks.');
   evidence.passed = true;
-  evidence.scope = 'Small prototype input/physics integration only. No full-game, audio, lock/background or full-size performance acceptance.';
+  evidence.scope = 'Small Listening Room input/physics, AudioWorklet digital output and ordinary exit. No subjective device listening, lock/background, campaign or full-size performance acceptance.';
 }

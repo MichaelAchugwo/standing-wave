@@ -1,6 +1,8 @@
 import { CpuAcoustics } from '../cpu/solver';
 import type { AcousticSnapshot, SourceIncrement } from '../cpu/solver';
 import type { SensorBlock, SensorPoint } from '../sensors';
+import { sensorTimeline } from '../sensors';
+import type { SensorTimeline } from '../sensors';
 import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuSources, vectorTextureLayout } from './layout';
 import type { SourceWorkspace } from './layout';
 import { acousticFragment, acousticVertex } from './gl-shader';
@@ -8,6 +10,7 @@ import { airFragment } from './air-gl-shader';
 import { vectorAcousticFragment } from './vector-gl-shader';
 import type { AcousticBatchTiming } from './timing';
 import { coefficientRegions, regionVertex, splitSourceRegions } from './regions';
+import { revealGl, revealPresentGl } from './reveal';
 
 type Scheduler = { postTask(callback: () => void, options: { delay: number; priority: 'user-visible' }): Promise<void> };
 /** Full WebGL2 path, with exact intermediate sources and sensors in two-step fusion. */
@@ -40,10 +43,12 @@ export class WebGlAcoustics {
   private failure: string | undefined;
   private disposed = false;
   private sourceWorkspace: SourceWorkspace | undefined;
+  private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   lastTiming: AcousticBatchTiming | undefined;
   private presentation: WebGLProgram | undefined;
+  private reveal: { textures: WebGLTexture[]; framebuffers: WebGLFramebuffer[]; program: WebGLProgram; side: number } | undefined;
   private readonly onLost = (event: Event) => { event.preventDefault(); this.failure = 'Acoustic WebGL context lost.'; };
-  constructor(readonly canvas: HTMLCanvasElement, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[] = [], readonly temporal = false, readonly partition = false, compactRequested = false, readonly regions = false, readonly scalar = false, readonly sparse = false, readonly vector = false) {
+  constructor(readonly canvas: HTMLCanvasElement, snapshot: AcousticSnapshot, readonly sensors: readonly SensorPoint[] = [], readonly temporal = false, readonly partition = false, compactRequested = false, readonly regions = false, readonly scalar = false, readonly sparse = false, readonly vector = false, readonly lean = false) {
     const cpu = CpuAcoustics.restore(snapshot); this.initial = cpu.snapshot(); this.completed = snapshot.step;
     if (sensors.length > 16) throw new Error('Too many acoustic sensors.');
     for (const sensor of sensors) cpu.sample(sensor.x, sensor.y);
@@ -56,10 +61,12 @@ export class WebGlAcoustics {
     if (scalar && this.compact.enabled) throw new Error('Scalar textures cannot use compact halo storage.');
     if (sparse && !regions) throw new Error('Sparse source specialization requires region draws.');
     if (vector && (components !== 3 || partition || compactRequested || regions || scalar || sparse)) throw new Error('Incompatible vector texture options.');
+    if (lean && (scalar || vector || partition || compactRequested || temporal)) throw new Error('Lean air experiment requires the fused layout.');
     this.textureWidth = vector ? width : width * components; this.historyRows = Math.ceil(14 * sensors.length * components * 4 / this.textureWidth); this.textureHeight = height + this.historyRows;
     canvas.width = this.textureWidth; canvas.height = this.textureHeight;
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false });
     if (!gl) throw new Error('WebGL2 unavailable.'); this.gl = gl;
+    this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as typeof this.timer;
     this.vao = gl.createVertexArray()!; this.staging = gl.createBuffer()!;
     canvas.addEventListener('webglcontextlost', this.onLost);
     try {
@@ -144,12 +151,15 @@ export class WebGlAcoustics {
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Acoustic shader compilation failed.'); return shader;
     };
     try {
-      gl.attachShader(program, compile(gl.VERTEX_SHADER, this.regions ? regionVertex(this.textureWidth, this.textureHeight) : acousticVertex)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, this.vector ? vectorAcousticFragment(this.initial.config, steps) : air ? airFragment(this.initial.config, steps, this.regions, this.scalar, quiet) : acousticFragment(this.initial.config, steps, this.compact.enabled, this.partition && !this.regions, this.scalar, this.regions, proxy))); gl.linkProgram(program);
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, this.regions ? regionVertex(this.textureWidth, this.textureHeight) : acousticVertex)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, this.vector ? vectorAcousticFragment(this.initial.config, steps) : air ? airFragment(this.initial.config, steps, this.regions, this.scalar, quiet) : acousticFragment(this.initial.config, steps, this.compact.enabled, this.partition && !this.regions, this.scalar, this.regions, proxy, this.lean))); gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Acoustic shader link failed.');
       gl.useProgram(program);
       (this.scalar || this.vector ? ['state', 'velocityX', 'velocityY', 'splitY', 'coefficients', 'indices', 'heads', 'sources'] : ['state', 'splitY', 'coefficients', 'indices', 'heads', 'sources']).forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
       gl.uniform1i(gl.getUniformLocation(program, 'sensorCount'), this.sensors.length);
-      if (this.sensors.length) gl.uniform2fv(gl.getUniformLocation(program, 'sensors'), this.sensors.flatMap((point) => [point.x, point.y]));
+      if (this.sensors.length) {
+        const points = new Float32Array(64), fixed = this.sensors.flatMap((point) => [point.x, point.y]);
+        points.set(fixed); points.set(fixed, 32); gl.uniform2fv(gl.getUniformLocation(program, 'sensors'), points);
+      }
       return program;
     } catch (error) { gl.deleteProgram(program); throw error; }
   }
@@ -172,13 +182,13 @@ export class WebGlAcoustics {
     } } finally { gl.deleteSync(fence); }
   }
   get stepIndex() { return this.completed; }
-  presentOn(canvas: HTMLCanvasElement, width: number, height: number, offscreen = false) {
+  presentOn(canvas: HTMLCanvasElement, width: number, height: number, offscreen = false, dark = false) {
     this.ready();
     if (offscreen) throw new Error('WebGL offscreen diagnostic is not implemented.');
     if (canvas !== this.canvas || !Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error('Invalid WebGL presentation surface.');
     const gl = this.gl, { width: w, height: h, components } = this.initial.config;
     const program = gl.createProgram()!;
-    for (const [type, code] of [[gl.VERTEX_SHADER, acousticVertex], [gl.FRAGMENT_SHADER, `#version 300 es
+    for (const [type, code] of [[gl.VERTEX_SHADER, acousticVertex], [gl.FRAGMENT_SHADER, dark ? revealPresentGl(w, h) : `#version 300 es
 precision highp float;precision highp int;
 uniform sampler2D field;uniform vec2 size;out vec4 color;
 void main(){ivec2 p=ivec2(min(gl_FragCoord.xy/size*vec2(${w}.0,${h}.0),vec2(${w - 1}.0,${h - 1}.0)));
@@ -191,10 +201,26 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
     gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { gl.deleteProgram(program); throw new Error('Presentation link failed.'); }
     this.programs.push(program); this.presentation = program; canvas.width = width; canvas.height = height;
     gl.useProgram(program); gl.uniform1i(gl.getUniformLocation(program, 'field'), 0); gl.uniform2f(gl.getUniformLocation(program, 'size'), width, height); this.check();
+    if (dark) {
+      const glow = gl.createProgram()!; this.programs.push(glow);
+      for (const [type, code] of [[gl.VERTEX_SHADER, acousticVertex], [gl.FRAGMENT_SHADER, revealGl(w, h, components, this.vector)]] as const) {
+        const shader = gl.createShader(type)!; this.shaders.push(shader); gl.shaderSource(shader, code); gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Glow shader failed.'); gl.attachShader(glow, shader);
+      }
+      gl.linkProgram(glow); if (!gl.getProgramParameter(glow, gl.LINK_STATUS)) throw new Error('Glow link failed.');
+      const textures = [0, 1].map(() => this.texture(w, h, gl.RGBA16F, gl.RGBA, gl.FLOAT, new Float32Array(w * h * 4)));
+      const framebuffers = textures.map((texture) => { const target = gl.createFramebuffer()!; this.framebuffers.push(target); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Glow framebuffer incomplete.'); return target; });
+      gl.useProgram(glow); gl.uniform1i(gl.getUniformLocation(glow, 'field'), 0); gl.uniform1i(gl.getUniformLocation(glow, 'previous'), 1);
+      this.reveal = { textures, framebuffers, program: glow, side: 0 }; this.check();
+    }
   }
-  async advance(steps: readonly (readonly SourceIncrement[])[]): Promise<SensorBlock> {
+  async advance(steps: readonly (readonly SourceIncrement[])[], movingSensors?: SensorTimeline): Promise<SensorBlock> {
     this.ready();
+    const positions = sensorTimeline(movingSensors, this.sensors, steps.length, this.initial.config.width, this.initial.config.height);
     const started = performance.now(); this.lastTiming = undefined;
+    const queries: WebGLQuery[] = []; let activeQuery = false;
+    const beginTimer = () => { if (!this.timer) return; const query = this.gl.createQuery(); if (!query) throw new Error('GPU query allocation failed.'); queries.push(query); this.gl.beginQuery(this.timer.TIME_ELAPSED_EXT, query); activeQuery = true; };
+    const endTimer = () => { if (this.timer && activeQuery) { this.gl.endQuery(this.timer.TIME_ELAPSED_EXT); activeQuery = false; } };
     if (!Number.isSafeInteger(this.completed + steps.length)) throw new Error('Acoustic step overflow.');
     const packed = gpuSources(this.initial.config, this.initial.materials, steps, this.sourceWorkspace), firstStep = this.completed + 1; this.sourceWorkspace = packed.workspace;
     this.busy = true;
@@ -215,9 +241,15 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
       gl.bindTexture(gl.TEXTURE_2D, this.fixed[3]!); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, records);
       gl.bindVertexArray(this.vao); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DITHER);
       gl.viewport(0, 0, this.textureWidth, this.textureHeight);
+      beginTimer();
       for (let step = 0; step < steps.length;) {
         const count = this.temporal && step + 1 < steps.length ? 2 : 1, program = this.computePrograms[count - 1]!;
         gl.useProgram(program); gl.uniform1i(gl.getUniformLocation(program, 'step'), step);
+        if (this.sensors.length) {
+          const points = new Float32Array(64);
+          points.set(positions[step]!.flatMap((p) => [p.x, p.y])); points.set(positions[Math.min(step + 1, steps.length - 1)]!.flatMap((p) => [p.x, p.y]), 32);
+          gl.uniform2fv(gl.getUniformLocation(program, 'sensors'), points);
+        }
         [...this.states[this.side]!, ...this.fixed].forEach((texture, unit) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texture); });
         const attachments = this.attachments();
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[1 - this.side]!); gl.drawBuffers(attachments);
@@ -242,14 +274,21 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
         }
         this.side = 1 - this.side; step += count;
       }
+      endTimer();
       if (this.sensors.length) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[this.side]!); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.staging);
         gl.readPixels(0, height, this.textureWidth, this.historyRows, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       }
       if (this.presentation) {
+        beginTimer();
         gl.disableVertexAttribArray(0); gl.vertexAttribDivisor(0, 0);
+        if (this.reveal) {
+          const glow = this.reveal; gl.bindFramebuffer(gl.FRAMEBUFFER, glow.framebuffers[1 - glow.side]!); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, this.initial.config.width, height);
+          gl.useProgram(glow.program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.states[this.side]![0]!); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, glow.textures[glow.side]!); gl.drawArrays(gl.TRIANGLES, 0, 3); glow.side = 1 - glow.side;
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.drawBuffers([gl.BACK]); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-        gl.useProgram(this.presentation); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.states[this.side]![0]!); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.useProgram(this.presentation); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.reveal ? this.reveal.textures[this.reveal.side]! : this.states[this.side]![0]!); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        endTimer();
       }
       const submitted = performance.now();
       await this.complete();
@@ -258,13 +297,17 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
       if (pressure.length) {
         const data = new Float32Array(this.textureWidth * this.historyRows * 4);
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.staging); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        pressure = gatherSensorCorners(data, steps.length, this.initial.config.components, this.sensors);
+        pressure = gatherSensorCorners(data, steps.length, this.initial.config.components, this.sensors, 4, positions);
         if (pressure.some((value) => !Number.isFinite(value))) throw new Error('Nonfinite acoustic sensor.');
       }
       this.check(); this.completed += steps.length;
-      this.lastTiming = { submissionMs: submitted - started, completionWaitMs: completed - submitted, sensorDecodeMs: performance.now() - completed, gpuComputeMs: null, gpuRenderMs: null };
+      const queryMs = (index: number): number | null => {
+        const query = queries[index]; if (!this.timer || !query || gl.getParameter(this.timer.GPU_DISJOINT_EXT) || !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return null;
+        const ns = Number(gl.getQueryParameter(query, gl.QUERY_RESULT)); return Number.isFinite(ns) && ns >= 0 ? ns / 1e6 : null;
+      };
+      this.lastTiming = { submissionMs: submitted - started, completionWaitMs: completed - submitted, sensorDecodeMs: performance.now() - completed, gpuComputeMs: queryMs(0), gpuRenderMs: queryMs(1) };
       return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
-    } catch (error) { this.failure = String(error); throw error; } finally { this.busy = false; }
+    } catch (error) { this.failure = String(error); throw error; } finally { endTimer(); for (const query of queries) this.gl.deleteQuery(query); this.busy = false; }
   }
   async snapshot(): Promise<AcousticSnapshot> {
     this.ready(); this.busy = true;

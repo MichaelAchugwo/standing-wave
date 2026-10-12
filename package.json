@@ -10,18 +10,19 @@
   "packageManager": "npm@11.17.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "node tools/build.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node --import ./tools/windows-realpath.mjs node_modules/vitest/vitest.mjs run",
     "test:browser": "playwright test",
-    "bench:build": "vite build --config tools/perf-preflight/vite.config.ts",
+    "bench:build": "node tools/build.mjs --config tools/perf-preflight/vite.config.ts",
     "bench:serve": "vite preview --config tools/perf-preflight/vite.config.ts --host 127.0.0.1 --port 4175",
     "bench:run": "node tools/perf-preflight/run.mjs",
     "verify": "tsx tools/verify.ts",
     "test:physics": "tsx tools/physics/run.ts",
-    "acoustic:build": "vite build --config tools/acoustic-lab/vite.config.ts",
+    "acoustic:build": "node tools/build.mjs --config tools/acoustic-lab/vite.config.ts",
+    "room:build": "node tools/build.mjs --config tools/acoustic-lab/room.config.ts",
     "test:gpu": "node tools/acoustic-lab/check.mjs"
   },
   "devDependencies": {

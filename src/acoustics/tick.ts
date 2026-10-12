@@ -1,11 +1,11 @@
 import { FixedClock, ACOUSTIC_STEPS_PER_TICK } from '../core/clock';
 import type { SourceIncrement } from './cpu/solver';
 import { SensorInbox } from './sensors';
-import type { SensorBlock } from './sensors';
+import type { SensorBlock, SensorPoint, SensorTimeline } from './sensors';
 
 export interface TickBackend {
   readonly stepIndex: number;
-  advance(steps: readonly (readonly SourceIncrement[])[]): Promise<SensorBlock>;
+  advance(steps: readonly (readonly SourceIncrement[])[], sensors?: SensorTimeline): Promise<SensorBlock>;
 }
 
 /** Gameplay consumes a tick only after all fourteen physical updates and their
@@ -30,7 +30,7 @@ export class AcousticTicks {
     if (this.failure !== undefined) throw new Error('Restore a valid checkpoint before resuming a failed acoustic backend.');
     this.paused = false;
   }
-  async advance(sourceAt: (step: number) => readonly SourceIncrement[]): Promise<SensorBlock> {
+  async advance(sourceAt: (step: number) => readonly SourceIncrement[], sensorsAt?: (step: number) => readonly SensorPoint[]): Promise<SensorBlock> {
     if (this.pending || this.paused || this.failure !== undefined) throw new Error('Acoustic tick is busy, paused or failed.');
     if (this.backend.stepIndex !== this.stepIndex) throw new Error('Acoustic backend and gameplay clock disagree.');
     const firstStep = this.stepIndex + 1;
@@ -39,7 +39,8 @@ export class AcousticTicks {
     const steps = Array.from({ length: ACOUSTIC_STEPS_PER_TICK }, (_, k) => sourceAt(this.stepIndex + k).map((source) => ({ ...source })));
     this.pending = true;
     try {
-      const result = await this.backend.advance(steps);
+      const sensors = sensorsAt ? steps.map((_, k) => sensorsAt(this.stepIndex + k).map((point) => ({ ...point }))) : undefined;
+      const result = await this.backend.advance(steps, sensors);
       if (result.firstStep !== firstStep || this.backend.stepIndex !== this.stepIndex + ACOUSTIC_STEPS_PER_TICK) throw new Error('Acoustic backend completed an unexpected interval.');
       this.inbox.push(result);
       const block = this.inbox.take();

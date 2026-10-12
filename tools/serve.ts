@@ -4,6 +4,8 @@ import { extname, resolve, sep } from 'node:path';
 
 // Strict static server: exercise a real dist/ at both / and a nested mount.
 const root = resolve('dist');
+const port = Number(process.env.SW_BROWSER_PORT ?? 4173);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid test server port.');
 const mime: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 createServer((request, response) => {
   void (async () => {
@@ -19,4 +21,4 @@ createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': mime[extname(path)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
     response.end(await readFile(path));
   })().catch(() => { response.writeHead(404).end(); });
-}).listen(4173, '127.0.0.1', () => { console.log('Static test server: http://127.0.0.1:4173'); });
+}).listen(port, '127.0.0.1', () => { console.log(`Static test server: http://127.0.0.1:${port}`); });

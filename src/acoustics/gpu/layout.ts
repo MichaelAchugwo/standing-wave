@@ -165,11 +165,11 @@ export function gpuSources(config: AcousticConfig, materials: Uint8Array, steps:
 
 /** Reconstruct the reference's Float32 sum-then-bilinear sample from actual
  * GPU-recorded corner pressures at every substep; never interpolate in time. */
-export function gatherSensorCorners(rgba: Float32Array, steps: number, components: 1 | 3, sensors: readonly SensorPoint[], lanes: 1 | 4 = 4) {
+export function gatherSensorCorners(rgba: Float32Array, steps: number, components: 1 | 3, sensors: readonly SensorPoint[], lanes: 1 | 4 = 4, timeline?: readonly (readonly SensorPoint[])[]) {
   if (rgba.length < steps * sensors.length * components * 4 * lanes) throw new Error('Truncated GPU sensor corner history.');
   const f = Math.fround, pressure = new Float32Array(steps * sensors.length);
   for (let step = 0; step < steps; step++) for (let s = 0; s < sensors.length; s++) {
-    const point = sensors[s]!, corner = new Float32Array(4);
+    const point = timeline?.[step]?.[s] ?? sensors[s]!, corner = new Float32Array(4);
     for (let c = 0; c < components; c++) for (let k = 0; k < 4; k++) {
       const value = rgba[(((step * sensors.length + s) * components + c) * 4 + k) * lanes]!;
       if (!Number.isFinite(value)) throw new Error('Nonfinite GPU sensor corner.'); corner[k] = f(corner[k]! + value);

@@ -1,6 +1,6 @@
 # Credits and provenance
 
-All current visual elements are original procedural CSS and an original hand-authored SVG. The current build uses local system fonts and no downloaded imagery, audio, remote fonts or runtime libraries. There is no game audio yet.
+All current visual elements are original procedural CSS, Canvas/GPU drawing and an original hand-authored SVG. The current build uses local system fonts and no downloaded imagery, audio, remote fonts or runtime libraries. Room audio is original synthesis: the simulated stereo ear pressure modulates a carrier in the AudioWorklet, with separate short synthesized feedback for the player's own clap and footsteps. No recorded sound asset is used.
 
 The seeded RNG implements xoshiro128** 1.1, based on the public-domain reference by David Blackman and Sebastiano Vigna: https://prng.di.unimi.it/xoshiro128starstar.c . The TypeScript implementation is checked against the reference sequence. The repository uses its own deterministic seed mixer, recorded in the implementation.
 

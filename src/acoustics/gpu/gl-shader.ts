@@ -7,7 +7,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0
 
 /** The second level substitutes the first exact update into the stencil. No
  * timestep is skipped: sources and sensor samples exist at both intermediate times. */
-export function acousticFragment(config: AcousticConfig, steps: 1 | 2, compactRequested = false, skipAir = false, scalar = false, separateProxy = false, proxyOnly = false) {
+export function acousticFragment(config: AcousticConfig, steps: 1 | 2, compactRequested = false, skipAir = false, scalar = false, separateProxy = false, proxyOnly = false, lean = false) {
   const { width, height, components } = config;
   const compact = compactHaloLayout(config), halo = config.halo ?? 0;
   compact.enabled &&= compactRequested;
@@ -33,9 +33,12 @@ float vy${n}(int i,int c){vec4 k=coefficient(i,0);if(k.w==0.0)return 0.0;
  Cell a=cell${n - 1}(i,c); Cell b=cell${n - 1}(down(i),c);return k.z*a.vy-k.w*(b.p-a.p);}
 Cell cell${n}(int i,int c){
  ${n === 1 ? `if((texelFetch(indices,ivec2(i%W,i/W),0).r&0x80000000u)!=0u){
- Cell a=cell0(i,c);float x=a.vx-L*(cell0(i+1,c).p-a.p),y=a.vy-L*(cell0(i+W,c).p-a.p);
+ ${lean ? `ivec2 q=ivec2(c*W+i%W,i/W);vec4 a=texelFetch(state,q,0),l=texelFetch(state,q-ivec2(1,0),0),u=texelFetch(state,q-ivec2(0,1),0);
+ float x=a.y-L*(texelFetch(state,q+ivec2(1,0),0).x-a.x),y=a.z-L*(texelFetch(state,q+ivec2(0,1),0).x-a.x);
+ float left=l.y-L*(a.x-l.x),up=u.z-L*(a.x-u.x);
+ return inject(Cell(a.x-L*((x-left)+(y-up)),x,y,0.0,0.0),i,c,false,step);` : `Cell a=cell0(i,c);float x=a.vx-L*(cell0(i+1,c).p-a.p),y=a.vy-L*(cell0(i+W,c).p-a.p);
  float left=cell0(i-1,c).vx-L*(a.p-cell0(i-1,c).p),up=cell0(i-W,c).vy-L*(a.p-cell0(i-W,c).p);
- return inject(Cell(a.p-L*((x-left)+(y-up)),x,y,a.px,a.py),i,c,false,step);
+ return inject(Cell(a.p-L*((x-left)+(y-up)),x,y,a.px,a.py),i,c,false,step);`}
  }` : ''}
  vec4 kp=coefficient(i,1),kt=coefficient(i,2);
  Cell result=Cell(0.0,vx${n}(i,c),vy${n}(i,c),0.0,0.0); if(kt.w!=0.0)return result;
@@ -55,7 +58,7 @@ const float L=${COURANT.toExponential(9)};
 const int HALO=${halo},HC=${compact.haloCells},IW=${width - 2 * halo};
 uniform sampler2D state,splitY,coefficients;
 uniform usampler2D indices,heads,sources;
-uniform int step,sensorCount;uniform vec2 sensors[16];
+uniform int step,sensorCount;uniform vec2 sensors[32];
 layout(location=0)out vec4 nextState;layout(location=1)out float nextY;
 struct Cell{float p;float vx;float vy;float px;float py;};
 vec4 coefficient(int i,int lane){int index=int(texelFetch(indices,ivec2(i%W,i/W),0).r&0x3fffffffu)*3+lane;return texelFetch(coefficients,ivec2(index%256,index/256),0);}
@@ -83,7 +86,7 @@ void main(){ivec2 xy=ivec2(gl_FragCoord.xy);
  if(xy.y>=H){
   int slot=(xy.y-H)*TW+xy.x;int time=slot/max(1,sensorCount*C*4),sensor=(slot/max(1,C*4))%max(1,sensorCount);
   int component=(slot/4)%C,corner=slot%4;
-  ivec2 point=clamp(ivec2(sensors[sensor])+ivec2(corner%2,corner/2),ivec2(0),ivec2(W-1,H-1));int i=point.y*W+point.x;
+  ivec2 point=clamp(ivec2(sensors[sensor+16*clamp(time-step,0,1)])+ivec2(corner%2,corner/2),ivec2(0),ivec2(W-1,H-1));int i=point.y*W+point.x;
   nextState=texelFetch(state,xy,0);nextY=0.0;
   if(sensorCount>0 && time==step)nextState=vec4(cell1(i,component).p,0.0,0.0,0.0);
   ${steps === 2 ? 'if(sensorCount>0 && time==step+1)nextState=vec4(cell2(i,component).p,0.0,0.0,0.0);' : ''}

@@ -7,6 +7,11 @@ import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
 import type { SourceIncrement } from '../../src/acoustics/cpu/solver';
 import type { SensorBlock } from '../../src/acoustics/sensors';
 import { normalizeMovement } from '../../src/core/commands';
+import { listeningRoom, roomData } from '../../src/game/listening-room';
+import { Rattle } from '../../src/game/rattle';
+import solutionData from '../../src/content/listening-room-solution.json';
+import { parseReplay, assertReplayMatchesLevel } from '../../src/core/replay';
+import { hashJson } from '../../src/core/hash';
 
 function fixture(floor = 0) {
   const width = 96, height = 64;
@@ -24,6 +29,36 @@ function recording() {
   return { ticks: new AcousticTicks(backend, 1), sources };
 }
 describe('physical player integration', () => {
+  it('cancels holds without throwing and makes a released stone land, inject and remain recoverable', async () => {
+    const { map } = fixture(), player = new PlayerSimulation(map, { x: 1, y: 1 }, undefined, { carriedStone: true }), r = recording();
+    const aim = { x: 1.3, y: 1 };
+    await player.advance(r.ticks, [{ kind: 'throw', phase: 'hold', aim }, { kind: 'throw', phase: 'cancel' }, { kind: 'throw', phase: 'release', aim }]);
+    expect(player.snapshot().carrying).toBe(true); expect(player.snapshot().stone).toBeNull();
+    await player.advance(r.ticks, [{ kind: 'throw', phase: 'hold', aim }, { kind: 'throw', phase: 'release', aim }]);
+    for (let i = 0; i < 8; i++) await player.advance(r.ticks, []);
+    expect(player.snapshot().impacts).toBe(1); expect(player.snapshot().stone!.remaining).toBe(0);
+    expect(r.sources.flat().some((source) => Math.abs(source.value) > 0.01)).toBe(true);
+    await player.advance(r.ticks, [{ kind: 'interact' }]); expect(player.snapshot().carrying).toBe(true); expect(player.snapshot().stone).toBeNull();
+  });
+  it('muffles hidden sources without switching them off and exits hiding on movement', async () => {
+    const { map, floors } = fixture(3), player = new PlayerSimulation(map, { x: 1, y: 1 }, floors), r = recording();
+    await player.advance(r.ticks, [{ kind: 'interact' }, { kind: 'clap' }, { kind: 'hum', held: true, pitch: 0.5 }]);
+    expect(player.snapshot().hiding).toBe(true); expect(player.snapshot().pulses[0]!.gain).toBe(0.25);
+    expect(r.sources.flat().some((source) => Math.abs(source.value) > 0)).toBe(true);
+    await player.advance(r.ticks, [normalizeMovement(1, 0)]); expect(player.snapshot().hiding).toBe(false);
+  });
+  it('completes the authored room using ordinary movement and interact commands', async () => {
+    const { map, floors } = listeningRoom(), player = new PlayerSimulation(map, roomData.spawn, floors, { carriedStone: true, exit: roomData.exit }), r = recording();
+    const solution = parseReplay(solutionData); assertReplayMatchesLevel(solution, roomData.id, await hashJson(roomData));
+    for (let i = 0; i < solution.durationTicks; i++) await player.advance(r.ticks, solution.commands.filter((entry) => entry.tick === i).map((entry) => entry.command));
+    expect(player.snapshot().completed).toBe(true);
+  });
+  it('moves the rattle needle only from field samples and lets it decay', () => {
+    const rattle = new Rattle(); rattle.update(new Float32Array(42), 3, 2); expect(rattle.needle).toBe(0);
+    rattle.update(new Float32Array(42).fill(0.01), 3, 2); expect(rattle.needle).toBeGreaterThan(0);
+    const peak = rattle.needle; for (let i = 0; i < 150; i++) rattle.update(new Float32Array(42), 3, 2);
+    expect(rattle.needle).toBeLessThan(peak / 100);
+  });
   it('replays normalized input deterministically and keeps diagonal speed bounded', async () => {
     const { map, floors } = fixture();
     const a = new PlayerSimulation(map, { x: 1, y: 1 }, floors), b = new PlayerSimulation(map, { x: 1, y: 1 }, floors);

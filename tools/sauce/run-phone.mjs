@@ -145,10 +145,11 @@ try {
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
     || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
   const kernel = String(args.kernel ?? (workload === 'full' ? 'fused' : 'baseline'));
-  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed', ...(workload === 'full' ? ['partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'vector', 'vector-temporal', 'vector-sweep', 'sweep'] : [])].includes(kernel)) throw new Error('Invalid kernel selection.');
+  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed', ...(workload === 'full' ? ['partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'rows2', 'rows2-sweep', 'lean', 'lean-sweep', 'vector', 'vector-temporal', 'vector-sweep', 'sweep'] : [])].includes(kernel)) throw new Error('Invalid kernel selection.');
   if (args.quality && (workload !== 'full' || !['desktop', 'phone'].includes(args.quality))) throw new Error('Rendering tiers apply only to the full solver: --quality=desktop|phone.');
   if (kernel.endsWith('sweep') && standard) throw new Error('Sweeps require --quick.');
-  if (kernel.startsWith('vector') && backends.some((backend) => backend !== 'webgl2')) throw new Error('Vector kernels require WebGL2.');
+  if ((kernel.startsWith('vector') || kernel.startsWith('lean')) && backends.some((backend) => backend !== 'webgl2')) throw new Error('Vector kernels require WebGL2.');
+  if (kernel.startsWith('rows2') && backends.some((backend) => backend !== 'webgpu')) throw new Error('Rows2 requires WebGPU.');
   const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device, ...(args.quality ? { quality: args.quality } : {}) };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
@@ -156,7 +157,7 @@ try {
   const expected = JSON.parse(await readFile(manifestPath, 'utf8'));
   const build = await verifiedBuild(process.cwd(), dirname(manifestPath));
   if ((expected.source?.kind ?? 'bare') !== (workload === 'room' ? 'room-prototype' : workload === 'full' ? 'acoustic-lab' : 'bare')) throw new Error('Build provenance does not match selected workload.');
-  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'vector', 'vector-temporal', 'vector-sweep', 'sweep'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
+  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'rows2', 'rows2-sweep', 'lean', 'lean-sweep', 'vector', 'vector-temporal', 'vector-sweep', 'sweep'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
   const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   if (expected.schemaVersion !== 1 || expected.assetFingerprint !== hash(expected.assets) || expected.source?.fingerprint !== hash(expected.source?.files)) throw new Error('Expected benchmark manifest is invalid; rebuild the benchmark.');
   finalReport = { schemaVersion: 1, kind: `sauce-real-phone-${workload}-solver`, startedAt: startedAt.toISOString(),

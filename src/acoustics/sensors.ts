@@ -2,6 +2,19 @@ import { ACOUSTICS } from './config';
 import type { CpuAcoustics } from './cpu/solver';
 import type { SourceTimeline } from './sources';
 export interface SensorPoint { readonly x: number; readonly y: number }
+export type SensorTimeline = readonly (readonly SensorPoint[])[];
+/** Quantize once to the same coordinates consumed by GPU float buffers. */
+export function sensorTimeline(points: SensorTimeline | undefined, fixed: readonly SensorPoint[], steps: number, width: number, height: number): SensorTimeline {
+  const rows = points ?? Array.from({ length: steps }, () => fixed);
+  if (rows.length !== steps) throw new Error('Invalid sensor timeline length.');
+  return rows.map((row) => {
+    if (row.length !== fixed.length) throw new Error('Sensor count changed within a batch.');
+    return row.map(({ x, y }) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > width - 1 || y > height - 1) throw new Error('Sensor outside the acoustic grid.');
+      return { x: Math.fround(x), y: Math.fround(y) };
+    });
+  });
+}
 export interface SensorBlock { readonly firstStep: number; readonly count: number; readonly sensorCount: number; readonly pressure: Float32Array }
 
 /** Sample AFTER every acoustic update. Step 1 is the state after advancing initial step 0. */

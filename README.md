@@ -4,11 +4,11 @@ A browser stealth game where sound briefly reveals a dark, drowned monastery—a
 
 ## Status
 
-Foundations are implemented: a static capability screen, real WebGPU/WebGL2 numerical probes, deterministic input/replay/data contracts and a verification ledger. The production CPU acoustic reference passed all six physics gates from a clean M1 checkout. A developer room now connects movement, collision, footsteps, clap and hum to the full solver. Audio, complete interactions, monster and campaign remain unfinished. Full PC and phone gameplay is required; current midrange Android Chrome and iPhone Safari are the mobile baseline.
+Foundations are implemented: a static capability screen, real WebGPU/WebGL2 numerical probes, deterministic input/replay/data contracts and a verification ledger. The production CPU acoustic reference passed all six physics gates from a clean M1 checkout. The Listening Room now has moving ears, field-derived stereo audio, all seven input groups, a throwable/recoverable stone, hiding, a pressure-driven rattle needle, dark reveal and an ordinary exit. Audio polish, full control/lifecycle coverage, monster and campaign remain unfinished. Full PC and phone gameplay is required; current midrange Android Chrome and iPhone Safari are the mobile baseline.
 
 The original three-colour GPU layout missed the bare-solver budget on both tested phones. Optimization now passes three sustained trials on each tested phone: iPhone 15 WebGPU at 72.5–72.8 batches/s and 16 ms p95, and Galaxy S23 FE WebGL2 at 73.2–74.7 batches/s and 14.4–15.4 ms p95. Physics and the 60 fps target are unchanged. See the [optimization evidence](docs/SOLVER_OPTIMIZATION.md) and preserved [baseline results](docs/PERFORMANCE_RESULTS.md). Full-game performance and representative device coverage remain unproven.
 
-The **full physical solver** and added player/field comparison pass on both real phones, but the latest short diagnostics still miss budget: iPhone WebGPU 67.031 completed batches/s / 17 ms p95; Android WebGL2 26.850 / 39.4 ms. Layout/dispatch candidates, including two vector variants, did not justify replacing the default. The normal build includes `/bench.html` and `/room.html`; prototype control checks pass on both tested phones. M2 target performance and complete gameplay remain open. See the [dated optimization results](docs/FULL_SOLVER_OPTIMIZATION.md) and [full solver history](docs/FULL_SOLVER.md) for timing limitations and reproduction.
+The **full physical solver** and moving-player/ear comparison pass on both real phones, but the latest short optimization candidates still miss budget: iPhone WebGPU rows2 at 62.843 completed batches/s / 18 ms p95; Android WebGL2 lean at 23.949 / 47.9 ms. Same-allocation baseline bookends remain in the reports; defaults are unchanged. The normal build includes `/bench.html` and `/room.html`. Real-phone room tests exercise audio activation, touch interactions and ordinary completion; audio underruns remain. M2 target performance and complete gameplay remain open. See the [dated optimization results](docs/FULL_SOLVER_OPTIMIZATION.md) and [audio/gameplay record](docs/AUDIO_GAMEPLAY.md).
 
 ## Project documents
 
@@ -23,6 +23,7 @@ The **full physical solver** and added player/field comparison pass on both real
 - [Measured performance](docs/PERFORMANCE_RESULTS.md): dated G4 and physical-phone evidence, failures, cleanup and unresolved target coverage.
 - [Full GPU integration](docs/FULL_SOLVER.md): production solver, parity, complete acoustic workload and limitations.
 - [Room prototype](docs/ROOM_PROTOTYPE.md): implemented controls, player-to-field pipeline, physical-phone checks and unfinished gameplay.
+- [Audio and gameplay](docs/AUDIO_GAMEPLAY.md): moving ears, DSP, input/exit evidence, audio failures and remaining coverage.
 - [Physics reference](docs/PHYSICS.md): update order, materials, absorbing halo, conservation and measurement definitions.
 - [Solver optimization](docs/SOLVER_OPTIMIZATION.md): preserving the physical update while investigating layout and pass cost on both phones.
 - [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.
@@ -51,7 +52,7 @@ Individual commands: `npm run lint`, `npm run typecheck`, `npm test`, `npm run b
 
 For the full acoustic developer benchmark, run `npm run build`, then `npm run preview` and open `/bench.html`. Select a backend, run the measurement and export JSON. It includes the full fixed grid and sensors but excludes gameplay, audio processing and geometry changes during timing. Short diagnostics remain separate from standard sustained trials.
 
-The same built preview exposes `/room.html`. Enter the room to try keyboard/mouse or simultaneous touch movement and hum. This small authored development room preserves cell size, all three Float32 fields and 840 Hz simulation; it does not qualify the unchanged 704 × 576 performance target. See the [prototype guide](docs/ROOM_PROTOTYPE.md).
+The same built preview exposes `/room.html`. Enter starts audio from your gesture. Try clap, movement/hum, throwing, nearby pickup, hiding in moss/water and Interact at the exit arrow. This small authored development room preserves cell size, all three attribution classes, all five Float32 acoustic fields and 840 Hz simulation; it does not qualify the unchanged 704 × 576 performance target. See the [prototype guide](docs/ROOM_PROTOTYPE.md). Build scripts avoid a diagnosed optional Windows mapped-drive lookup hang; the latest full local browser rerun remains blocked by Chrome startup, separately from successful physical-phone tests.
 
 Current foundation-suite coverage: Windows Chrome 154 with software WebGPU/WebGL2, Linux Chrome 155 on a Colab NVIDIA G4 GPU, and Chrome-emulated phone layouts. The separate bare-solver benchmark now has sustained G4 measurements and physical-phone investigation; see the [dated results](docs/PERFORMANCE_RESULTS.md). That does not establish full-game phone acceptance or representative PC performance. Capability probes use actual operations, not browser-name assumptions. Real phone coverage is required by the release manifest.
 
@@ -61,11 +62,11 @@ The separate developer benchmark runs a 704 × 576 homogeneous GPU solver with 1
 
 ## Static deployment
 
-`npm run build` produces `dist/`. Upload its complete contents with `index.html` at the chosen static host's entry point. Relative assets support nested paths. The current artifact has no external runtime requests and no server/API dependency. Offline caching, gameplay and audio arrive in later milestones; merely building this screen does not claim offline reload or a playable release. No public deployment is configured.
+`npm run build` produces `dist/`. Upload its complete contents with `index.html` at the chosen static host's entry point. Relative assets support nested paths. The current artifact has no external runtime requests and no server/API dependency. The room includes procedural audio and prototype gameplay; offline caching and the campaign remain unfinished. This is not a release build. No public deployment is configured.
 
-## Planned controls
+## Room controls
 
-PC: WASD move, Shift sneak, Space run, left-click clap, hold right-click and wheel to hum/adjust pitch, hold/release Q to throw, E interact. Phones receive equivalents for all seven input groups by M3; no feature is reserved for PC. Input cancellation is distinct from releasing a throw. Gameplay controls are not active on the foundation screen.
+PC: WASD/arrows move, Shift sneak, Space run, left-click clap, hold right-click and wheel to hum/adjust pitch, hold/release Q to throw toward the pointer, E interact. Phones have a direction pad, Sneak/Run, Clap, Hum/pitch slider, hold/drag/release Throw and Pick up / hide / use. Input cancellation is distinct from releasing a throw. Gameplay controls are active on `/room.html`, not the foundation screen.
 
 ## Continuing development
 

@@ -7,8 +7,10 @@ import { verifiedBuild } from '../perf-preflight/provenance.ts';
 const output = process.argv[2] ?? 'artifacts/acoustic-lab/webgpu-parity.json';
 const backend = process.argv[3] ?? 'webgpu';
 const temporal = ['temporal', 'partitioned', 'regions', 'scalar', 'compact-regions', 'sparse-regions', 'vector-temporal'].includes(process.argv[4]);
+const lean = process.argv[4] === 'lean';
 const vector = ['vector', 'vector-temporal'].includes(process.argv[4]);
 const narrow = process.argv[4] === 'narrow';
+const rows2 = process.argv[4] === 'rows2';
 const sparse = process.argv[4] === 'sparse-regions';
 const packed = process.argv[4] === 'packed';
 const compact = process.argv[4] === 'compact-regions';
@@ -41,8 +43,8 @@ try {
   await page.goto('http://127.0.0.1:4176');
   await page.waitForFunction(() => !!window.acousticLab);
   const result = await Promise.race([
-    page.evaluate(({ backend, temporal, mode, offscreen, partition, regions, narrow, scalar, compact, packed, sparse, vector }) => mode === 'parity' ? window.acousticLab.parity(backend, temporal, offscreen, partition, regions, narrow ? 1 : 4, scalar, compact, packed, sparse, vector)
-      : window.acousticLab.runFullSolver({ backends: [backend], components: [3], kernel: vector ? (temporal ? 'vector-temporal' : 'vector') : sparse ? 'sparse-regions' : packed ? 'packed' : compact ? 'compact-regions' : scalar ? (temporal ? 'scalar' : 'scalar-single') : narrow ? 'narrow' : regions ? (temporal ? 'regions' : 'regions-single') : partition ? 'partitioned' : temporal ? 'temporal' : 'fused', warmupSeconds: 0, measuredSeconds: 1, runs: 1, offscreen }), { backend, temporal, mode, offscreen, partition, regions, narrow, scalar, compact, packed, sparse, vector }),
+    page.evaluate(({ backend, temporal, mode, offscreen, partition, regions, narrow, rows2, scalar, compact, packed, sparse, vector, lean }) => mode === 'parity' ? window.acousticLab.parity(backend, temporal, offscreen, partition, regions, narrow ? 1 : rows2 ? 2 : 4, scalar, compact, packed, sparse, vector, lean)
+      : window.acousticLab.runFullSolver({ backends: [backend], components: [3], kernel: rows2 ? 'rows2' : lean ? 'lean' : vector ? (temporal ? 'vector-temporal' : 'vector') : sparse ? 'sparse-regions' : packed ? 'packed' : compact ? 'compact-regions' : scalar ? (temporal ? 'scalar' : 'scalar-single') : narrow ? 'narrow' : regions ? (temporal ? 'regions' : 'regions-single') : partition ? 'partitioned' : temporal ? 'temporal' : 'fused', warmupSeconds: 0, measuredSeconds: 1, runs: 1, offscreen }), { backend, temporal, mode, offscreen, partition, regions, narrow, rows2, scalar, compact, packed, sparse, vector, lean }),
     new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Full solver parity exceeded 180 seconds.')), 180000); }),
   ]);
   await mkdir(resolve(output, '..'), { recursive: true });

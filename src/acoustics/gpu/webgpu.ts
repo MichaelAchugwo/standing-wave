@@ -1,11 +1,14 @@
 import { CpuAcoustics } from '../cpu/solver';
 import type { AcousticSnapshot, SourceIncrement } from '../cpu/solver';
 import type { SensorBlock, SensorPoint } from '../sensors';
+import { sensorTimeline } from '../sensors';
+import type { SensorTimeline } from '../sensors';
 import { gatherSensorCorners, gpuCoefficients, gpuLayout, gpuPackedLayout, gpuSources } from './layout';
 import type { SourceWorkspace } from './layout';
 import { acousticShader } from './shader';
 import type { AcousticBatchTiming } from './timing';
 import { gpuPassTiming } from './timing';
+import { createGpuReveal } from './reveal';
 
 /** Full physical WebGPU implementation. One in-flight batch, pooled sensor
  * staging, explicit completion. Timing must include this completion boundary. */
@@ -19,6 +22,8 @@ export class WebGpuAcoustics {
   private readonly history: GPUBuffer;
   private readonly staging: GPUBuffer;
   private readonly params: GPUBuffer;
+  private sensorBuffer!: GPUBuffer;
+  private reveal: ReturnType<typeof createGpuReveal> | undefined;
   private readonly timer: { queries: GPUQuerySet; resolve: GPUBuffer; staging: GPUBuffer } | undefined;
   private groups: [GPUBindGroup, GPUBindGroup] | undefined;
   private pipeline: GPUComputePipeline | undefined;
@@ -79,7 +84,8 @@ export class WebGpuAcoustics {
     };
     const coefficientBuffer = storage(table.data, 'interned acoustic coefficients');
     const indexBuffer = storage(table.fastIndices, 'acoustic coefficient indices and exact air specialization');
-    const sensorBuffer = storage(new Float32Array(this.sensors.flatMap((point) => [point.x, point.y])), 'sensor coordinates');
+    const sensorBuffer = storage(new Float32Array(14 * this.sensors.length * 2), 'per-substep sensor coordinates');
+    this.sensorBuffer = sensorBuffer;
     const shader = device.createShaderModule({ code: acousticShader(this.initial.config, this.workgroupRows, this.packed), label: 'full acoustic stencil and sensors' });
     const messages = (await shader.getCompilationInfo()).messages.filter((message) => message.type === 'error');
     if (messages.length) throw new Error(messages.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join('\n'));
@@ -93,7 +99,7 @@ export class WebGpuAcoustics {
       indexBuffer, this.heads, this.sources, sensorBuffer, this.history, this.params].map((buffer, binding) => ({ binding, resource: { buffer, ...(binding === 8 ? { size: 8 } : {}) } })) })) as [GPUBindGroup, GPUBindGroup];
   }
   get stepIndex() { return this.completed; }
-  async presentOn(canvas: HTMLCanvasElement, width: number, height: number, offscreen = false) {
+  async presentOn(canvas: HTMLCanvasElement, width: number, height: number, offscreen = false, dark = false) {
     this.ready();
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error('Invalid presentation size.');
     const context = offscreen ? null : canvas.getContext('webgpu'); if (!offscreen && !context) throw new Error('WebGPU presentation unavailable.');
@@ -114,18 +120,22 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
     const pipeline = await this.device.createRenderPipelineAsync({ layout: 'auto', vertex: { module: shader, entryPoint: 'vertex' }, fragment: { module: shader, entryPoint: 'fragment', targets: [{ format }] }, primitive: { topology: 'triangle-list' } });
     const groups = this.states.map((buffer) => this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] }));
     this.presentation = { ...(context ? { context } : {}), ...(target ? { target } : {}), pipeline, groups };
+    this.reveal?.textures.forEach((texture) => texture.destroy()); this.reveal = undefined;
+    if (dark) { this.reveal = createGpuReveal(this.device, this.states, w, h, components, this.packed, format); this.presentation.pipeline = this.reveal.displayPipeline; this.presentation.groups = this.reveal.displayGroups; }
   }
   private ready() {
     if (this.destroyed || this.failure || this.pending) throw new Error(this.failure ?? (this.pending ? 'Acoustic operation already in flight.' : 'Acoustic solver destroyed.'));
   }
-  async advance(steps: readonly (readonly SourceIncrement[])[]): Promise<SensorBlock> {
+  async advance(steps: readonly (readonly SourceIncrement[])[], movingSensors?: SensorTimeline): Promise<SensorBlock> {
     this.ready();
+    const positions = sensorTimeline(movingSensors, this.sensors, steps.length, this.initial.config.width, this.initial.config.height);
     const started = performance.now(); this.lastTiming = undefined;
     if (!Number.isSafeInteger(this.completed + steps.length)) throw new Error('Acoustic step overflow.');
     const sources = gpuSources(this.initial.config, this.initial.materials, steps, this.sourceWorkspace); this.sourceWorkspace = sources.workspace;
     const firstStep = this.completed + 1;
     this.pending = true;
     try {
+      if (this.sensors.length) this.device.queue.writeBuffer(this.sensorBuffer, 0, new Float32Array(positions.flatMap((row) => row.flatMap((p) => [p.x, p.y]))));
       for (const update of sources.updates) this.device.queue.writeBuffer(this.heads, update.cell * 4, new Uint32Array([update.head]));
       this.device.queue.writeBuffer(this.sources, 0, sources.words);
       const encoder = this.device.createCommandEncoder({ label: 'complete acoustic batch' });
@@ -138,9 +148,14 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
       }
       pass.end();
       const bytes = steps.length * this.sensors.length * this.initial.config.components * 4 * 4;
+      if (this.reveal) {
+        const glow = this.reveal;
+        const pass = encoder.beginRenderPass({ colorAttachments: [{ view: glow.textures[1 - glow.side]!.createView(), loadOp: 'clear', storeOp: 'store' }] });
+        pass.setPipeline(glow.pipeline); pass.setBindGroup(0, glow.groups[this.side * 2 + glow.side]!); pass.draw(3); pass.end(); glow.side = 1 - glow.side;
+      }
       if (this.presentation) {
         const draw = encoder.beginRenderPass({ ...(this.timer ? { timestampWrites: { querySet: this.timer.queries, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3 } } : {}), colorAttachments: [{ view: (this.presentation.target ?? this.presentation.context!.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
-        draw.setPipeline(this.presentation.pipeline); draw.setBindGroup(0, this.presentation.groups[this.side]!); draw.draw(3); draw.end();
+        draw.setPipeline(this.presentation.pipeline); draw.setBindGroup(0, this.presentation.groups[this.reveal?.side ?? this.side]!); draw.draw(3); draw.end();
       }
       // Readback follows drawing so its completion includes the entire batch.
       if (bytes) encoder.copyBufferToBuffer(this.history, 0, this.staging, 0, bytes);
@@ -155,7 +170,7 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
       ]);
       const completed = performance.now();
       if (bytes) {
-        pressure = gatherSensorCorners(new Float32Array(this.staging.getMappedRange(0, bytes).slice(0)), steps.length, this.initial.config.components, this.sensors, 1); this.staging.unmap();
+        pressure = gatherSensorCorners(new Float32Array(this.staging.getMappedRange(0, bytes).slice(0)), steps.length, this.initial.config.components, this.sensors, 1, positions); this.staging.unmap();
       } else { pressure = new Float32Array(); }
       let gpuTiming = gpuPassTiming(new BigUint64Array());
       if (this.timer) {
@@ -181,5 +196,5 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
       return { version: 1, config: { ...this.initial.config }, step: this.completed, materials: this.initial.materials.slice(), state: this.layout.unpack(packed, this.initial.state) };
     } finally { staging.destroy(); this.pending = false; }
   }
-  destroy() { this.destroyed = true; this.timer?.queries.destroy(); this.presentation?.context?.unconfigure(); this.presentation?.target?.destroy(); for (const buffer of this.buffers) buffer.destroy(); }
+  destroy() { this.destroyed = true; this.timer?.queries.destroy(); this.reveal?.textures.forEach((texture) => texture.destroy()); this.presentation?.context?.unconfigure(); this.presentation?.target?.destroy(); for (const buffer of this.buffers) buffer.destroy(); }
 }

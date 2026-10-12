@@ -84,7 +84,7 @@ fn main(@builtin(global_invocation_id) id:vec3u){
  let slot=id.y*W*C+id.x;
  if(slot<params.sensors*C*4u){
   let sensor=slot/(C*4u);let c=(slot/4u)%C;let corner=slot%4u;
-  let position=min(vec2u(sensors[sensor])+vec2u(corner%2u,corner/2u),vec2u(W-1u,H-1u));
+  let position=min(vec2u(sensors[params.step*params.sensors+sensor])+vec2u(corner%2u,corner/2u),vec2u(W-1u,H-1u));
   history[params.step*params.sensors*C*4u+slot]=update(position.y*W+position.x,c).p;
  }
 }

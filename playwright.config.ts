@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const profile = process.env.SW_BROWSER_PROFILE ?? 'swiftshader';
+const testPort = Number(process.env.SW_BROWSER_PORT ?? 4173);
 if (profile !== 'swiftshader' && profile !== 'colab-hardware' && profile !== 'colab-swiftshader') {
   throw new Error('SW_BROWSER_PROFILE must be swiftshader, colab-hardware or colab-swiftshader.');
 }
@@ -26,12 +27,13 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['json', { outputFile: 'artifacts/playwright.json' }]],
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: `http://127.0.0.1:${testPort}`,
     viewport: { width: 1440, height: 1000 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     channel: 'chrome',
     launchOptions: {
+      timeout: 60000,
       // Colab runs as root. The explicit opt-out is only for its isolated localhost test runtime.
       chromiumSandbox: !isolatedColabNoSandbox,
       // Playwright's ANGLE override conflicts with WebGPU SwiftShader on Windows.
@@ -44,7 +46,7 @@ export default defineConfig({
   projects: [{ name: `chrome-${profile}` }],
   webServer: {
     command: 'npx tsx tools/serve.ts',
-    url: 'http://127.0.0.1:4173',
+    url: `http://127.0.0.1:${testPort}`,
     reuseExistingServer: false,
     timeout: 20_000,
   },

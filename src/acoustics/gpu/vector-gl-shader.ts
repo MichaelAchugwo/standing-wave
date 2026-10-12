@@ -11,7 +11,7 @@ export function vectorAcousticFragment(config: AcousticConfig, steps: 1 | 2) {
 precision highp float;precision highp int;precision highp usampler2D;
 const int W=${w},H=${h},N=${w * h},HALO=${halo};const float L=${COURANT.toExponential(9)};
 uniform sampler2D state,velocityX,velocityY,splitY,coefficients;
-uniform usampler2D indices,heads,sources;uniform int step,sensorCount;uniform vec2 sensors[16];
+uniform usampler2D indices,heads,sources;uniform int step,sensorCount;uniform vec2 sensors[32];
 layout(location=0)out vec4 outP;layout(location=1)out vec4 outX;layout(location=2)out vec4 outY;layout(location=3)out vec4 outAux;
 struct Cell{vec3 p;vec3 vx;vec3 vy;vec3 px;vec3 py;};
 vec4 coefficient(int i,int lane){int index=int(texelFetch(indices,ivec2(i%W,i/W),0).r&0x3fffffffu)*3+lane;return texelFetch(coefficients,ivec2(index%256,index/256),0);}
@@ -71,7 +71,7 @@ void main(){ivec2 xy=ivec2(gl_FragCoord.xy);
  if(xy.y>=H){int slot=(xy.y-H)*W+xy.x,time=slot/max(1,sensorCount*12),sensor=(slot/12)%max(1,sensorCount),component=(slot/4)%3,corner=slot%4;
   outP=texelFetch(state,xy,0);outX=vec4(0.0);outY=vec4(0.0);outAux=vec4(0.0);
   if(sensorCount==0)return;
-  ivec2 point=clamp(ivec2(sensors[sensor])+ivec2(corner%2,corner/2),ivec2(0),ivec2(W-1,H-1));int i=point.y*W+point.x;
+  ivec2 point=clamp(ivec2(sensors[sensor+16*clamp(time-step,0,1)])+ivec2(corner%2,corner/2),ivec2(0),ivec2(W-1,H-1));int i=point.y*W+point.x;
   if(time==step)outP=vec4(cell1(i).p[component],0.0,0.0,0.0);
   ${steps === 2 ? 'if(time==step+1)outP=vec4(cell2(i).p[component],0.0,0.0,0.0);' : ''}
   return;

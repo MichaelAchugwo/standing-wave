@@ -1,0 +1,59 @@
+# Listening Room audio and interaction development
+
+Work dated 2026-10-12, continuing after `7de928c`. This is M3 development, not completed campaign or phone-performance acceptance. The full 704 × 576 solver target remains 60 completed fourteen-step ticks/second and p95 ≤16.7 ms, with all three Float32 attribution classes unchanged.
+
+## Player, probes and audio
+
+Two listening points follow the player's actual position at every acoustic substep, separated by 0.24 m along the room's horizontal axis. Both GPU paths now accept a bounded, validated sensor timeline. Coordinates are quantized to Float32 before CPU/GPU sampling and bilinear reconstruction uses that same position for each substep. This is a fixed head orientation, not a complete head-turn/spatial-audio implementation. A third fixed probe drives the cavity's rattle needle.
+
+`FieldAudio.start` creates/resumes AudioContext synchronously within the trusted Enter/Resume gesture. The worklet module is locally bundled into a Blob; no CDN, SharedArrayBuffer or cross-origin isolation is needed. Each completed tick transfers fourteen interleaved stereo samples with its first-step timestamp. Discontinuities, nonfinite values and queue overflow fail visibly rather than dropping physical samples. Simulation/audio suspend together and resume at the next committed tick, without hidden-time catch-up.
+
+The shared, unit-tested `FieldRenderer` linearly resamples 840 Hz field samples to the device output rate. Two prototypes exist: signed pressure modulating a 240 Hz carrier, and rectified pressure modulating a 420 Hz carrier. The room provisionally uses the signed version, which retains sign cancellation and has no output without field pressure. Both retain stereo channel separation and measured arrival delay. Saturation bounds output; it does not affect the acoustic field or mechanism. Local clap/footstep foley is generated only for the player's own actions. Thrown impacts have no remote clip or source-position panner.
+
+The initial real-phone runs produced audio but exposed underruns (7 on iPhone, 88 on Android by the final reported worklet snapshot). Those runs remain successful functional checks, **not glitch-free audio acceptance**. Follow-up development separates simulation scheduling from requestAnimationFrame, uses a three-packet (50 ms source-time) startup buffer and short fades at missing-audio boundaries. One tick remains in flight; every tick still computes fourteen substeps. Foreground scheduling can recover up to one late tick; hidden time is discarded only from the scheduler, never from a submitted physical tick. Buffering, readback and device output add latency; 50 ms is not an end-to-end latency promise.
+
+The paced Android follow-up passed with 13 recorded underruns. The equivalent iPhone attempt failed after resume: worklet input reached its 280-source-frame bound while rendering stopped consuming it. Nine checks passed before the failure; this attempt is retained as failed. Resume now replaces the processor and waits for a reset acknowledgment sent from its first rendering callback, with a five-second failure bound, before advancing simulation. Both phones passed all ten checks with this correction. This is evidence for that correction in these sessions, not a complete Safari lifecycle guarantee.
+
+Official API references: [AudioWorklet MessagePort](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletNode/port), [Web Audio](https://www.w3.org/TR/webaudio-1.0/). A running context and nonzero digital output do not establish listening quality, physical speaker/headphone output or acoustic echo perception.
+
+## Interactions and rendering
+
+All seven command groups now have PC/touch adapters in the room: normalized move, sneak, run, clap, hum/pitch, aimed hold/release throw and interact. Throw cancel never releases the carried stone. A thrown stone advances through the ordinary fixed-step state, stops at its landing point or blocked geometry, injects a player-attributed impact pulse, and can be picked up nearby. Interact toggles hiding in moss/water; hiding multiplies clap/hum source amplitude by 0.25 rather than silencing it, and movement exits hiding. The stone is the implemented carried object; bottles, cloak and hand bell are later content.
+
+The cavity's needle receives only local pressure samples and displays smoothed energy when the humming player is nearby. It does not compare source pitch with a stored answer. This is rattle feedback in a physical cavity, not a completed bell-operated door or glass mechanism. The normal exit is reached and activated with Interact; no debug command wins the room.
+
+GPU-only rendering history preserves source colours and decays with a 0.4 s time constant (about 1–2 s visible persistence). This RGBA16F history is visual only; all solver fields remain Float32. It samples end-of-tick pressure and neighbouring cells and never feeds back into physics. Static surface tint/detail multiplies that light; the player and exit marker remain legible. This is an initial reveal treatment, not the finished thin-front art direction. Comfort controls change visual brightness/colour only.
+
+Authored room data and a canonical-hash-bound 91-tick solution input log are under `src/content/`. The same ordinary player path consumes the replay in tests. Live input recording is bounded; overflow makes export fail rather than pretending a truncated log is complete.
+
+## Scope still open
+
+The 96 × 64 Listening Room is a smaller authored level at the common cell size, never the full-size benchmark. Full campaign, monster, all later items/mechanisms, rotating listener orientation, subjective audio review, complete lifecycle/lock/interruption recovery, sustained thermal testing and representative Iris Xe/current-midrange qualification remain unfinished. M2 and M3 are not marked complete. Full solver, room UI and audio evidence must remain separately identified.
+
+## Physical evidence — 2026-10-12
+
+The ten checks are initialization, hide/unhide, clap field response, gesture-started digital field audio, trusted touch throw/impact, concurrent trusted movement/hum, release clearing, coherent pause, resume and ordinary touch exit. Pickup/cancel have unit coverage; physical pickup, aimed drag/cancel, simultaneous pitch adjustment, rotation and screen lock remain untested in this harness.
+
+Final corrected build: base `7de928c`, dirty-source fingerprint `e0a9bc0128281f7e4f0eab149d8f0edfabe8404806225e2954747f9db3419dc7`, asset fingerprint `b5d02e791b651f336fc406c3d89a18675ac847f353e3fac405a0791cd05f985b`. Both reports match the build and confirm owned-session cleanup. Later lab-runner metadata and documentation edits are not part of those tested fingerprints.
+
+| Device/backend | Output rate | After-clap peak / underruns | Final processor peak / underruns | Functional checks |
+| --- | ---: | ---: | ---: | --- |
+| iPhone 15 / iOS 26.7 / Safari / WebGPU | 48,000 Hz | 0.19208 / 0 | 0.22712 / 1 | 10 passed |
+| Galaxy S23 FE / Android 16 / Chrome / WebGL2 | 48,000 Hz | 0.19208 / 1 | 0.19691 / 2 | 10 passed |
+
+The corrected implementation creates a new processor on resume, so its statistics restart: final counters describe that processor, not the entire session. Earlier implementations accumulated counters across reset. Different durations/allocations and counter scopes prevent a controlled numerical improvement claim. Peaks are bounded digital DSP amplitudes before master gain, not measured acoustic loudness. Neither device passes glitch-free/subjective audio acceptance.
+
+Ignored reports under `artifacts/room/`:
+
+| File | Result | SHA-256 |
+| --- | --- | --- |
+| iphone-audio-gameplay-20261012.json | Initial 10-check pass, underruns | `1d214c96fb99f23a01ef5a964e4f8e726093edd3c200c0652b1ea4783086c3b0` |
+| android-audio-gameplay-20261012.json | Initial 10-check pass, underruns | `f876f8c27b1c1c982b6b1eeb29a350c7776d010aca405644440e7d8b9eecaca7` |
+| android-paced-audio-20261012.json | Paced 10-check pass, underruns | `74389c96fb1f24a70644d4f8584da49be5a3dc5fa8f7f2c3644ea4b8c7fa5e9a` |
+| iphone-paced-audio-20261012.json | Failed: queue overflow after resume | `bc5c72ec0021f295de97c366970b7ce632a284384ff9b59a1e553903d7700009` |
+| iphone-render-ack-audio-20261012.json | Corrected 10-check pass | `f8ad50a309166b6f0f0b3e8aebf727a9bbeab11b9d0aae24c9635542290a902b` |
+| android-render-ack-audio-20261012.json | Corrected 10-check pass | `e80938070dd00f2ed9a4d6aaafd625e02b615e62cf409337d825648bb019f56f` |
+
+Every attempt above matched its recorded artifact and confirmed cleanup, including the failed attempt. Final read-only inventory found 43 matching full/room jobs and zero active within the latest 100 RDC results: `artifacts/sauce/audio-gameplay-final-inventory-20261012.json`. It is not an account-wide history claim. Raw reports, credentials and provider identifiers remain outside Git.
+
+Local lint, typecheck, all 117 unit tests and production build pass. Earlier room browser revisions passed with audio/throw/hide/cancel coverage; the final rerun was blocked by Chrome launch timeouts before the app ran. The latest compact phone layout has not received a new screenshot review. No clean cumulative milestone or completed M3 claim is made. Reproduction uses `npm run room:build` and the [Sauce runbook](../tools/sauce/README.md).

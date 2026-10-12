@@ -2,39 +2,43 @@ import { ACOUSTICS } from '../acoustics/config';
 import type { SourceIncrement } from '../acoustics/cpu/solver';
 import { toneBurst } from '../acoustics/sources';
 import type { AcousticTicks } from '../acoustics/tick';
+import type { SensorPoint } from '../acoustics/sensors';
 import type { GameCommand } from '../core/commands';
 import { parseCommand } from '../core/commands';
 import { parseMaterialMap } from '../content/schema';
 import type { MaterialMap } from '../content/schema';
 
-export type PlayerCommand = Extract<GameCommand, { kind: 'move' | 'sneak' | 'run' | 'clap' | 'hum' }>;
+export type PlayerCommand = GameCommand;
 // Provisional authoring choices shared by PC, touch and replay. Acoustic
 // propagation and sample rate are unchanged; floors are separate from walls.
 export const PLAYER = Object.freeze({ radius: 0.18, walk: 1.8, sneak: 0.65, run: 3.4, stride: 0.6 });
-const pulses = { clap: toneBurst(30, 0.12, 0.12), foot: toneBurst(9, 0.18, 0.018) };
+const pulses = { clap: toneBurst(30, 0.12, 0.12), foot: toneBurst(9, 0.18, 0.018), impact: toneBurst(18, 0.3, 0.12) };
 const floorGain = [1, 1, 2, 0.5, 0.65, 1.7, 1.2];
 interface Pulse { kind: keyof typeof pulses; cell: number; index: number; gain: number }
 interface PlayerState {
   step: number; x: number; y: number; moveX: number; moveY: number;
   sneak: boolean; run: boolean; hum: boolean; pitch: number; phase: number;
   humGain: number; distance: number; pulses: Pulse[];
+  hiding: boolean; carrying: boolean; throwHeld: boolean; impacts: number; completed: boolean;
+  stone: { x: number; y: number; vx: number; vy: number; remaining: number } | null;
 }
-const copy = (state: PlayerState): PlayerState => ({ ...state, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
+const copy = (state: PlayerState): PlayerState => ({ ...state, stone: state.stone ? { ...state.stone } : null, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
+export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number } }
 
 /** First player-to-field integration. It accepts the same normalized commands
  * from every input adapter and commits movement only after all sensors arrive.
- * Throw/items/hiding are deliberately not accepted until implemented. */
+ * Throw cancellation has no launch effect; all item impacts enter the field. */
 export class PlayerSimulation {
   private readonly map: MaterialMap;
   private readonly floors: Uint8Array;
   private state: PlayerState;
   private pending = false;
-  constructor(map: MaterialMap, spawn: { x: number; y: number }, floors = new Uint8Array(map.width * map.height)) {
+  constructor(map: MaterialMap, spawn: { x: number; y: number }, floors = new Uint8Array(map.width * map.height), private readonly room: PlayerRoom = {}) {
     this.map = parseMaterialMap(map);
     if (map.cellSizeMeters !== ACOUSTICS.cellSize || floors.length !== map.width * map.height || floors.some((id) => id >= floorGain.length)) throw new Error('Invalid player floor/grid configuration.');
     this.floors = floors.slice();
     if (!Number.isFinite(spawn.x) || !Number.isFinite(spawn.y) || !this.fits(spawn.x, spawn.y)) throw new Error('Player spawn intersects blocked geometry.');
-    this.state = { step: 0, x: spawn.x, y: spawn.y, moveX: 0, moveY: 0, sneak: false, run: false, hum: false, pitch: 0, phase: 0, humGain: 0, distance: 0, pulses: [] };
+    this.state = { step: 0, x: spawn.x, y: spawn.y, moveX: 0, moveY: 0, sneak: false, run: false, hum: false, pitch: 0, phase: 0, humGain: 0, distance: 0, pulses: [], hiding: false, carrying: room.carriedStone ?? false, throwHeld: false, impacts: 0, completed: false, stone: null };
   }
   snapshot() { return copy(this.state); }
   private cell(x: number, y: number) { return Math.floor(y / ACOUSTICS.cellSize) * this.map.width + Math.floor(x / ACOUSTICS.cellSize); }
@@ -53,7 +57,7 @@ export class PlayerSimulation {
     }
     return true;
   }
-  private prepare(commands: readonly PlayerCommand[]) {
+  private prepare(commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[]) {
     const next = copy(this.state); let clap = false;
     for (const input of commands) {
       const command = parseCommand(input);
@@ -63,22 +67,50 @@ export class PlayerSimulation {
         case 'run': next.run = command.held; break;
         case 'hum': next.hum = command.held; next.pitch = command.pitch; break;
         case 'clap': clap = true; break;
-        default: throw new Error('Player interaction is not implemented.');
+        case 'throw': {
+          if (command.phase === 'hold') next.throwHeld = next.carrying;
+          else if (command.phase === 'cancel') next.throwHeld = false;
+          else {
+            if (next.throwHeld && next.carrying) {
+              const dx = command.aim.x - next.x, dy = command.aim.y - next.y, length = Math.hypot(dx, dy);
+              if (length > 0.05) { next.stone = { x: next.x, y: next.y, vx: dx / length * 6, vy: dy / length * 6, remaining: Math.min(length, 3.5) / 6 }; next.carrying = false; }
+            }
+            next.throwHeld = false;
+          }
+          break;
+        }
+        case 'interact': {
+          const exit = this.room.exit;
+          if (exit && Math.hypot(next.x - exit.x, next.y - exit.y) <= exit.radius) next.completed = true;
+          else if (!next.carrying && next.stone?.remaining === 0 && Math.hypot(next.x - next.stone.x, next.y - next.stone.y) < 0.6) { next.carrying = true; next.stone = null; }
+          else if ([3, 4, 5].includes(this.floors[this.cell(next.x, next.y)]!)) next.hiding = !next.hiding;
+          break;
+        }
       }
     }
     // Multiple adapter events in one tick cause one clap, never an input-rate-dependent burst.
-    if (clap) next.pulses.push({ kind: 'clap', cell: this.cell(next.x, next.y), index: 0, gain: 1 });
+    if (clap) next.pulses.push({ kind: 'clap', cell: this.cell(next.x, next.y), index: 0, gain: next.hiding ? 0.25 : 1 });
     const steps: SourceIncrement[][] = [];
+    const positions: (readonly SensorPoint[])[] = [];
     for (let substep = 0; substep < ACOUSTICS.substeps; substep++) {
       const speed = next.sneak ? PLAYER.sneak : next.run ? PLAYER.run : PLAYER.walk;
       const dx = next.moveX * speed / ACOUSTICS.sampleRate, dy = next.moveY * speed / ACOUSTICS.sampleRate;
       const oldX = next.x, oldY = next.y;
+      if (dx !== 0 || dy !== 0) next.hiding = false;
       // Fixed x-then-y circle collision gives deterministic wall sliding. Maximum
       // substep travel is below a cell, preventing wall tunneling.
       if (this.fits(next.x + dx, next.y)) next.x += dx;
       if (this.fits(next.x, next.y + dy)) next.y += dy;
       next.distance += Math.hypot(next.x - oldX, next.y - oldY);
       const cell = this.cell(next.x, next.y);
+      if (next.stone && next.stone.remaining > 0) {
+        const stone = next.stone, dt = Math.min(1 / ACOUSTICS.sampleRate, stone.remaining);
+        const x = stone.x + stone.vx * dt, y = stone.y + stone.vy * dt;
+        const candidate = this.cell(x, y);
+        if (x < 0 || y < 0 || x >= this.map.width * ACOUSTICS.cellSize || y >= this.map.height * ACOUSTICS.cellSize || !this.map.walkable[candidate] || this.map.materials[candidate] === 1) stone.remaining = 0;
+        else { stone.x = x; stone.y = y; stone.remaining = Math.max(0, stone.remaining - dt); }
+        if (stone.remaining === 0) { next.impacts++; next.pulses.push({ kind: 'impact', cell: this.cell(stone.x, stone.y), index: 0, gain: 1 }); }
+      }
       if (next.distance >= PLAYER.stride) {
         next.distance -= PLAYER.stride;
         next.pulses.push({ kind: 'foot', cell, index: 0, gain: floorGain[this.floors[cell]!]! * (next.sneak ? 0.2 : next.run ? 2 : 1) });
@@ -91,18 +123,19 @@ export class PlayerSimulation {
       next.pulses = next.pulses.filter((pulse) => pulse.index < pulses[pulse.kind].length);
       next.humGain += Math.max(-1 / 28, Math.min(1 / 28, Number(next.hum) - next.humGain));
       const frequency = 6 + next.pitch * 26;
-      if (next.humGain > 0) sources.push({ cell, component: 0, value: Math.fround(0.008 * next.humGain * Math.sin(next.phase)) });
+      if (next.humGain > 0) sources.push({ cell, component: 0, value: Math.fround(0.008 * next.humGain * Math.sin(next.phase) * (next.hiding ? 0.25 : 1)) });
       next.phase = (next.phase + 2 * Math.PI * frequency / ACOUSTICS.sampleRate) % (2 * Math.PI);
       next.step++; steps.push(sources);
+      if (sensorsAt) positions.push(sensorsAt(next).map((p) => ({ x: Math.fround(p.x), y: Math.fround(p.y) })));
     }
-    return { next, steps };
+    return { next, steps, positions };
   }
-  async advance(ticks: AcousticTicks, commands: readonly PlayerCommand[]) {
+  async advance(ticks: AcousticTicks, commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[]) {
     if (this.pending || ticks.stepIndex !== this.state.step) throw new Error('Player/acoustic tick is busy or misaligned.');
-    const prepared = this.prepare(commands), start = this.state.step;
+    const prepared = this.prepare(commands, sensorsAt), start = this.state.step;
     this.pending = true;
     try {
-      const sensors = await ticks.advance((step) => prepared.steps[step - start]!);
+      const sensors = await ticks.advance((step) => prepared.steps[step - start]!, sensorsAt ? (step) => prepared.positions[step - start]! : undefined);
       this.state = prepared.next;
       return sensors;
     } finally { this.pending = false; }

@@ -1,0 +1,16 @@
+import authored from '../content/listening-room.json';
+import { ACOUSTICS } from '../acoustics/config';
+import { parseMaterialMap } from '../content/schema';
+
+export const roomData = authored;
+export function listeningRoom() {
+  const { width, height, halo } = authored, cells = width * height;
+  const materials = new Uint8Array(cells), floors = new Uint8Array(cells), walkable = Array<boolean>(cells).fill(false);
+  for (let y = halo; y < height - halo; y++) for (let x = halo; x < width - halo; x++) {
+    const wall = x === halo || x === width - halo - 1 || y === halo || y === height - halo - 1;
+    materials[y * width + x] = wall ? 1 : 0; walkable[y * width + x] = !wall;
+  }
+  for (const [x, y, w, h] of authored.walls) for (let j = y!; j < y! + h!; j++) for (let i = x!; i < x! + w!; i++) { materials[j * width + i] = 1; walkable[j * width + i] = false; }
+  for (const [x, y, w, h, id] of authored.floors) for (let j = y!; j < y! + h!; j++) for (let i = x!; i < x! + w!; i++) floors[j * width + i] = id!;
+  return { width, height, halo, materials, floors, map: parseMaterialMap({ width, height, cellSizeMeters: ACOUSTICS.cellSize, materials: Array.from(materials), walkable }) };
+}

@@ -82,7 +82,7 @@ Final `artifacts/sauce/full-optimization-final-audit-20261012.json` found **26 m
 
 Lint, typecheck, **103 unit tests** and **nine browser tests** passed. Every candidate received local parity testing; measured phone candidates passed their physical numerical checks before timing. After a fresh `npm ci`, clean `bbdef2d` passed F1–F6, P1–P6, local R1/R2 and U1/U2. The cumulative M2 command correctly exits 1 because R3 remains unimplemented in the release ledger; this is not a clean M2 acceptance. Exact report identity is recorded in FULL_SOLVER.md.
 
-M2 remains open: timed geometry changes, device/context recovery, mobile lifecycle/lock/orientation tests, sustained full-workload success and representative Iris Xe/M1/current-midrange coverage. Partial M3 player/room development is recorded below; field audio is not implemented. Next optimization should isolate Android shader/bandwidth cost and readback scheduling; current evidence does not support more packing/partitioning as a default. Any replacement must pass full numerical and controlled phone tests without reducing physical work.
+M2 remains open: timed geometry changes, device/context recovery, mobile lifecycle/lock/orientation tests, sustained full-workload success and representative Iris Xe/M1/current-midrange coverage. Partial M3 player/room and subsequent [field audio](AUDIO_GAMEPLAY.md) development are recorded separately. Next optimization should isolate Android shader/bandwidth cost and readback scheduling; current evidence does not support more packing/partitioning as a default. Any replacement must pass full numerical and controlled phone tests without reducing physical work.
 
 ## Vector attribution experiment and player integration — 2026-10-12
 
@@ -120,4 +120,34 @@ Ignored reports under `artifacts/acoustic-lab/` (all owned-session cleanup confi
 
 Each report embeds the exact dirty-tree source and asset manifest; its base commit alone is not its code identity. Reproduce with `npm run acoustic:build`, then the phone helper's `--workload=full --device=Samsung_Galaxy_S23_FE_free --backends=webgl2 --kernel=vector-sweep --quality=phone --quick` and a fresh `--out` path. The ordered inventory is fused/vector/vector-temporal/fused. Sweep mode rejects standard trials and WebGPU. Individual vector kernels also work in the local lab runner.
 
-The normal build now also contains a [developer room](ROOM_PROTOTYPE.md) with actual movement, collision and player source integration. Its smaller authored map is never substituted for the maximum-grid benchmark. Full performance, audio and finished gameplay remain open.
+The normal build now also contains a [developer room](ROOM_PROTOTYPE.md) with actual movement, collision and player source integration. Its smaller authored map is never substituted for the maximum-grid benchmark. Full performance, audio quality and finished gameplay remain open.
+
+## Lean air branch and two-row workgroups — 2026-10-12
+
+Two additional opt-in candidates preserve the full grid, Float32 state, three attribution classes, materials/PML, ordered sources and all fourteen sensor samples per tick. WebGL `lean` simplifies only the proven exact-air branch, avoiding unused halo/helper work while retaining the general path. WebGPU `rows2` selects two workgroup rows instead of four. Default selection is unchanged.
+
+Each physical allocation ran fused/candidate/fused, one second warm-up and two seconds measurement per case, at the phone render tier (540 × 960). All original parity scenes and the updated moving-ear player comparison passed. These short diagnostics exclude gameplay/audio, changing geometry during timing and sustained thermal qualification.
+
+| Device / case | Completed ticks/s | p95 ms | Combined budget |
+| --- | ---: | ---: | --- |
+| Android fused before | 22.140 | 48.2 | Failed |
+| Android lean | 23.949 | 47.9 | Failed |
+| Android fused after | 22.640 | 48.5 | Failed |
+| iPhone fused before | 61.845 | 18.0 | Failed |
+| iPhone rows2 | 62.843 | 18.0 | Failed |
+| iPhone fused after | 61.722 | 18.0 | Failed |
+
+Lean improves throughput modestly against both bookends, with little p95 change. Rows2 has a small throughput difference with unchanged p95. Neither establishes a repeatable sustained win or meets 60 ticks/s **and** p95 ≤16.7 ms. Do not compare these allocations directly with earlier browser/device allocations as a code-only regression or improvement.
+
+WebGL now attempts optional `EXT_disjoint_timer_query_webgl2` elapsed queries around compute and render, accepting only available, finite, non-disjoint results. This Android run returned null, so host completion wait cannot be partitioned into GPU/bandwidth/driver causes. Reports in this pair retain an outdated prose field saying WebGL timers are unimplemented; the numeric null results remain valid, and the maintained metadata text is corrected. No diagnostic interval is removed from acceptance timing.
+
+Both reports matched their exact dirty source/build and confirmed cleanup:
+
+| File under `artifacts/acoustic-audio/` | Source fingerprint | Report SHA-256 |
+| --- | --- | --- |
+| android-lean-sweep-retry-20261012.json | `3208a7310e98e155ac8ee832fb350aed0a220b60ed14448bae4c4b780ea55400` | `a78cc7370ff7e52f487d8ab1297c7802c0e853de8fe1f0e887cb654add07c547` |
+| iphone-rows2-sweep-20261012.json | `bd01ad37118d411596ca74983d0471778776f5d7bfb0173a5f2f51878206baef` | `eec4c9c31858fd5dd00c93555b712b107596b2e70bca8da82905a856c62894e6` |
+
+The first lean attempt never allocated a phone: a Windows Vite mapped-drive lookup stalled build completion, then stale-source validation correctly rejected the changed build. A bounded local workaround now retains Vite's safe realpath fallback without changing network mappings. Local lean parity passed with zero field/sensor error before physical testing. Its earlier result omitted an explicit lean metadata property; the maintained exporter now includes it.
+
+Reproduce with `npm run acoustic:build`, then `--workload=full --backends=webgl2 --kernel=lean-sweep --quality=phone --quick` for Android or `--backends=webgpu --kernel=rows2-sweep` for iPhone, selecting the exact device and a fresh output path as in the runbook. Single candidates also work in the local runner. Sweeps reject standard mode and incompatible backends. Further work needs GPU diagnosis on Android, sensor/upload/readback overhead profiling, and repeated sustained tests before promoting a candidate. Physics and targets remain unchanged.
