@@ -5,9 +5,10 @@ import { WebGlAcoustics } from '../../src/acoustics/gpu/webgl';
 import type { SensorPoint } from '../../src/acoustics/sensors';
 import type { AcousticBatchTiming } from '../../src/acoustics/gpu/timing';
 import { AcousticTicks } from '../../src/acoustics/tick';
+import { fullKernelSequence } from './kernels';
 import './style.css';
 
-export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal = false, offscreen = false, partition = false) {
+export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal = false, offscreen = false, partition = false, regions = false, workgroupRows: 1 | 2 | 4 = 4, scalar = false, compact = false, packed = false, sparse = false) {
   const adapter = backend === 'webgpu' ? await navigator.gpu?.requestAdapter() : undefined;
   if (backend === 'webgpu' && !adapter) throw new Error('No WebGPU adapter for full solver parity.');
   const device = await adapter?.requestDevice();
@@ -16,7 +17,7 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
   const canvas = document.createElement('canvas');
   document.body.append(canvas);
   const create = (snapshot: AcousticSnapshot, sensors: readonly SensorPoint[]) => device
-    ? WebGpuAcoustics.create(device, snapshot, sensors) : Promise.resolve(new WebGlAcoustics(canvas, snapshot, sensors, temporal, partition));
+    ? WebGpuAcoustics.create(device, snapshot, sensors, workgroupRows, packed) : Promise.resolve(new WebGlAcoustics(canvas, snapshot, sensors, temporal, partition, compact, regions, scalar, sparse));
   const scenes = [];
   try {
     for (const variant of ['rigid', 'materials-halo', 'periodic'] as const) {
@@ -53,7 +54,7 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
             for (const sensor of sensors) expected.push(cpu.sample(sensor.x, sensor.y));
           }
           const block = await gpu.advance(steps);
-          if (!gpu.lastTiming || Object.values(gpu.lastTiming).some((value) => !Number.isFinite(value) || value < 0)) throw new Error('Invalid host batch timing.');
+          if (!gpu.lastTiming || Object.values(gpu.lastTiming).some((value) => value !== null && (!Number.isFinite(value) || value < 0))) throw new Error('Invalid host batch timing.');
           if (block.firstStep !== cpu.stepIndex - count + 1 || block.count !== count) throw new Error('Incorrect sensor timestamps.');
           block.pressure.forEach((value, i) => { sensorError = Math.max(sensorError, Math.abs(value - expected[i]!)); }); samples += block.pressure.length;
           if (cpu.stepIndex === 500 || cpu.stepIndex === 1000) {
@@ -78,14 +79,14 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
     }
     const gl = backend === 'webgl2' ? canvas.getContext('webgl2') : null;
     const debug = gl?.getExtension('WEBGL_debug_renderer_info');
-    return { backend, temporal, partition, presentation: offscreen ? 'offscreen GPU texture, no canvas presentation' : 'canvas', adapter: adapter ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, device: adapter.info.device, description: adapter.info.description }
+    return { backend, temporal, partition, regions, scalar, compact, packed: backend === 'webgpu' ? packed : undefined, sparse, workgroupRows: backend === 'webgpu' ? workgroupRows : undefined, presentation: offscreen ? 'offscreen GPU texture, no canvas presentation' : 'canvas', adapter: adapter ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, device: adapter.info.device, description: adapter.info.description }
       : { renderer: gl?.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) as string },
       userAgent: navigator.userAgent, scenes, errors, passed: scenes.every((scene) => scene.passed) && errors.length === 0 };
   } finally { device?.destroy(); if (backend === 'webgl2') canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); }
 }
 interface LabOptions { backends: ('webgpu' | 'webgl2')[]; components: number[]; kernel: string; warmupSeconds: number; measuredSeconds: number; runs: number; deviceLabel?: string; offscreen?: boolean; quality?: 'desktop' | 'phone' }
 interface Trial { run: number; status: string; samples: number[]; hostPhases: AcousticBatchTiming[]; completedSteps: number; durationMs: number; batchesPerSecond: number; p95Ms: number; solverBudgetMet: boolean }
-interface LabCase { backend: string; components: number; status: string; validation?: Awaited<ReturnType<typeof parity>>; error?: string; trials: Trial[]; finalPeaks?: number[] }
+interface LabCase { backend: string; kernel: string; components: number; status: string; validation?: Awaited<ReturnType<typeof parity>>; error?: string; trials: Trial[]; finalPeaks?: number[] }
 let lastReport: { kind: string; buildInfo: unknown; hiddenDuringRun: boolean; canceled: boolean; cases: LabCase[]; options: LabOptions; workload: unknown } | undefined;
 let running = false;
 export async function runFullSolver(options: LabOptions) {
@@ -93,9 +94,10 @@ export async function runFullSolver(options: LabOptions) {
   if (options.quality !== undefined && !['desktop', 'phone'].includes(options.quality)) throw new Error('Invalid rendering tier.');
   if (options.components.length !== 1 || options.components[0] !== 3 || !options.backends.length
     || options.backends.some((value) => !['webgpu', 'webgl2'].includes(value)) || new Set(options.backends).size !== options.backends.length
-    || !['fused', 'temporal', 'packed', 'partitioned'].includes(options.kernel) || !Number.isInteger(options.runs) || options.runs < 1 || options.runs > 3
+    || !['fused', 'temporal', 'packed', 'partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'sweep'].includes(options.kernel) || !Number.isInteger(options.runs) || options.runs < 1 || options.runs > 3
     || !Number.isFinite(options.warmupSeconds) || options.warmupSeconds < 0 || options.warmupSeconds > 60
     || !Number.isFinite(options.measuredSeconds) || options.measuredSeconds < 1 || options.measuredSeconds > 120) throw new Error('Invalid full solver options.');
+  if (options.kernel === 'sweep' && (options.runs !== 1 || options.measuredSeconds > 5 || options.warmupSeconds > 2)) throw new Error('Kernel sweeps are short diagnostics only.');
   const response = await fetch('./build-info.json'); if (!response.ok) throw new Error('Missing full solver provenance.');
   const buildInfo = await response.json();
   if (buildInfo.source?.kind !== 'acoustic-lab') throw new Error('Wrong build scope for full solver.');
@@ -108,16 +110,16 @@ export async function runFullSolver(options: LabOptions) {
   lastReport = { kind: 'full-acoustic-solver', buildInfo, options, hiddenDuringRun: document.visibilityState !== 'visible', canceled: false, cases: [],
     workload: { width: 704, height: 576, components: 3, halo: 32, stepsPerBatch: 14, sampleRate: 840, precision: 'Float32', renderWidth, renderHeight,
       renderingTier: options.quality ?? 'desktop', viewport: [innerWidth, innerHeight], devicePixelRatio,
-      phaseTimingMethod: 'Host performance.now: submission includes source packing, uploads, command encoding and possible driver stalls; completion wait includes GPU work, transfers and browser scheduling; sensor decode includes host transfer, interpolation and checks. These are not GPU-only simulation/render timings. No phase is subtracted from acceptance.',
+      phaseTimingMethod: 'Host performance.now: submission includes source packing, uploads, command encoding and possible driver stalls; completion wait includes GPU work, transfers and browser scheduling; sensor decode includes host transfer, interpolation and checks. Optional WebGPU timestamps describe pass intervals, which may overlap and are not additive exclusive costs. Span, overlap, render tail and starts relative to the earliest pass start are recorded. Render tail is an interval after compute, not exclusive rendering cost. WebGL GPU timers are not implemented; unavailable intervals are null. Timestamp readback is included in completion. No phase is subtracted from acceptance.',
       sourcesPerStep: 6, sensors: 4, includes: ['all passive materials', 'split PML', 'ordered live source samples', 'every-substep total-field sensors', 'field visualization at declared rendering tier', 'actual GPU completion'],
       excludes: ['gameplay', 'audio processing', 'moving geometry during timed trials', 'thermal qualification beyond recorded duration'],
       acceptance: 'Full physical solver timing only. This does not establish complete gameplay or R3/T2 acceptance.' } };
   try {
-    for (const backend of options.backends) {
-      const entry: LabCase = { backend, components: 3, status: 'validating', trials: [] }; lastReport.cases.push(entry);
+    for (const backend of options.backends) for (const kernel of fullKernelSequence(backend, options.kernel)) {
+      const entry: LabCase = { backend, kernel, components: 3, status: 'validating', trials: [] }; lastReport.cases.push(entry);
       try {
-        const temporal = backend === 'webgl2' && ['temporal', 'partitioned'].includes(options.kernel), partition = backend === 'webgl2' && options.kernel === 'partitioned';
-        entry.validation = await parity(backend, temporal, options.offscreen === true, partition);
+        const temporal = backend === 'webgl2' && ['temporal', 'partitioned', 'regions', 'scalar', 'compact-regions', 'sparse-regions', 'sweep'].includes(kernel), sparse = kernel === 'sparse-regions', compact = kernel === 'compact-regions', scalar = backend === 'webgl2' && kernel.startsWith('scalar'), regions = backend === 'webgl2' && (kernel.startsWith('regions') || scalar || compact || sparse), partition = backend === 'webgl2' && (kernel === 'partitioned' || regions);
+        entry.validation = await parity(backend, temporal, options.offscreen === true, partition, regions, kernel === 'narrow' ? 1 : 4, scalar, compact, kernel === 'packed', sparse);
         if (!entry.validation.passed) throw new Error('Full CPU parity failed.');
         const config = { width: 704, height: 576, components: 3 as const, halo: 32, debug: false };
         const materials = new Uint8Array(config.width * config.height);
@@ -132,8 +134,8 @@ export async function runFullSolver(options: LabOptions) {
         let device: GPUDevice | undefined, solver: WebGpuAcoustics | WebGlAcoustics | undefined;
         try {
           const sensors = [{ x: 352.25, y: 288.25 }, { x: 355.25, y: 288.25 }, { x: 200, y: 150 }, { x: 540, y: 300 }];
-          if (backend === 'webgpu') { const adapter = await navigator.gpu.requestAdapter(); if (!adapter) throw new Error('No WebGPU adapter.'); device = await adapter.requestDevice(); solver = await WebGpuAcoustics.create(device, initial.snapshot(), sensors); }
-          else solver = new WebGlAcoustics(canvas, initial.snapshot(), sensors, temporal, partition);
+          if (backend === 'webgpu') { const adapter = await navigator.gpu.requestAdapter(); if (!adapter) throw new Error('No WebGPU adapter.'); device = await adapter.requestDevice({ requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [] }); solver = await WebGpuAcoustics.create(device, initial.snapshot(), sensors, kernel === 'narrow' ? 1 : 4, kernel === 'packed'); }
+          else solver = new WebGlAcoustics(canvas, initial.snapshot(), sensors, temporal, partition, compact, regions, scalar, sparse);
           await solver.presentOn(canvas, renderWidth, renderHeight, options.offscreen === true);
           const ticks = new AcousticTicks(solver, sensors.length);
           const sourceAt = (step: number) => Array.from({ length: 6 }, (_, source) => ({
@@ -151,7 +153,7 @@ export async function runFullSolver(options: LabOptions) {
               const before = performance.now(); const block = await ticks.advance(sourceAt);
               if (block.count !== 14 || block.pressure.length !== 56) throw new Error('Incomplete substep sensor block.');
               trial.samples.push(performance.now() - before); trial.completedSteps += 14;
-              if (!solver.lastTiming || Object.values(solver.lastTiming).some((value) => !Number.isFinite(value) || value < 0)) throw new Error('Invalid host batch timing.');
+              if (!solver.lastTiming || Object.values(solver.lastTiming).some((value) => value !== null && (!Number.isFinite(value) || value < 0))) throw new Error('Invalid host batch timing.');
               trial.hostPhases.push({ ...solver.lastTiming });
             } while (performance.now() - started < options.measuredSeconds * 1000);
             trial.durationMs = performance.now() - started; trial.batchesPerSecond = trial.samples.length / (trial.durationMs / 1000);

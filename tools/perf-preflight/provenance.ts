@@ -38,10 +38,11 @@ async function listFiles(root: string, directory = root): Promise<string[]> {
 
 export async function sourceProvenance(repositoryRoot: string, kind?: 'acoustic-lab'): Promise<SourceProvenance> {
   if (kind !== undefined && kind !== 'acoustic-lab') throw new Error('Unknown benchmark source scope.');
-  const directories = kind === 'acoustic-lab' ? ['tools/perf-preflight', 'tools/acoustic-lab', 'src/acoustics'] : ['tools/perf-preflight'];
+  const directories = kind === 'acoustic-lab' ? ['tools/perf-preflight', 'tools/acoustic-lab', 'src'] : ['tools/perf-preflight'];
   const benchmarkPaths = (await Promise.all(directories.map(async (directory) => (await listFiles(join(repositoryRoot, directory))).map((path) => `${directory}/${path}`)))).flat();
   const paths = [
     'package.json', 'package-lock.json', 'tsconfig.json',
+    ...(kind === 'acoustic-lab' ? ['index.html', 'bench.html', 'vite.config.ts'] : []),
     ...benchmarkPaths,
   ].sort();
   const files = await Promise.all(paths.map(async (path) => digest(path, await readFile(join(repositoryRoot, path)))));

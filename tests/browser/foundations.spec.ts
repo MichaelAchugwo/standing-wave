@@ -2,6 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import type { CDPSession, Page } from '@playwright/test';
 import type { CapabilityReport } from '../../src/platform/capabilities';
 import { strings } from '../../src/ui/strings';
+import { readFile } from 'node:fs/promises';
 
 interface GpuDiagnostics {
   browser: string;
@@ -224,4 +225,35 @@ test.describe('phone foundations', () => {
     await page.screenshot({ path: 'docs/shots/m0-phone.png', fullPage: true });
     await testInfo.attach('phone-layout', { body: JSON.stringify({ minTouchTargetCssPx, horizontalOverflowCssPx, textScale: 2, originalFontSizes, scaledFontSizes, scaledHorizontalOverflowCssPx }), contentType: 'application/json' });
   });
+});
+
+
+test('full benchmark works under nested hosting and exports completed evidence', async ({ page }, testInfo) => {
+  test.setTimeout(90000);
+  await page.goto('/nested/standing-wave/bench.html');
+  await expect(page.getByRole('heading', { name: 'Full solver benchmark' })).toBeVisible();
+  await expect(page.locator('main')).toContainText('Tests start only when requested');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'artifacts/bench-phone.png', fullPage: true });
+  await page.locator('#backend').selectOption('webgl2');
+  await page.locator('#quality').selectOption('phone');
+  await page.locator('#quick').check();
+  await page.getByRole('button', { name: 'Run benchmark' }).click();
+  await expect(page.getByRole('button', { name: 'Export report' })).toBeEnabled({ timeout: 80000 });
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export report' }).click();
+  const file = await downloaded;
+  const report = JSON.parse(await readFile((await file.path())!, 'utf8'));
+  expect(report.buildInfo.source.kind).toBe('acoustic-lab');
+  expect(report.hiddenDuringRun).toBe(false);
+  expect(report.workload.width).toBe(704); expect(report.workload.height).toBe(576);
+  expect(report.workload.components).toBe(3); expect(report.workload.stepsPerBatch).toBe(14);
+  expect(report.cases).toHaveLength(1); expect(report.cases[0].status).toBe('measured');
+  expect(report.cases[0].validation.passed).toBe(true);
+  const trial = report.cases[0].trials[0];
+  expect(trial.completedSteps).toBe(trial.samples.length * 14);
+  expect(trial.hostPhases).toHaveLength(trial.samples.length);
+  expect(trial.solverBudgetMet).toBe(trial.batchesPerSecond >= 60 && trial.p95Ms <= 16.7);
+  await testInfo.attach('full-benchmark', { body: JSON.stringify(report), contentType: 'application/json' });
 });

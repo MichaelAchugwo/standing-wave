@@ -1,10 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
 import { coefficients } from '../../src/acoustics/materials';
-import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuLayout, gpuSources } from '../../src/acoustics/gpu/layout';
+import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuLayout, gpuPackedLayout, gpuSources } from '../../src/acoustics/gpu/layout';
 import { COURANT } from '../../src/acoustics/config';
+import { coefficientRegions, splitSourceRegions } from '../../src/acoustics/gpu/regions';
 
 describe('production GPU data contract', () => {
+  it('restores inactive halo auxiliaries when packed shaders omit damping updates', () => {
+    const solver = new CpuAcoustics({ width: 19, height: 13, halo: 4, components: 3, haloLoss: 0 });
+    solver.state.px.fill(0.25); solver.state.py.fill(-0.5);
+    const layout = gpuPackedLayout(solver.config), packed = layout.pack(solver.state);
+    // Packed output writes zero into unused px lanes; inactive py is unchanged.
+    for (let i = 0; i < layout.values; i++) packed[4 * i + 3] = 0;
+    expect(layout.unpack(packed, solver.state)).toEqual(solver.state);
+  });
+  it('isolates the entire temporal source dependency without gaps or duplicate writes', () => {
+    const width = 12, height = 9, components = 3;
+    const rectangles = new Float32Array([0, 0, width * components, height]);
+    for (const cells of [[], [0, 13, 14, 106], [55], Array.from({ length: 65 }, (_, i) => i)]) {
+      const split = splitSourceRegions(rectangles, width, components, cells, 1), visits = new Uint8Array(width * height * components);
+      for (const [name, rects] of Object.entries(split)) for (let k = 0; k < rects.length; k += 4) {
+        for (let y = rects[k + 1]!; y < rects[k + 3]!; y++) for (let x = rects[k]!; x < rects[k + 2]!; x++) {
+          visits[y * width * components + x]!++;
+          if (name === 'untouched') for (const cell of cells) expect(Math.abs(x % width - cell % width) > 1 || Math.abs(y - Math.floor(cell / width)) > 1).toBe(true);
+        }
+      }
+      expect(visits.every((value) => value === 1)).toBe(true);
+    }
+  });
+  it('covers every classified cell exactly once, including fragmented and empty classes', () => {
+    for (const pattern of [0, 1, 2, 3]) {
+      const width = 19, height = 13;
+      const indices = Uint32Array.from({ length: width * height }, (_, i) => (pattern === 1 || (pattern === 2 && i % 2 === 0) || (pattern === 3 && Math.sin(i * 1.23) > 0)) ? 0xc0000000 : 0);
+      const cover = coefficientRegions(width, height, indices, 0x40000000), visits = new Uint8Array(indices.length);
+      for (const [name, rectangles] of Object.entries(cover)) for (let k = 0; k < rectangles.length; k += 4) {
+        const [x0, y0, x1, y1] = Array.from(rectangles.subarray(k, k + 4)) as [number, number, number, number];
+        expect(x0).toBeLessThan(x1); expect(y0).toBeLessThan(y1);
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          const i = y * width + x; visits[i] = visits[i]! + 1;
+          expect((indices[i]! & 0x40000000) !== 0).toBe(name === 'air');
+        }
+      }
+      expect(visits.every((value) => value === 1)).toBe(true);
+    }
+  });
   it('packs compact halo corners without overlaps and preserves all five fields', () => {
     for (const halo of [0, 1, 4]) for (const components of [1, 3] as const) {
       const config = { width: 19, height: 13, halo, components };
@@ -13,6 +52,7 @@ describe('production GPU data contract', () => {
       const indices = Array.from({ length: layout.cells }, (_, i) => layout.haloIndex(i)).filter((i) => i >= 0).sort((a, b) => a - b);
       expect(indices).toEqual(Array.from({ length: layout.haloCells }, (_, i) => i));
       expect(layout.unpack(layout.pack(solver.state), solver.state)).toEqual(solver.state);
+      const vector = gpuPackedLayout(config); expect(vector.unpack(vector.pack(solver.state), solver.state)).toEqual(solver.state);
     }
   });
   it('interns every pre-rounded coefficient without changing any bits', () => {

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Standing Wave — solver benchmark</title></head>
+<body><section class="bench-controls"><h1>Full solver benchmark</h1>
+<p>Developer tool. All modes retain 704 × 576 cells, three Float32 source classes, fourteen acoustic updates and every sensor sample. This does not qualify complete gameplay.</p>
+<form id="benchmark-form">
+<label>Backend <select id="backend"><option value="webgpu">WebGPU</option><option value="webgl2">WebGL2</option></select></label>
+<label>Kernel <select id="kernel"></select></label>
+<label>Drawing <select id="quality"><option value="desktop">Desktop 1920 × 1080</option><option value="phone">Phone 540 × 960 / 960 × 540</option></select></label>
+<label><input id="quick" type="checkbox"> Short diagnostic (not sustained qualification)</label>
+<button type="submit" id="start">Run benchmark</button><button type="button" id="export" disabled>Export report</button>
+</form><p>Standard run: three trials, each with 10 seconds warm-up and 60 measured seconds, after numerical validation. Keep this tab visible. The unchanged budget is at least 60 completed batches/s and p95 at most 16.7 ms.</p></section>
+<main aria-live="polite">Ready. Tests start only when requested.</main><pre id="results" aria-label="Benchmark results"></pre>
+<script type="module" src="/tools/acoustic-lab/page.ts"></script></body></html>

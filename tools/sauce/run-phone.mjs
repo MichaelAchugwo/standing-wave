@@ -4,12 +4,14 @@ import process from 'node:process';
 import console from 'node:console';
 import { Buffer } from 'node:buffer';
 import { URL } from 'node:url';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { verifiedBuild } from '../perf-preflight/provenance.ts';
 import { manifestsMatch } from './manifest-equality.ts';
+import { fullKernelSequence } from '../acoustic-lab/kernels.ts';
+import { endedRdcJob } from './job-status.ts';
 
 const TUNNEL_URL = 'https://benchmark.standing-wave.test:8443/';
 const INLINE_ORIGIN = 'https://example.com/';
@@ -106,9 +108,9 @@ function identity(capabilities) {
     .map((key) => [key, typeof capabilities[key] === 'string' ? redact(capabilities[key]).slice(0, 250) : capabilities[key]]));
 }
 function outcome(entry) {
-  if (entry.status === 'measured' && entry.validation?.passed === true) return { backend: entry.backend, components: entry.components, status: 'measured' };
+  if (entry.status === 'measured' && entry.validation?.passed === true) return { backend: entry.backend, components: entry.components, ...(entry.kernel ? { kernel: entry.kernel } : {}), status: 'measured' };
   const unavailable = /unavailable|no webgpu adapter|webgpu requires|EXT_color_buffer_float is required|not supported|missing.extension/i.test(String(entry.error ?? ''));
-  return { backend: entry.backend, components: entry.components, status: unavailable ? 'unavailable' : 'failed', error: errorText(entry.error ?? entry.status) };
+  return { backend: entry.backend, components: entry.components, ...(entry.kernel ? { kernel: entry.kernel } : {}), status: unavailable ? 'unavailable' : 'failed', error: errorText(entry.error ?? entry.status) };
 }
 async function fetchReport() {
   if (reportFetched) return;
@@ -141,8 +143,9 @@ try {
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
     || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
   const kernel = String(args.kernel ?? (workload === 'full' ? 'fused' : 'baseline'));
-  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed', ...(workload === 'full' ? ['partitioned'] : [])].includes(kernel)) throw new Error('Invalid kernel selection.');
+  if (!['baseline', 'fused', 'temporal', 'temporal-packed', 'packed', ...(workload === 'full' ? ['partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'sweep'] : [])].includes(kernel)) throw new Error('Invalid kernel selection.');
   if (args.quality && (workload !== 'full' || !['desktop', 'phone'].includes(args.quality))) throw new Error('Rendering tiers apply only to the full solver: --quality=desktop|phone.');
+  if (kernel === 'sweep' && standard) throw new Error('Sweeps require --quick.');
   const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device, ...(args.quality ? { quality: args.quality } : {}) };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
@@ -150,7 +153,7 @@ try {
   const expected = JSON.parse(await readFile(manifestPath, 'utf8'));
   const build = await verifiedBuild(process.cwd(), dirname(manifestPath));
   if ((expected.source?.kind === 'acoustic-lab') !== (workload === 'full')) throw new Error('Build provenance does not match selected workload.');
-  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
+  if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'sweep'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
   const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   if (expected.schemaVersion !== 1 || expected.assetFingerprint !== hash(expected.assets) || expected.source?.fingerprint !== hash(expected.source?.files)) throw new Error('Expected benchmark manifest is invalid; rebuild the benchmark.');
   finalReport = { schemaVersion: 1, kind: `sauce-real-phone-${workload}-solver`, startedAt: startedAt.toISOString(),
@@ -169,10 +172,11 @@ try {
   if (!platform || (args.platform && args.platform.toLowerCase() !== platform.toLowerCase())) throw new Error('Catalog platform is unknown or conflicts with --platform.');
   finalReport.device = { catalog: Object.fromEntries(['id', 'name', 'model', 'manufacturer', 'os', 'osVersion', 'operatingSystem', 'platformName', 'platformVersion']
     .filter((key) => ['string', 'number', 'boolean'].includes(typeof selected[key])).map((key) => [key, selected[key]])) };
+  finalReport.jobName = `Standing Wave ${workload} solver ${platform} ${standard ? 'standard' : 'quick'} ${randomUUID()}`;
   const capabilities = { platformName: platform, browserName: platform === 'Android' ? 'Chrome' : 'Safari',
     acceptInsecureCerts: false, 'appium:deviceName': args.device,
     'appium:automationName': platform === 'Android' ? 'UiAutomator2' : 'XCUITest', 'appium:newCommandTimeout': 90,
-    'sauce:options': { ...(delivery === 'tunnel' ? { tunnelName: 'standing-wave-preflight' } : {}), name: `Standing Wave ${workload} solver ${platform} ${standard ? 'standard' : 'quick'}`, appiumVersion: 'appium3-2026-10', public: 'private' } };
+    'sauce:options': { ...(delivery === 'tunnel' ? { tunnelName: 'standing-wave-preflight' } : {}), name: finalReport.jobName, appiumVersion: 'appium3-2026-10', public: 'private' } };
   log({ status: 'requesting-exact-device', device: args.device, platform, region, mode: finalReport.requested.mode });
   creationAttempted = true;
   const created = await request(`${endpoint}/session`, 'POST', { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, 180_000);
@@ -226,8 +230,8 @@ try {
   while (true) {
     const progress = await execute(() => ({ done: window.__standingWavePhoneRun?.done === true,
       error: window.__standingWavePhoneRun?.error ?? null, readyState: document.readyState,
-      visibility: document.visibilityState, status: document.getElementById('status')?.textContent ?? '',
-      cases: (window.preflightReport?.()?.cases ?? []).map((entry) => ({ backend: entry.backend, components: entry.components, status: entry.status,
+      visibility: document.visibilityState, pageStatus: document.getElementById('status')?.textContent ?? '',
+      cases: (window.preflightReport?.()?.cases ?? []).map((entry) => ({ backend: entry.backend, components: entry.components, ...(entry.kernel ? { kernel: entry.kernel } : {}), status: entry.status,
         trials: entry.trials.map((trial) => ({ run: trial.run, status: trial.status, frames: trial.samples?.length ?? 0 })) })) }));
     log({ status: 'phone-progress', device: args.device, ...progress });
     if (progress.done) {
@@ -242,8 +246,9 @@ try {
   finalReport.buildMatches = manifestsMatch(finalReport.benchmark.buildInfo, expected);
   finalReport.caseOutcomes = finalReport.benchmark.cases.map(outcome);
   const complete = finalReport.buildMatches && !finalReport.benchmark.canceled && !finalReport.benchmark.hiddenDuringRun
-    && finalReport.caseOutcomes.length === backends.length * components.length
-    && finalReport.caseOutcomes.every((entry) => entry.status === 'measured');
+    && finalReport.caseOutcomes.length === (workload === 'full' ? backends.reduce((sum, backend) => sum + fullKernelSequence(backend, kernel).length, 0) : backends.length * components.length)
+    && finalReport.caseOutcomes.every((entry) => entry.status === 'measured')
+    && (workload !== 'full' || backends.flatMap((backend) => fullKernelSequence(backend, kernel).map((kernel) => ({ backend, kernel }))).every((expectedCase, i) => finalReport.benchmark.cases[i]?.backend === expectedCase.backend && finalReport.benchmark.cases[i]?.kernel === expectedCase.kernel));
   finalReport.status = complete ? 'completed' : 'incomplete-or-unavailable';
   exitCode = complete ? 0 : 2;
 } catch (error) {
@@ -265,6 +270,25 @@ try {
     }
   } else if (finalReport && creationAttempted) {
     finalReport.cleanup.note = 'No session identifier returned; deletion could not be targeted. Session creation outcome may be unknown.';
+    // The unique name was sent with this attempt only. Never stop a merely
+    // similar job or mistake RDC's placeholder end timestamp for termination.
+    try {
+      const base = `https://api.${finalReport.requested.region}.saucelabs.com/v1/rdc/jobs`;
+      const inventory = await request(`${base}?limit=100`, 'GET', undefined, 8000, true);
+      const matches = (inventory.entities ?? []).filter((job) => job.name === finalReport.jobName);
+      if (matches.length === 1 && typeof matches[0].id === 'string') {
+        let job = matches[0]; secrets.push(job.id);
+        finalReport.cleanup.attempted = true; finalReport.cleanup.strategy = 'Exact unique job-name recovery';
+        if (!endedRdcJob(job)) await request(`${base}/${encodeURIComponent(job.id)}/stop`, 'PUT', undefined, 8000, true);
+        for (let attempt = 0; attempt < 3 && !endedRdcJob(job); attempt++) {
+          await sleep(500); job = await request(`${base}/${encodeURIComponent(matches[0].id)}`, 'GET', undefined, 3000, true);
+        }
+        finalReport.cleanup.confirmed = endedRdcJob(job);
+        finalReport.cleanup.note = finalReport.cleanup.confirmed ? 'Owned RDC job has terminal status and an end timestamp.' : 'Owned job still lacks confirmed terminal status.';
+      } else {
+        finalReport.cleanup.error = 'No unique owned RDC job found; cleanup remains unconfirmed.';
+      }
+    } catch (error) { finalReport.cleanup.error = errorText(error); }
   }
   if (finalReport && output) {
     finalReport.finishedAt = new Date().toISOString();

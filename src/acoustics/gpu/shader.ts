@@ -4,10 +4,10 @@ import { gpuLayout } from './layout';
 
 /** One dispatch evaluates the original two-pass dependency stencil, including
  * every source and every substep sensor; halo memory is stored only in the halo. */
-export function acousticShader(config: AcousticConfig) {
+export function acousticShader(config: AcousticConfig, workgroupRows: 1 | 2 | 4 = 4, packed = false) {
   const { width: w, height: h, components: c, halo = 0 } = config;
   const layout = gpuLayout(config);
-  return `
+  let code = `
 const W:u32=${w}u; const H:u32=${h}u; const C:u32=${c}u;
 const L:f32=${COURANT.toExponential(9)};
 const N:u32=${layout.cells}u; const V:u32=${layout.values}u; const HC:u32=${layout.haloCells}u; const HALO:u32=${halo}u;
@@ -73,7 +73,7 @@ fn inject(value:Cell,i:u32,c:u32,split:bool)->Cell {
  }
  return result;
 }
-@compute @workgroup_size(64,4)
+@compute @workgroup_size(64,${workgroupRows})
 fn main(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=W*C){return;}
  if(id.y<H){
@@ -89,4 +89,18 @@ fn main(@builtin(global_invocation_id) id:vec3u){
  }
 }
 `;
+  if (packed) {
+    code = code.replace('struct Coeff {', `struct PackedState { pv:array<vec4f,${layout.values}>, py:array<f32> }\nstruct Coeff {`)
+      .replace('old:array<f32>', 'old:PackedState').replace('next:array<f32>', 'next:PackedState');
+    code = code.replace(/old\[([^\]]+)\]/g, (_, address: string) => {
+      if (address === 'a') return 'old.pv[c*N+i].w';
+      if (address === 'a+C*HC') return 'old.py[c*HC+haloIndex(i)]';
+      if (address.startsWith('2u*V+')) return `old.pv[${address.slice(5)}].z`;
+      if (address.startsWith('V+')) return `old.pv[${address.slice(2)}].y`;
+      return `old.pv[${address}].x`;
+    });
+    code = code.replace('next[j]=result.p;next[V+j]=result.vx;next[2u*V+j]=result.vy;', 'next.pv[j]=vec4f(result.p,result.vx,result.vy,result.px);');
+    code = code.replace('next[a]=result.px;next[a+C*HC]=result.py;', 'next.py[c*HC+haloIndex(i)]=result.py;');
+  }
+  return code;
 }

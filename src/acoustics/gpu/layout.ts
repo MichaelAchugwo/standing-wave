@@ -40,6 +40,32 @@ export function gpuLayout(config: AcousticConfig) {
     } };
 }
 
+/** Vector pressure/velocity loads for WebGPU; py remains a scalar halo tail so
+ * different invocations never update different lanes of one shared vector. */
+export function gpuPackedLayout(config: AcousticConfig) {
+  const base = gpuLayout(config), { cells, values, haloCells } = base;
+  const size = 4 * values + Math.max(4, haloCells * config.components);
+  return { ...base, size,
+    pack(state: AcousticState) {
+      const data = new Float32Array(size);
+      for (let j = 0; j < values; j++) data.set([state.p[j]!, state.vx[j]!, state.vy[j]!, state.px[j]!], 4 * j);
+      for (let c = 0; c < config.components; c++) for (let i = 0; i < cells; i++) {
+        const h = base.haloIndex(i); if (h >= 0) data[4 * values + c * haloCells + h] = state.py[c * cells + i]!;
+      }
+      return data;
+    },
+    unpack(data: Float32Array, initial: AcousticState): AcousticState {
+      if (data.length !== size) throw new Error('Invalid packed GPU state size.');
+      const state = { p: new Float32Array(values), vx: new Float32Array(values), vy: new Float32Array(values), px: initial.px.slice(), py: initial.py.slice() };
+      for (let j = 0; j < values; j++) { state.p[j] = data[j * 4]!; state.vx[j] = data[j * 4 + 1]!; state.vy[j] = data[j * 4 + 2]!; }
+      for (let c = 0; c < config.components; c++) for (let i = 0; i < cells; i++) {
+        const h = base.haloIndex(i); if (h < 0 || (config.haloLoss ?? 120) === 0) continue;
+        state.px[c * cells + i] = data[(c * cells + i) * 4 + 3]!; state.py[c * cells + i] = data[4 * values + c * haloCells + h]!;
+      }
+      return state;
+    } };
+}
+
 /** Unused fourth lanes in interior p/v texels hold the halo's second split.
  * No physical cell or pressure component is removed. */
 export function compactHaloLayout(config: AcousticConfig) {

@@ -302,3 +302,13 @@ Added a bounded acoustic-to-gameplay tick coordinator and exercised it in the ma
 Committed source `315b576` passed local maximum-size integration on both APIs and real iPhone execution; iPhone remained over latency budget at 62.906 batches/s / 18 ms p95. The first matching Android allocation failed before testing because Sauce lacked a driver for its installed Chrome 156 build. The later jobs inventory confirmed the failed allocation had ended and no owned full-solver jobs remained active. These facts do not replace the earlier Android measurement or qualify the unexecuted revision on Android.
 
 An identical bounded Android retry then passed committed-build numerical/tick integration. Timing still failed at 22.768 batches/s / 47.8 ms p95. Its returned user agent reported Chrome 134, so the difference from earlier runs is not a controlled code comparison. Final inventory confirmed all 16 full-solver jobs ended with zero active. All current results, prior failures, browser differences and remaining M2/M3 requirements are retained in FULL_SOLVER.md and PLAN.md.
+
+## 2026-10-12 — Controlled full-solver optimization
+
+The [dated optimization record](FULL_SOLVER_OPTIMIZATION.md) contains same-allocation real-phone comparisons, six opt-in layout/dispatch candidates, report hashes and timing limits. Every candidate passed the physical parity checks, but none met the unchanged budget or justified replacing the default. Baseline bookends measured iPhone 60–61 batches/s / 18–19 ms p95 and Android about 27 / 38–41 ms. These short diagnostics do not qualify sustained performance.
+
+Continued development adds the normal-build `/bench.html` page with nested hosting and JSON export, complete source provenance, bounded kernel sweeps and optional WebGPU timestamp interval diagnostics. A follow-up iPhone measurement confirms pass intervals overlap; they must not be summed as exclusive costs. The source, physical state and every sensor sample are preserved. A packed-layout edge case now restores inactive halo auxiliaries when damping is disabled.
+
+Lint, typecheck, 103 unit tests and nine browser tests passed. The benchmark portrait screenshot was inspected. A provider creation failure exposed placeholder end timestamps; unique job-name recovery and terminal-status validation now prevent false cleanup claims. Final read-only inventory found 26 matching owned full-solver jobs, zero active. Raw failed/successful reports remain ignored locally; credentials and identifiers remain outside Git.
+
+M2 is unfinished, including sustained target timing, representative PC/phone coverage, timed geometry changes and recovery/lifecycle tests. M3 gameplay/audio is not implemented. No acceptance target was relaxed.

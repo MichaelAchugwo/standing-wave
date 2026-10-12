@@ -7,7 +7,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0
 
 /** The second level substitutes the first exact update into the stencil. No
  * timestep is skipped: sources and sensor samples exist at both intermediate times. */
-export function acousticFragment(config: AcousticConfig, steps: 1 | 2, compactRequested = false, skipAir = false) {
+export function acousticFragment(config: AcousticConfig, steps: 1 | 2, compactRequested = false, skipAir = false, scalar = false, separateProxy = false, proxyOnly = false) {
   const { width, height, components } = config;
   const compact = compactHaloLayout(config), halo = config.halo ?? 0;
   compact.enabled &&= compactRequested;
@@ -48,7 +48,7 @@ Cell cell${n}(int i,int c){
  return inject(result,i,c,kt.z!=0.0,step+${n - 1});
 }
 `;
-  return `#version 300 es
+  let code = `#version 300 es
 precision highp float;precision highp int;precision highp usampler2D;
 const int W=${width},H=${height},C=${components},N=${width * height},TW=${width * components};
 const float L=${COURANT.toExponential(9)};
@@ -93,6 +93,19 @@ void main(){ivec2 xy=ivec2(gl_FragCoord.xy);
  ${skipAir ? `if((texelFetch(indices,ivec2(i%W,i/W),0).r&${steps === 1 ? '0x80000000u' : '0x40000000u'})!=0u)discard;` : ''}
  Cell result=cell${steps}(i,c);
  nextState=vec4(result.p,result.vx,result.vy,result.px);nextY=result.py;
- ${compact.enabled ? `if(haloIndex(i)<0){int proxy=(xy.y-HALO)*IW+xy.x%W-HALO;nextState.w=0.0;if(proxy>=0 && proxy<HC)nextState.w=cell${steps}(haloCell(proxy),c).py;}` : ''}
+ ${compact.enabled && !separateProxy ? `if(haloIndex(i)<0){int proxy=(xy.y-HALO)*IW+xy.x%W-HALO;nextState.w=0.0;if(proxy>=0 && proxy<HC)nextState.w=cell${steps}(haloCell(proxy),c).py;}` : ''}
 }`;
+  if (proxyOnly) {
+    code = code.slice(0, code.indexOf('void main(){')) + `void main(){ivec2 xy=ivec2(gl_FragCoord.xy);int c=xy.x/W,index=(xy.y-HALO)*IW+xy.x%W-HALO;
+    nextState=vec4(0.0,0.0,0.0,cell${steps}(haloCell(index),c).py);nextY=0.0;}`;
+  }
+  if (scalar) {
+    code = code.replace('uniform sampler2D state,splitY,coefficients;', 'uniform sampler2D state,velocityX,velocityY,splitY,coefficients;');
+    code = code.replace('layout(location=0)out vec4 nextState;layout(location=1)out float nextY;', 'vec4 nextState;float nextY;layout(location=0)out float outP;layout(location=1)out float outX;layout(location=2)out float outY;layout(location=3)out vec2 outSplit;');
+    code = code.replace('vec4 value=texelFetch(state,xy,0);', 'vec4 value=vec4(texelFetch(state,xy,0).r,texelFetch(velocityX,xy,0).r,texelFetch(velocityY,xy,0).r,0.0);');
+    code = code.replace('return Cell(value.x,value.y,value.z,split?value.w:0.0,split?texelFetch(splitY,xy,0).r:0.0);', 'vec2 aux=split?texelFetch(splitY,xy,0).rg:vec2(0.0);return Cell(value.x,value.y,value.z,aux.x,aux.y);');
+    code = code.replace('void main(){', 'void evaluate(){');
+    code += '\nvoid main(){evaluate();outP=nextState.x;outX=nextState.y;outY=nextState.z;outSplit=vec2(nextState.w,nextY);}';
+  }
+  return code;
 }
