@@ -3,7 +3,7 @@ import type { AcousticSnapshot, SourceIncrement } from '../cpu/solver';
 import type { SensorBlock, SensorPoint } from '../sensors';
 import { sensorTimeline } from '../sensors';
 import type { SensorTimeline } from '../sensors';
-import { gatherSensorCorners, gpuCoefficients, gpuLayout, gpuPackedLayout, gpuSources } from './layout';
+import { gatherSensorAttribution, gatherSensorCorners, gpuCoefficients, gpuLayout, gpuPackedLayout, gpuSources } from './layout';
 import type { SourceWorkspace } from './layout';
 import { acousticShader } from './shader';
 import type { AcousticBatchTiming } from './timing';
@@ -164,13 +164,16 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
       this.device.queue.submit([encoder.finish()]);
       const submitted = performance.now();
       let pressure: Float32Array;
+      let attribution = { components: this.initial.config.components, pressure: new Float32Array() };
       await Promise.all([
         bytes ? this.staging.mapAsync(GPUMapMode.READ, 0, bytes) : this.device.queue.onSubmittedWorkDone(),
         ...(this.timer ? [this.timer.staging.mapAsync(GPUMapMode.READ, 0, timerBytes)] : []),
       ]);
       const completed = performance.now();
       if (bytes) {
-        pressure = gatherSensorCorners(new Float32Array(this.staging.getMappedRange(0, bytes).slice(0)), steps.length, this.initial.config.components, this.sensors, 1, positions); this.staging.unmap();
+        const data = new Float32Array(this.staging.getMappedRange(0, bytes).slice(0)); this.staging.unmap();
+        pressure = gatherSensorCorners(data, steps.length, this.initial.config.components, this.sensors, 1, positions);
+        attribution = gatherSensorAttribution(data, steps.length, this.initial.config.components, this.sensors, 1, positions);
       } else { pressure = new Float32Array(); }
       let gpuTiming = gpuPassTiming(new BigUint64Array());
       if (this.timer) {
@@ -181,7 +184,7 @@ struct Vertex { @builtin(position) position:vec4f, @location(0) uv:vec2f }
       if (this.failure || pressure.some((value) => !Number.isFinite(value))) throw new Error(this.failure ?? 'Nonfinite acoustic sensor.');
       this.completed += steps.length;
       this.lastTiming = { submissionMs: submitted - started, completionWaitMs: completed - submitted, sensorDecodeMs: performance.now() - completed, ...gpuTiming };
-      return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
+      return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure, attribution };
     } catch (error) { this.failure = String(error); throw error; }
     finally { this.pending = false; }
   }

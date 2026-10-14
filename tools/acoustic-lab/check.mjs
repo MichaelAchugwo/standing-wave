@@ -24,8 +24,11 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
     const expectedScenes = ['rigid', 'materials-halo', 'periodic'];
     const valid = code === 0 && report.passed === true && report.backend === backend && report.scenes?.length === 3
       && expectedScenes.every((name) => report.scenes.some((scene) => scene.variant === name && scene.steps === 1000 && scene.samples === 3000
-        && scene.cpuReferencePeak === 1 && scene.passed && Number.isFinite(scene.maxRelativeError) && Number.isFinite(scene.sensorMaxRelativeError)))
+        && scene.cpuReferencePeak === 1 && scene.passed && Number.isFinite(scene.maxRelativeError) && Number.isFinite(scene.sensorMaxRelativeError) && Number.isFinite(scene.attributionMaxRelativeError) && scene.attributionMaxRelativeError <= 0.001))
       && report.player?.passed === true && report.player.ticks === 56 && report.player.steps === 784 && report.player.samples === 2352
+      && report.monster?.passed === true && report.monster.ticks === 96 && report.monster.steps === 1344 && report.monster.samples === 2688 && report.monster.attributionSamples === 8064
+      && report.monster.decisionsAgree === true && report.monster.restoredAgree === true && report.monster.heardTicks > 0 && report.monster.captureTicks > 0
+      && Number.isFinite(report.monster.sensorMaxError) && Number.isFinite(report.monster.attributionMaxError)
       && report.browserErrors?.length === 0 && report.errors?.length === 0 && report.gpuProcesses?.after === report.gpuProcesses?.before;
     if (!valid) throw new Error(`Numerical corpus or browser execution failed (exit ${code}).`);
     const adapter = JSON.stringify(report.adapter);
@@ -34,7 +37,7 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
       fixtureHash: report.buildInfo.source.fingerprint, seedCorpusHash: 'not-applicable', machine: `${platform()} ${release()} ${arch()}`,
       browser: report.browser, backend, adapter, rendererKind: software ? 'software' : 'unknown', hardwareAccelerated: false,
       durationMs: performance.now() - started, measured: { steps: 1000, cpuReferencePeak: 1,
-        maxRelativeError: Math.max(...report.scenes.flatMap((scene) => [scene.maxRelativeError, scene.sensorMaxRelativeError])), backend },
+        maxRelativeError: Math.max(...report.scenes.flatMap((scene) => [scene.maxRelativeError, scene.sensorMaxRelativeError, scene.attributionMaxRelativeError])), backend },
       artifacts: [path],
     } });
   } catch (error) { results.push({ id: `R${index + 1}`, status: 'failed', reason: String(error) }); }

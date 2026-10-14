@@ -199,7 +199,7 @@ Exit: clapping in an empty room is already satisfying, the full toy is playable 
 
 ### M4 — Monster
 
-October 14 development: initial strict ear/route boundaries, hearing, six-state behavior, static routing and world-only fairness veto are implemented with local unit/dependency/counterfactual checks. A frozen 200-trial CPU diagnostic is separate from A1–A4 qualification. Playable integration, self-noise, complete checkpoint restoration and qualified gate evidence remain outstanding; no M4 acceptance box is promoted. See [MONSTER.md](MONSTER.md).
+October 14 development: strict ear/route boundaries, hearing, six-state behavior, static routing and world-only fairness veto now consume actual CPU/GPU samples through an isolated world adapter. Local dependency/counterfactual checks and listener checkpoint continuation pass. A frozen 200-trial CPU diagnostic is separate from A1–A4 qualification. Playable body/tell integration, self-noise, the complete encounter checkpoint and qualified gate evidence remain outstanding; no M4 acceptance box is promoted. See [MONSTER.md](MONSTER.md).
 
 - [ ] M4.1 Resolve the frozen-player/attack and allowed-navigation contracts; enforce module imports, runtime input schemas and object boundaries.
 - [ ] M4.2 Build noise-floor adaptation, detection, binaural arrival-delay estimation, head-turn disambiguation and uncertainty-bearing sound memories from total-field ear samples.

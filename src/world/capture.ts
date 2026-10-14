@@ -1,5 +1,7 @@
 import { HEARING, type HearingObservation } from '../monster/perception';
 import type { MonsterMode } from '../monster/behavior';
+import { dataObject } from '../monster/contracts';
+import { integerAt } from '../core/validation';
 
 /** World-only fairness veto, never fed back to perception/behavior/navigation.
  * Attribution is sampled at the actual ears, not inferred from source events,
@@ -19,5 +21,13 @@ export class CapturePermission {
     if (step !== this.expected - 14) throw new Error('Capture must use the current completed acoustic tick.');
     return mode === 'hunt' && attack && contact && step - this.lastAudiblePlayer <= 8 * 840;
   }
-  snapshot() { return { expected: this.expected, lastAudiblePlayer: Number.isFinite(this.lastAudiblePlayer) ? this.lastAudiblePlayer : null }; }
+  snapshot() { return { version: 1 as const, expected: this.expected, lastAudiblePlayer: Number.isFinite(this.lastAudiblePlayer) ? this.lastAudiblePlayer : null }; }
+  static restore(value: unknown): CapturePermission {
+    const s = dataObject(value, 'capture', ['version', 'expected', 'lastAudiblePlayer']);
+    const expected = integerAt(s.expected, 'capture.expected', 14, Number.MAX_SAFE_INTEGER - 14);
+    if (s.version !== 1 || expected % 14) throw new Error('Invalid capture checkpoint.');
+    const last = s.lastAudiblePlayer === null ? -Infinity : integerAt(s.lastAudiblePlayer, 'capture.lastAudiblePlayer', 14, expected - 14);
+    if (Number.isFinite(last) && last % 14) throw new Error('Invalid capture receipt clock.');
+    const result = new CapturePermission(); result.expected = expected; result.lastAudiblePlayer = last; return result;
+  }
 }

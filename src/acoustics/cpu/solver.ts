@@ -78,10 +78,11 @@ export class CpuAcoustics {
     if (this.config.debug !== false) this.assertFinite();
   }
   /** Pressure points in cell-centre coordinates, with deterministic bilinear interpolation. */
-  sample(x: number, y: number): number {
+  sample(x: number, y: number, component?: number): number {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > this.config.width - 1 || y > this.config.height - 1) throw new Error('Sensor outside field.');
+    if (component !== undefined && (!Number.isInteger(component) || component < 0 || component >= this.config.components)) throw new Error('Invalid sensor component.');
     const ix = Math.floor(x), iy = Math.floor(y), xx = Math.min(ix + 1, this.config.width - 1), yy = Math.min(iy + 1, this.config.height - 1);
-    const total = (cell: number) => { let value = 0; for (let c = 0; c < this.config.components; c++) value = f(value + this.state.p[c * this.cellCount + cell]!); return value; };
+    const total = (cell: number) => { let value = 0; for (let c = component ?? 0; c < (component === undefined ? this.config.components : component + 1); c++) value = f(value + this.state.p[c * this.cellCount + cell]!); return value; };
     const a = total(iy * this.config.width + ix), b = total(iy * this.config.width + xx);
     const d = total(yy * this.config.width + ix), e = total(yy * this.config.width + xx);
     const top = f(a + f(f(x - ix) * f(b - a))), bottom = f(d + f(f(x - ix) * f(e - d)));

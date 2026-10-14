@@ -1,6 +1,8 @@
 import { SeededRng } from '../core/rng';
 import { Hearing, type HearingObservation } from './perception';
 import { parseEarFrame, parsePose, parseRouteReply, wrapAngle, type Pose, type RouteRequest } from './contracts';
+import { dataObject } from './contracts';
+import { integerAt, numberAt } from '../core/validation';
 
 export type MonsterMode = 'sleep' | 'listen' | 'investigate' | 'hunt' | 'search' | 'return';
 interface Memory { x: number; y: number; uncertainty: number; heardStep: number }
@@ -12,7 +14,7 @@ export interface MonsterIntent {
 /** The world supplies only owned ear data/pose and a data-only reply to a route
  * this agent requested. Contact, source attribution and player state never enter. */
 export class BlindMonster {
-  private readonly hearing = new Hearing();
+  private hearing = new Hearing();
   private readonly rng: SeededRng;
   private readonly home: Pose;
   private mode: MonsterMode = 'sleep';
@@ -67,7 +69,33 @@ export class BlindMonster {
     return { mode: this.mode, velocity: { x, y }, headHeading, attack: this.mode === 'hunt' && step - this.modeStep >= 294, tell, route, hearing: heard };
   }
 
-  snapshot() { return { mode: this.mode, modeStep: this.modeStep, lastHeard: this.lastHeard, lastOnset: this.lastOnset, alert: this.alert,
+  snapshot() { return { version: 1 as const, mode: this.mode, modeStep: this.modeStep, lastHeard: this.lastHeard, lastOnset: this.lastOnset, alert: this.alert,
     memory: this.memory ? { ...this.memory } : null, home: { ...this.home }, requestId: this.requestId, routeAt: this.routeAt,
     waypoint: this.waypoint ? { ...this.waypoint } : null, scanSign: this.scanSign, rng: this.rng.snapshot(), hearing: this.hearing.snapshot() }; }
+
+  static restore(value: unknown): BlindMonster {
+    const s = dataObject(value, 'monster', ['version', 'mode', 'modeStep', 'lastHeard', 'lastOnset', 'alert', 'memory', 'home', 'requestId', 'routeAt', 'waypoint', 'scanSign', 'rng', 'hearing']);
+    if (s.version !== 1 || !['sleep', 'listen', 'investigate', 'hunt', 'search', 'return'].includes(String(s.mode))) throw new Error('Invalid monster checkpoint mode/version.');
+    const home = parsePose(s.home), hearing = Hearing.restore(s.hearing), step = hearing.snapshot().expected - 1;
+    const clock = (name: string, min = 0) => {
+      const time = integerAt(s[name], `monster.${name}`, min, step);
+      if (time % 14) throw new Error('Invalid monster checkpoint clock.');
+      return time;
+    };
+    const point = (value: unknown) => { const p = dataObject(value, 'monster.point', ['x', 'y']); return { x: numberAt(p.x, 'point.x'), y: numberAt(p.y, 'point.y') }; };
+    const monster = new BlindMonster(home, 0);
+    monster.hearing = hearing; monster.mode = s.mode as MonsterMode; monster.modeStep = clock('modeStep');
+    monster.lastHeard = clock('lastHeard'); monster.lastOnset = clock('lastOnset', -840); monster.routeAt = clock('routeAt', -840);
+    monster.alert = integerAt(s.alert, 'monster.alert', 0, 4); monster.requestId = integerAt(s.requestId, 'monster.requestId');
+    if (s.scanSign !== -1 && s.scanSign !== 1) throw new Error('Invalid head scan state.');
+    monster.scanSign = s.scanSign; monster.rng.restore(s.rng);
+    monster.waypoint = s.waypoint === null ? null : point(s.waypoint);
+    if (s.memory !== null) {
+      const memory = dataObject(s.memory, 'monster.memory', ['x', 'y', 'uncertainty', 'heardStep']);
+      const heardStep = integerAt(memory.heardStep, 'memory.heardStep', 14, step);
+      if (heardStep % 14) throw new Error('Invalid sound memory clock.');
+      monster.memory = { ...point({ x: memory.x, y: memory.y }), uncertainty: numberAt(memory.uncertainty, 'memory.uncertainty', 0, Math.PI), heardStep };
+    }
+    return monster;
+  }
 }

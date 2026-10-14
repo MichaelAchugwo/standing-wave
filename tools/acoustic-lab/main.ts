@@ -7,6 +7,7 @@ import type { AcousticBatchTiming } from '../../src/acoustics/gpu/timing';
 import { AcousticTicks } from '../../src/acoustics/tick';
 import { fullKernelSequence } from './kernels';
 import { playerComparison } from './player';
+import { monsterComparison } from './monster';
 import { checkReveal } from './reveal-check';
 import './style.css';
 
@@ -38,12 +39,12 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
       const sensors = [{ x: 10.375, y: 10.625 }, { x: 3.25, y: 2.5 }, { x: 25, y: 15 }];
       let gpu = await create(cpu.snapshot(), sensors);
       await gpu.presentOn(canvas, 320, 180, offscreen);
-      let maxError = 0, sensorError = 0, location = '', samples = 0;
+      let maxError = 0, sensorError = 0, attributionError = 0, location = '', samples = 0;
       const started = performance.now();
       try {
         while (cpu.stepIndex < 1000) {
           const count = Math.min(14, 1000 - cpu.stepIndex, 500 - cpu.stepIndex > 0 ? 500 - cpu.stepIndex : 14);
-          const steps: SourceIncrement[][] = [], expected: number[] = [];
+          const steps: SourceIncrement[][] = [], expected: number[] = [], expectedAttribution: number[] = [];
           for (let k = 0; k < count; k++) {
             const t = cpu.stepIndex;
             const sourceCell = 10 * config.width + 10 + (t >= 250 && t < 750 ? 1 : 0);
@@ -53,9 +54,11 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
               ...(t % 17 < 10 ? [{ cell: config.width + 1, component: 2, value: Math.fround(0.001 * Math.sin(t * 0.07)) }] : []),
             ];
             steps.push(sources); cpu.advance(sources);
-            for (const sensor of sensors) expected.push(cpu.sample(sensor.x, sensor.y));
+            for (const sensor of sensors) { expected.push(cpu.sample(sensor.x, sensor.y)); for (let c = 0; c < 3; c++) expectedAttribution.push(cpu.sample(sensor.x, sensor.y, c)); }
           }
           const block = await gpu.advance(steps);
+          if (block.attribution?.components !== 3 || block.attribution.pressure.length !== expectedAttribution.length) throw new Error('Missing physical attribution samples.');
+          block.attribution.pressure.forEach((value, i) => { attributionError = Math.max(attributionError, Math.abs(value - expectedAttribution[i]!)); });
           if (!gpu.lastTiming || Object.values(gpu.lastTiming).some((value) => value !== null && (!Number.isFinite(value) || value < 0))) throw new Error('Invalid host batch timing.');
           if (block.firstStep !== cpu.stepIndex - count + 1 || block.count !== count) throw new Error('Incorrect sensor timestamps.');
           block.pressure.forEach((value, i) => { sensorError = Math.max(sensorError, Math.abs(value - expected[i]!)); }); samples += block.pressure.length;
@@ -75,19 +78,20 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
             }
           }
         }
-        scenes.push({ variant, steps: cpu.stepIndex, cpuReferencePeak: 1, maxRelativeError: maxError, sensorMaxRelativeError: sensorError,
-          location, samples, durationMs: performance.now() - started, passed: maxError <= 0.001 && sensorError <= 0.001 });
+        scenes.push({ variant, steps: cpu.stepIndex, cpuReferencePeak: 1, maxRelativeError: maxError, sensorMaxRelativeError: sensorError, attributionMaxRelativeError: attributionError,
+          location, samples, durationMs: performance.now() - started, passed: maxError <= 0.001 && sensorError <= 0.001 && attributionError <= 0.001 });
       } finally { gpu.destroy(); }
     }
     const player = await playerComparison(async (snapshot, sensors) => {
       const solver = await create(snapshot, sensors);
       try { await solver.presentOn(canvas, 320, 180, offscreen); return solver; } catch (error) { solver.destroy(); throw error; }
     });
+    const monster = await monsterComparison(create);
     const gl = backend === 'webgl2' ? canvas.getContext('webgl2') : null;
     const debug = gl?.getExtension('WEBGL_debug_renderer_info');
     return { backend, temporal, partition, regions, scalar, compact, packed: backend === 'webgpu' ? packed : undefined, sparse, vector, lean, workgroupRows: backend === 'webgpu' ? workgroupRows : undefined, presentation: offscreen ? 'offscreen GPU texture, no canvas presentation' : 'canvas', adapter: adapter ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, device: adapter.info.device, description: adapter.info.description }
       : { renderer: gl?.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) as string },
-      userAgent: navigator.userAgent, scenes, player, errors, passed: scenes.every((scene) => scene.passed) && player.passed && errors.length === 0 };
+      userAgent: navigator.userAgent, scenes, player, monster, errors, passed: scenes.every((scene) => scene.passed) && player.passed && monster.passed && errors.length === 0 };
   } finally { device?.destroy(); if (backend === 'webgl2') canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); }
 }
 interface LabOptions { backends: ('webgpu' | 'webgl2')[]; components: number[]; kernel: string; warmupSeconds: number; measuredSeconds: number; runs: number; deviceLabel?: string; offscreen?: boolean; quality?: 'desktop' | 'phone' }

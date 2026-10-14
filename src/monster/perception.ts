@@ -1,5 +1,7 @@
 import { ACOUSTICS } from '../acoustics/config';
 import { parseEarFrame, wrapAngle, type Pose } from './contracts';
+import { dataObject, parsePose } from './contracts';
+import { arrayAt, booleanAt, integerAt, numberAt } from '../core/validation';
 
 export const HEARING = Object.freeze({ earSpacing: 0.75, window: 168, minWindow: 84, absoluteRms: 0.00002, contrastPower: 10, noiseSeconds: 0.75, memorySteps: 1680 });
 const maxDelay = HEARING.earSpacing / ACOUSTICS.soundSpeed * ACOUSTICS.sampleRate;
@@ -81,5 +83,32 @@ export class Hearing {
       uncertainty: distinct ? Math.min(Math.PI, 0.12 + residual * 3 + (1 - confidence) * 0.8) : Math.PI / 2 };
   }
 
-  snapshot() { return { expected: this.expected, left: [...this.left], right: [...this.right], axis: this.axis ? { ...this.axis } : null, noisePower: this.noisePower, wasHeard: this.wasHeard, lastHeard: this.lastHeard, cues: this.cues.map((cue) => ({ ...cue })) }; }
+  snapshot() { return { version: 1 as const, expected: this.expected, left: [...this.left], right: [...this.right], axis: this.axis ? { ...this.axis } : null, noisePower: this.noisePower, wasHeard: this.wasHeard, lastHeard: this.lastHeard, cues: this.cues.map((cue) => ({ ...cue })) }; }
+
+  static restore(value: unknown): Hearing {
+    const s = dataObject(value, 'hearing', ['version', 'expected', 'left', 'right', 'axis', 'noisePower', 'wasHeard', 'lastHeard', 'cues']);
+    if (s.version !== 1) throw new Error('Unknown hearing checkpoint version.');
+    const result = new Hearing(), expected = integerAt(s.expected, 'hearing.expected', 1, Number.MAX_SAFE_INTEGER - 14);
+    if ((expected - 1) % 14) throw new Error('Hearing checkpoint is not at a tick boundary.');
+    // Preserve the measured sample bits, including negative zero. General JSON
+    // scalar validation canonicalizes -0, which would alter a physical history.
+    const samples = (value: unknown) => arrayAt(value, 'hearing.samples').map((v) => { numberAt(v, 'hearing.sample'); return v as number; });
+    const left = samples(s.left), right = samples(s.right);
+    const axis = s.axis === null ? undefined : parsePose(s.axis);
+    if (left.length !== right.length || left.length % 14 || left.length > HEARING.window || left.length > expected - 1 || (left.length > 0 && !axis)) throw new Error('Invalid hearing checkpoint window.');
+    const lastHeard = integerAt(s.lastHeard, 'hearing.lastHeard', -HEARING.window, expected - 1);
+    if (lastHeard !== -HEARING.window && (lastHeard < 14 || lastHeard % 14)) throw new Error('Invalid hearing detection clock.');
+    const cues = arrayAt(s.cues, 'hearing.cues').map((value): BearingCue => {
+      const cue = dataObject(value, 'hearing.cue', ['heading', 'lateral', 'confidence', 'step', 'x', 'y']);
+      const step = integerAt(cue.step, 'cue.step', 14, expected - 1);
+      if (step % 14) throw new Error('Invalid hearing cue clock.');
+      return { ...parsePose({ x: cue.x, y: cue.y, heading: cue.heading }), step,
+        lateral: numberAt(cue.lateral, 'cue.lateral', -1, 1), confidence: numberAt(cue.confidence, 'cue.confidence', 0.2, 1 + 1e-12) };
+    });
+    if (cues.length > 8) throw new Error('Too many checkpoint hearing cues.');
+    result.expected = expected; result.left = left; result.right = right; result.axis = axis; result.cues = cues;
+    result.noisePower = numberAt(s.noisePower, 'hearing.noisePower', HEARING.absoluteRms ** 2 / HEARING.contrastPower);
+    result.wasHeard = booleanAt(s.wasHeard, 'hearing.wasHeard'); result.lastHeard = lastHeard;
+    return result;
+  }
 }

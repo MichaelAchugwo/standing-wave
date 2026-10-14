@@ -15,7 +15,11 @@ export function sensorTimeline(points: SensorTimeline | undefined, fixed: readon
     });
   });
 }
-export interface SensorBlock { readonly firstStep: number; readonly count: number; readonly sensorCount: number; readonly pressure: Float32Array }
+/** Attribution is world-side evidence, never an input to the blind listener.
+ * Layout: (substep * sensorCount + sensor) * components + component. Total
+ * pressure retains its original sum-corners-then-interpolate rounding order. */
+export interface SensorAttribution { readonly components: 1 | 3; readonly pressure: Float32Array }
+export interface SensorBlock { readonly firstStep: number; readonly count: number; readonly sensorCount: number; readonly pressure: Float32Array; readonly attribution?: SensorAttribution }
 
 /** Sample AFTER every acoustic update. Step 1 is the state after advancing initial step 0. */
 export function advanceCpuTick(solver: CpuAcoustics, sources: SourceTimeline, sensors: readonly SensorPoint[]): SensorBlock {
@@ -47,7 +51,10 @@ export class SensorInbox {
       || !Number.isSafeInteger(block.firstStep + block.count) || block.firstStep >= this.next + this.capacity * ACOUSTICS.substeps
       || !(block.pressure instanceof Float32Array) || block.pressure.length !== block.count * block.sensorCount
       || block.pressure.some((v) => !Number.isFinite(v)) || this.blocks.has(block.firstStep) || this.blocks.size >= this.capacity) throw new Error('Invalid, duplicate, stale or overflowing sensor block.');
-    this.blocks.set(block.firstStep, { ...block, pressure: block.pressure.slice() });
+    const attribution = block.attribution;
+    if (attribution !== undefined && (!attribution || ![1, 3].includes(attribution.components) || !(attribution.pressure instanceof Float32Array)
+      || attribution.pressure.length !== block.count * block.sensorCount * attribution.components || attribution.pressure.some((v) => !Number.isFinite(v)))) throw new Error('Invalid sensor attribution.');
+    this.blocks.set(block.firstStep, { ...block, pressure: block.pressure.slice(), ...(attribution ? { attribution: { components: attribution.components, pressure: attribution.pressure.slice() } } : {}) });
   }
   take(): SensorBlock | undefined {
     const block = this.blocks.get(this.next);

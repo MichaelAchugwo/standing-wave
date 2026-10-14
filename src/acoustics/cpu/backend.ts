@@ -9,10 +9,15 @@ export class CpuAcousticBackend {
   async advance(steps: readonly (readonly SourceIncrement[])[], timeline?: SensorTimeline) {
     const positions = sensorTimeline(timeline, this.sensors, steps.length, this.solver.config.width, this.solver.config.height);
     const firstStep = this.stepIndex + 1, pressure = new Float32Array(steps.length * this.sensors.length);
+    const components = this.solver.config.components, attributed = new Float32Array(pressure.length * components);
     steps.forEach((sources, step) => {
       this.solver.advance(sources);
-      positions[step]!.forEach((point, sensor) => { pressure[step * this.sensors.length + sensor] = this.solver.sample(point.x, point.y); });
+      positions[step]!.forEach((point, sensor) => {
+        const index = step * this.sensors.length + sensor;
+        pressure[index] = this.solver.sample(point.x, point.y);
+        for (let c = 0; c < components; c++) attributed[index * components + c] = this.solver.sample(point.x, point.y, c);
+      });
     });
-    return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
+    return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure, attribution: { components, pressure: attributed } };
   }
 }

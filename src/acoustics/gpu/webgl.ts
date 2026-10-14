@@ -3,7 +3,7 @@ import type { AcousticSnapshot, SourceIncrement } from '../cpu/solver';
 import type { SensorBlock, SensorPoint } from '../sensors';
 import { sensorTimeline } from '../sensors';
 import type { SensorTimeline } from '../sensors';
-import { compactHaloLayout, gatherSensorCorners, gpuCoefficients, gpuSources, vectorTextureLayout } from './layout';
+import { compactHaloLayout, gatherSensorAttribution, gatherSensorCorners, gpuCoefficients, gpuSources, vectorTextureLayout } from './layout';
 import type { SourceWorkspace } from './layout';
 import { acousticFragment, acousticVertex } from './gl-shader';
 import { airFragment } from './air-gl-shader';
@@ -294,10 +294,12 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
       await this.complete();
       const completed = performance.now();
       let pressure = new Float32Array(steps.length * this.sensors.length);
+      let attribution = { components: this.initial.config.components, pressure: new Float32Array() };
       if (pressure.length) {
         const data = new Float32Array(this.textureWidth * this.historyRows * 4);
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.staging); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         pressure = gatherSensorCorners(data, steps.length, this.initial.config.components, this.sensors, 4, positions);
+        attribution = gatherSensorAttribution(data, steps.length, this.initial.config.components, this.sensors, 4, positions);
         if (pressure.some((value) => !Number.isFinite(value))) throw new Error('Nonfinite acoustic sensor.');
       }
       this.check(); this.completed += steps.length;
@@ -306,7 +308,7 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
         const ns = Number(gl.getQueryParameter(query, gl.QUERY_RESULT)); return Number.isFinite(ns) && ns >= 0 ? ns / 1e6 : null;
       };
       this.lastTiming = { submissionMs: submitted - started, completionWaitMs: completed - submitted, sensorDecodeMs: performance.now() - completed, gpuComputeMs: queryMs(0), gpuRenderMs: queryMs(1) };
-      return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure };
+      return { firstStep, count: steps.length, sensorCount: this.sensors.length, pressure, attribution };
     } catch (error) { this.failure = String(error); throw error; } finally { endTimer(); for (const query of queries) this.gl.deleteQuery(query); this.busy = false; }
   }
   async snapshot(): Promise<AcousticSnapshot> {

@@ -12,7 +12,7 @@ The **full physical solver** and moving-player/ear comparison pass on both real 
 
 ## Project documents
 
-Current monster work is isolated from the playable room: strict ear inputs, initial hearing/behavior and fairness policy pass local checks. The 200-case CPU diagnostic resolves all open-room directions (0.63° median), but 190 reflective cases lack an estimate. All 127 unit tests and the build pass; these results do not complete M4 or replace pending phone verification. See [monster evidence and gaps](docs/MONSTER.md).
+Current monster work is isolated from the playable room: actual CPU/GPU ear samples now feed hearing/behavior and the world-side fairness veto, with matching listener checkpoint continuation. The 200-case CPU diagnostic resolves all open-room directions (0.63° median), but 190 reflective cases lack an estimate. All 131 unit tests, 15 browser tests and the build pass; these results do not complete M4 or replace pending phone verification. See [monster evidence and gaps](docs/MONSTER.md).
 
 - [Specification](docs/SPEC.md): the original brief, preserved verbatim.
 - [Implementation plan](docs/PLAN.md): milestone tasks, architecture, acceptance gates and review checkpoints.
