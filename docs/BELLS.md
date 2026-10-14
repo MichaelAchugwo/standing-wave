@@ -4,6 +4,8 @@ The Bell Room is a safe prototype reached from the Listening Room's introductory
 
 This is a foundation for chapter 7. It is not a completed campaign chapter, placeable hand bell, finale, human listening assessment or proof of first-player comprehension. The original quiet/listener rooms and three campaign chapters retain their authored geometry. Phone and performance qualification remain pending; further 60 fps optimization is deferred under the user's instruction.
 
+The separate [hand-bell study](HAND_BELL.md) now qualifies a much smaller passive cavity for future placement, including mixed-source GPU parity and acoustic restoration. Its geometry is not yet a playable item; the fixed Bell Room remains unchanged.
+
 ## Physical model and measurements
 
 The authored 88 by 64 field retains the common 0.078125 m cells, 840 updates/second, fourteen substeps per tick and three Float32 source components. A 30 by 20-cell metal-filled cavity is surrounded by rigid stone except for a two-cell neck. Existing material density/bulk/loss are unchanged. The player stands in air outside that neck and injects the existing smoothly started/stopped hum. There is no oscillator, synthetic ringing source, pitch comparison, sound-class filter or scheduled bell audio inside the cavity. Stored field energy keeps propagating and radiating after the player stops. Its attribution remains the class that injected it.

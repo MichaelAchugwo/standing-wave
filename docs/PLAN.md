@@ -24,6 +24,8 @@ Mechanisms: [pressure-driven glass and live barrier geometry](GLASS.md) preserve
 
 Bell development: the separate [Bell Room](BELLS.md) adds a passive externally driven cavity and a total-pressure-operated latched door. The ordinary CPU solution opens/crosses/exits; silent and detuned controls remain blocked, and version-4 restoration reproduces all samples/state. Door/glass geometry composition preserves both openings. This prototype does not finish chapter 7, the placeable hand bell, or the remaining campaign. Current validation and prior failed placements are recorded in BELLS.
 
+Portable bell: the [hand-bell study](HAND_BELL.md) finds a 0.546875×0.3125 m passive candidate that retains about 19% of its initial free-ring RMS after five seconds with the ordinary finite stone strike. Both GPU backends match the CPU through mixed sources and two acoustic restores. This qualifies candidate geometry only; live placement, ownership, world checkpoints, controls and creature-decoy behavior remain open under M6.4.
+
 The first technical stop conditions are:
 
 1. Before freezing the M1 state layout, measure the proposed maximum-grid bare solver with one and three source components on both GPU paths. Separate SwiftShader diagnostics, Colab hardware coverage, and representative PC/phone measurements. Investigate an over-budget bare solver immediately; a missing target leaves feasibility unresolved. See [PERFORMANCE_PREFLIGHT.md](PERFORMANCE_PREFLIGHT.md).

@@ -42,7 +42,7 @@ export async function sourceProvenance(repositoryRoot: string, kind?: 'acoustic-
   const benchmarkPaths = (await Promise.all(directories.map(async (directory) => (await listFiles(join(repositoryRoot, directory))).map((path) => `${directory}/${path}`)))).flat();
   const paths = [
       'package.json', 'package-lock.json', 'tsconfig.json', 'tools/build.mjs', 'tools/windows-realpath.mjs',
-    ...(kind ? ['index.html', 'bench.html', 'room.html', 'vite.config.ts'] : []),
+    ...(kind ? ['index.html', 'bench.html', 'room.html', 'vite.config.ts', 'tools/gameplay/hand-bell-fixture.ts'] : []),
     ...benchmarkPaths,
   ].sort();
   const files = await Promise.all(paths.map(async (path) => digest(path, await readFile(join(repositoryRoot, path)))));
