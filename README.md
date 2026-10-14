@@ -12,6 +12,8 @@ The **full physical solver** and moving-player/ear comparison pass on both real 
 
 ## Project documents
 
+Current monster work is isolated from the playable room: strict ear inputs, initial hearing/behavior and fairness policy pass local checks. The 200-case CPU diagnostic resolves all open-room directions (0.63° median), but 190 reflective cases lack an estimate. All 127 unit tests and the build pass; these results do not complete M4 or replace pending phone verification. See [monster evidence and gaps](docs/MONSTER.md).
+
 - [Specification](docs/SPEC.md): the original brief, preserved verbatim.
 - [Implementation plan](docs/PLAN.md): milestone tasks, architecture, acceptance gates and review checkpoints.
 - [Decisions](docs/DECISIONS.md): proposed technical choices, calculations, sources and open questions.
@@ -25,6 +27,7 @@ The **full physical solver** and moving-player/ear comparison pass on both real 
 - [Listening Room review](docs/LISTENING_ROOM_REVIEW.md): playable scope, local captures and assessment against the six design rules.
 - [Room prototype](docs/ROOM_PROTOTYPE.md): implemented controls, player-to-field pipeline, physical-phone checks and unfinished gameplay.
 - [Audio and gameplay](docs/AUDIO_GAMEPLAY.md): moving ears, DSP, input/exit evidence, audio failures and remaining coverage.
+- [Monster development](docs/MONSTER.md): isolated acoustic hearing/behavior, fairness contract, physical diagnostics and integration gaps.
 - [Physics reference](docs/PHYSICS.md): update order, materials, absorbing halo, conservation and measurement definitions.
 - [Solver optimization](docs/SOLVER_OPTIMIZATION.md): preserving the physical update while investigating layout and pass cost on both phones.
 - [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.

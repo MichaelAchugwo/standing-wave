@@ -1,0 +1,73 @@
+import { SeededRng } from '../core/rng';
+import { Hearing, type HearingObservation } from './perception';
+import { parseEarFrame, parsePose, parseRouteReply, wrapAngle, type Pose, type RouteRequest } from './contracts';
+
+export type MonsterMode = 'sleep' | 'listen' | 'investigate' | 'hunt' | 'search' | 'return';
+interface Memory { x: number; y: number; uncertainty: number; heardStep: number }
+export interface MonsterIntent {
+  mode: MonsterMode; velocity: { x: number; y: number }; headHeading: number;
+  attack: boolean; tell: MonsterMode | null; route: RouteRequest | null; hearing: HearingObservation;
+}
+
+/** The world supplies only owned ear data/pose and a data-only reply to a route
+ * this agent requested. Contact, source attribution and player state never enter. */
+export class BlindMonster {
+  private readonly hearing = new Hearing();
+  private readonly rng: SeededRng;
+  private readonly home: Pose;
+  private mode: MonsterMode = 'sleep';
+  private modeStep = 0;
+  private lastHeard = 0;
+  private lastOnset = -840;
+  private alert = 0;
+  private memory: Memory | null = null;
+  private requestId = 0;
+  private routeAt = -840;
+  private waypoint: { x: number; y: number } | null = null;
+  private scanSign: number;
+
+  constructor(home: Pose, seed: number) { this.home = parsePose(home); this.rng = new SeededRng(seed); this.scanSign = this.rng.int(0, 2) ? 1 : -1; }
+
+  update(input: unknown, navigation: unknown = null): MonsterIntent {
+    const frame = parseEarFrame(input), reply = navigation === null ? null : parseRouteReply(navigation);
+    if (reply && reply.id !== this.requestId) throw new Error('Unexpected route reply.');
+    const heard = this.hearing.consume(frame), step = heard.step;
+    if (reply) this.waypoint = reply.next ? { ...reply.next } : null;
+    let tell: MonsterMode | null = null;
+    const enter = (mode: MonsterMode) => { if (this.mode !== mode) { this.mode = mode; this.modeStep = step; this.waypoint = null; this.routeAt = -840; tell = mode; } };
+    if (heard.heard) this.lastHeard = step;
+    if (heard.onset && step - this.lastOnset >= 168) { this.lastOnset = step; this.alert = Math.min(4, this.alert + 1); }
+    if (heard.bearing !== null && step - this.lastHeard < 168) {
+      this.memory = { x: frame.pose.x + Math.cos(heard.bearing) * heard.distance, y: frame.pose.y + Math.sin(heard.bearing) * heard.distance, uncertainty: heard.uncertainty, heardStep: step };
+    }
+    if (heard.heard && this.mode === 'sleep') enter('listen');
+    if (heard.heard && this.alert >= 3) enter('hunt');
+    else if (heard.heard && (this.mode === 'return' || this.mode === 'search')) enter('listen');
+    if (this.mode === 'listen' && step - this.modeStep >= 336 && this.memory) enter('investigate');
+    if ((this.mode === 'hunt' && step - this.lastHeard > 2100) || (this.mode === 'investigate' && step - this.lastHeard > 2520)
+      || (this.mode === 'listen' && step - this.lastHeard > 2520)) enter('search');
+    if (this.mode === 'search' && step - this.modeStep >= 2520) { this.alert = 0; enter('return'); }
+    if (this.mode === 'return' && Math.hypot(frame.pose.x - this.home.x, frame.pose.y - this.home.y) < 0.25) { this.memory = null; enter('sleep'); }
+    const moving = this.mode === 'investigate' || this.mode === 'hunt' || this.mode === 'return';
+    const target = this.mode === 'return' ? this.home : this.memory;
+    let route: RouteRequest | null = null;
+    if (moving && target && step - this.routeAt >= 168) {
+      if (!Number.isSafeInteger(this.requestId + 1)) throw new Error('Route sequence overflow.');
+      route = { id: ++this.requestId, from: { x: frame.pose.x, y: frame.pose.y }, to: { x: target.x, y: target.y } }; this.routeAt = step;
+    }
+    let x = 0, y = 0;
+    if (moving && this.waypoint) {
+      const dx = this.waypoint.x - frame.pose.x, dy = this.waypoint.y - frame.pose.y, length = Math.hypot(dx, dy);
+      const speed = this.mode === 'hunt' ? 2.6 : 1.1;
+      if (length > 0.025) { x = dx / length * Math.min(speed, length * 60); y = dy / length * Math.min(speed, length * 60); }
+    }
+    const scanning = this.mode === 'listen' || this.mode === 'search';
+    const baseHeading = this.memory ? Math.atan2(this.memory.y - frame.pose.y, this.memory.x - frame.pose.x) : this.home.heading;
+    const headHeading = wrapAngle(baseHeading + (scanning ? this.scanSign * (Math.floor((step - this.modeStep) / 252) % 2 ? -0.55 : 0.55) : 0));
+    return { mode: this.mode, velocity: { x, y }, headHeading, attack: this.mode === 'hunt' && step - this.modeStep >= 294, tell, route, hearing: heard };
+  }
+
+  snapshot() { return { mode: this.mode, modeStep: this.modeStep, lastHeard: this.lastHeard, lastOnset: this.lastOnset, alert: this.alert,
+    memory: this.memory ? { ...this.memory } : null, home: { ...this.home }, requestId: this.requestId, routeAt: this.routeAt,
+    waypoint: this.waypoint ? { ...this.waypoint } : null, scanSign: this.scanSign, rng: this.rng.snapshot(), hearing: this.hearing.snapshot() }; }
+}

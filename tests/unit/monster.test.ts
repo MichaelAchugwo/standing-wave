@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { Hearing } from '../../src/monster/perception';
+import { BlindMonster } from '../../src/monster/behavior';
+import { parseEarFrame, parseRouteReply, wrapAngle, type EarFrame } from '../../src/monster/contracts';
+import { GridRoutes } from '../../src/navigation/grid';
+import { CapturePermission } from '../../src/world/capture';
+import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
+import { toneBurst } from '../../src/acoustics/sources';
+import { ACOUSTICS } from '../../src/acoustics/config';
+
+function frame(tick: number, heading = 0, bearing = 0.4, amplitude = 0.01): EarFrame {
+  const lag = 21 * Math.sin(bearing - heading);
+  const signal = (s: number) => amplitude * (Math.sin(s * 0.13) + 0.4 * Math.sin(s * 0.23) + 0.25 * Math.cos(s * 0.071));
+  return { firstStep: tick * 14 + 1, pose: { x: 2, y: 2, heading }, left: Float32Array.from({ length: 14 }, (_, i) => signal(tick * 14 + i)), right: Float32Array.from({ length: 14 }, (_, i) => signal(tick * 14 + i - lag)) };
+}
+
+describe('blind monster boundary and hearing', () => {
+  it('retains a stationary front/back ambiguity and resolves it from a second head axis', () => {
+    const hearing = new Hearing(), bearing = 2.5;
+    let observation = hearing.consume(frame(0, 0, bearing));
+    for (let tick = 1; tick < 9; tick++) observation = hearing.consume(frame(tick, 0, bearing));
+    expect(observation.ambiguous).toBe(true); expect(observation.delaySamples).not.toBeNull();
+    for (let tick = 9; tick < 18; tick++) observation = hearing.consume(frame(tick, 0.7, bearing));
+    expect(observation.ambiguous).toBe(false);
+    expect(Math.abs(wrapAngle(observation.bearing! - bearing))).toBeLessThan(0.18);
+  });
+  it('does not detect silence, owns samples, rejects gaps and privileged/accessor payloads', () => {
+    const hearing = new Hearing(), input = frame(0, 0, 0, 0);
+    const copied = parseEarFrame(input); input.left.fill(1); expect(copied.left.every((v) => v === 0)).toBe(true);
+    expect(hearing.consume(copied).heard).toBe(false);
+    const before = hearing.snapshot(); expect(() => hearing.consume(frame(2))).toThrow('discontinuous'); expect(hearing.snapshot()).toEqual(before);
+    expect(() => parseEarFrame({ ...frame(0), player: { x: 7, y: 4 } })).toThrow();
+    expect(() => parseEarFrame({ ...frame(0), pose: { x: 2, y: 2, heading: 0, target: 7 } })).toThrow();
+    let read = false;
+    const getter = { ...frame(0), get pose() { read = true; return { x: 0, y: 0, heading: 0 }; } };
+    expect(() => parseEarFrame(getter)).toThrow('accessors'); expect(read).toBe(false);
+    expect(() => parseRouteReply({ id: 1, next: { x: 0, y: 0 }, reached: false, trackPlayer: () => ({ x: 1, y: 1 }) })).toThrow();
+    const overridden = frame(0);
+    Object.defineProperty(overridden.left, 'buffer', { get() { read = true; return new ArrayBuffer(56); } });
+    expect(() => parseEarFrame(overridden)).toThrow('overrides'); expect(read).toBe(false);
+    const shared = frame(0); shared.left = new Float32Array(new SharedArrayBuffer(56));
+    expect(() => parseEarFrame(shared)).toThrow('owned');
+  });
+  it('produces identical decisions under hidden-world changes and never attacks before acoustic hunt/tell', () => {
+    const a = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7), b = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7);
+    let reply: { id: number; next: { x: number; y: number }; reached: boolean } | null = null, huntAt = -1, attacks = 0;
+    const modes = new Set<string>();
+    for (let tick = 0; tick < 650; tick++) {
+      const noisy = tick < 90 && tick % 24 < 8;
+      const worlds = [{ player: { x: tick, y: 0 }, ears: frame(tick, 0, 0.3, noisy ? 0.01 : 0) }, { player: { x: -tick, y: 200 }, ears: frame(tick, 0, 0.3, noisy ? 0.01 : 0) }];
+      const left = a.update(worlds[0]!.ears, reply), right = b.update(worlds[1]!.ears, reply);
+      expect(left).toEqual(right); modes.add(left.mode);
+      if (left.tell === 'hunt') huntAt = tick;
+      if (left.attack) { expect(left.mode).toBe('hunt'); expect(huntAt).toBeGreaterThanOrEqual(0); expect(tick - huntAt).toBeGreaterThanOrEqual(21); attacks++; }
+      reply = left.route ? { id: left.route.id, next: { x: 2.3, y: 2 }, reached: false } : null;
+    }
+    expect(attacks).toBeGreaterThan(0); expect(modes.has('listen')).toBe(true); expect(modes.has('investigate')).toBe(true); expect(modes.has('search')).toBe(true); expect(modes.has('sleep')).toBe(true);
+    expect(a.snapshot()).toEqual(b.snapshot());
+  });
+  it('routes toward a belief around static walls without a player-aware helper', () => {
+    const width = 6, height = 5, materials = Array<number>(width * height).fill(0), walkable = Array<boolean>(width * height).fill(true);
+    for (let y = 0; y < 4; y++) { materials[y * width + 2] = 1; walkable[y * width + 2] = false; }
+    const routes = new GridRoutes({ width, height, cellSizeMeters: 1, materials, walkable });
+    const first = routes.next({ id: 1, from: { x: 1.5, y: 1.5 }, to: { x: 4.5, y: 1.5 } });
+    expect(first.next).toEqual({ x: 1.5, y: 2.5 }); expect(first.reached).toBe(false);
+    walkable.fill(false); expect(routes.next({ id: 1, from: { x: 1.5, y: 1.5 }, to: { x: 4.5, y: 1.5 } })).toEqual(first);
+  });
+  it('vetoes silent-player contact during world-sound hunts without changing the brain input', () => {
+    const silent = new CapturePermission(), audible = new CapturePermission();
+    const hearing = new Hearing(), zeros = new Float32Array(14), loud = new Float32Array(14).fill(0.01);
+    for (let tick = 0; tick < 600; tick++) {
+      const observation = hearing.consume(frame(tick, 0, 0, tick === 0 ? 0.01 : 0));
+      silent.observe(observation, zeros, zeros); audible.observe(observation, tick === 0 ? loud : zeros, tick === 0 ? loud : zeros);
+      expect(silent.permits(observation.step, 'hunt', true, true)).toBe(false);
+      if (tick === 0) { expect(audible.permits(14, 'hunt', true, true)).toBe(true); expect(audible.permits(14, 'listen', true, true)).toBe(false); expect(audible.permits(14, 'hunt', false, true)).toBe(false); expect(audible.permits(14, 'hunt', true, false)).toBe(false); }
+    }
+    expect(audible.permits(8400, 'hunt', true, true)).toBe(false);
+  });
+  it('keeps decisions identical for physical player/world waves while only player waves grant a receipt', () => {
+    const config = { width: 64, height: 64, halo: 12, components: 3 as const, debug: false };
+    const solvers = [new CpuAcoustics(config), new CpuAcoustics(config)];
+    const pose = { x: 32 * ACOUSTICS.cellSize, y: 32 * ACOUSTICS.cellSize, heading: 0 };
+    const brains = [new BlindMonster(pose, 19), new BlindMonster(pose, 19)];
+    const receipts = [new CapturePermission(), new CapturePermission()], zeros = new Float32Array(14);
+    const pulse = toneBurst(24, 0.14, 0.15), earOffset = 0.375 / ACOUSTICS.cellSize;
+    let firstReceiptTick = -1;
+    for (let tick = 0; tick < 36; tick++) {
+      const ears = solvers.map((solver, index) => {
+        const left = new Float32Array(14), right = new Float32Array(14);
+        for (let k = 0; k < 14; k++) {
+          const value = pulse[solver.stepIndex - 14] ?? 0;
+          solver.advance(value ? [{ cell: 32 * 64 + 42, component: index === 0 ? 0 : 2, value }] : []);
+          left[k] = solver.sample(32, Math.fround(32 + earOffset)); right[k] = solver.sample(32, Math.fround(32 - earOffset));
+        }
+        return { firstStep: tick * 14 + 1, pose, left, right };
+      });
+      expect(ears[0]).toEqual(ears[1]);
+      const a = brains[0]!.update(ears[0]), b = brains[1]!.update(ears[1]); expect(a).toEqual(b);
+      // Each fixture has exactly one populated class. Its total samples are
+      // exactly its player contribution (first fixture) or zero (second).
+      expect(solvers[1]!.state.p.subarray(0, 64 * 64).every((v) => v === 0)).toBe(true);
+      receipts[0]!.observe(a.hearing, ears[0]!.left, ears[0]!.right); receipts[1]!.observe(b.hearing, zeros, zeros);
+      expect(receipts[1]!.permits(b.hearing.step, 'hunt', true, true)).toBe(false);
+      if (receipts[0]!.permits(a.hearing.step, 'hunt', true, true) && firstReceiptTick < 0) firstReceiptTick = tick;
+    }
+    expect(firstReceiptTick).toBeGreaterThan(1); expect(firstReceiptTick).toBeLessThan(16);
+    expect(brains[0]!.snapshot()).toEqual(brains[1]!.snapshot());
+  });
+});

@@ -80,7 +80,7 @@ Freeze measurement definitions before tuning implementations. Every physics fixt
 
 Perception trials record matched corpora, ear geometry, measured noise floors and all outcomes. Gameplay replays record ordinary input changes, integer ticks, quantized aim, seed and content/solver versions. Deterministic hashes cover field and auxiliary state, materials, entities, AI memory, inventory, timers, mechanisms, RNG and replay position. Preserve failing seeds and predeclare bot policy/timeouts; reruns must not select a favorable subset.
 
-The frozen-player and universal unheard-player fairness contract still needs a compatible design before M4. A finite set of silent-bot trials is not a proof for all possible positions. Do not add a bot-identity damage exemption or expose player/source identity to manufacture passing evidence.
+The October 14 D09 design uses a world-only veto requiring player-attribution audibility at the monster ears; the AI still sees only total pressure. Its isolated checks do not prove integrated contact safety or pass G3. A finite set of silent-bot trials is not a proof for all possible positions. Do not add a bot-identity damage exemption or expose player/source identity to perception or behavior to manufacture passing evidence. See [MONSTER.md](MONSTER.md).
 
 Performance fixtures declare domain, source schedule, sensor count, attribution, materials, canvas dimensions, browser visibility and quality tier. Use the plan's 10-second warm-up, 60-second measurement and three runs per backend/tier. Record p50/p95/p99, missed deadlines, readback latency and audio underruns. CPU submission time must not be mislabeled as GPU execution time. The p95 threshold stays 16.7 ms, and smooth rendering obtained by slowing/dropping simulation is a failure.
 
@@ -179,3 +179,9 @@ Browser configuration explicitly used `SW_BROWSER_PORT=4177` and `SW_AUDIO_OUTPU
 | artifacts/room/restart-cpu-replay-20261014.json | `59261dcb6e0592e8f28686278f0fa047b7e4cb6071aa6670b44871948509c2bb` |
 
 The local restart sample was 79.7 ms; context-loss recovery was 60 ms. Both are bounded functional samples on software Chrome, not sustained performance/phone respawn acceptance. The old full-state replay hash remains `28872bfe854447da88cb22ce0037f4b42090fe33178313561e1bf4ab0a4aedc6`. No new phone/Colab allocation or clean cumulative milestone run is claimed. The previous 18-gate clean result is tied to `8d5783d`; M3 and the full release remain incomplete.
+
+## Initial monster diagnostics — 2026-10-14
+
+After `fe4e01b`, lint/typecheck/build and 127 unit tests pass. The initial acoustic listener, six behavior states, static belief routing and world-only fairness veto are isolated modules; the browser game does not yet consume them. Eight new tests cover boundary/schema mutations, allowed transitive dependencies, synthetic ambiguity, deterministic counterfactual behavior and physical CPU attribution/receipt behavior. The import check is a regression guard, not an adversarial-code sandbox. Full A5 integration evidence remains absent.
+
+`npm run test:perception -- --trials=200` retains 400 actual CPU scene runs in matched pairs. All 200 open-room estimates resolve, with median error 0.6282°. Only 10 reflective estimates resolve; 190 are missing. Raw 180° penalties for missing estimates must not be presented as measured directions or used to pass A2. The frozen corpus, report hashes, failures and pending fixture qualification are in [MONSTER.md](MONSTER.md). A1–A4 remain unqualified/not implemented in the cumulative ledger, which is unchanged. No new browser, phone, Colab or clean cumulative milestone claim is made. Physics and all performance thresholds remain unchanged.

@@ -24,7 +24,8 @@
     "test:gameplay": "tsx tools/gameplay/run.ts",
     "acoustic:build": "node tools/build.mjs --config tools/acoustic-lab/vite.config.ts",
     "room:build": "node tools/build.mjs --config tools/acoustic-lab/room.config.ts",
-    "test:gpu": "node tools/acoustic-lab/check.mjs"
+    "test:gpu": "node tools/acoustic-lab/check.mjs",
+    "test:perception": "tsx tools/perception/diagnostic.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
