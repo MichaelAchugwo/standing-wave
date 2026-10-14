@@ -18,6 +18,8 @@ Chapter 4 investigation: [matched full-field experiments](DEEP_SHARP.md) retain 
 
 Presentation preferences: [comfort and sound settings](SETTINGS.md) now persist brightness, softer flashes, alternate colours, output volume and local feedback. These are independent of physics and campaign saves, with storage-denied session behavior and newer-record preservation. Remapping, captions, real-phone acceptance and the rest of M7 remain unfinished.
 
+Mechanism foundations: [pressure-driven glass and live barrier geometry](GLASS.md) now preserve the active field across CPU/GPU material edits. Independent ordinary-player fixtures exercise breaking, collision and partial/broken restoration. Next integrate these transactions with room checkpoints, all actors, routing and rendering before authoring campaign glass. This foundation does not complete bells, doors or any additional chapter.
+
 The first technical stop conditions are:
 
 1. Before freezing the M1 state layout, measure the proposed maximum-grid bare solver with one and three source components on both GPU paths. Separate SwiftShader diagnostics, Colab hardware coverage, and representative PC/phone measurements. Investigate an over-budget bare solver immediately; a missing target leaves feasibility unresolved. See [PERFORMANCE_PREFLIGHT.md](PERFORMANCE_PREFLIGHT.md).

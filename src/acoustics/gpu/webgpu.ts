@@ -9,6 +9,7 @@ import { acousticShader } from './shader';
 import type { AcousticBatchTiming } from './timing';
 import { gpuPassTiming } from './timing';
 import { createGpuReveal } from './reveal';
+import { openedMaterials } from '../geometry';
 
 /** Full physical WebGPU implementation. One in-flight batch, pooled sensor
  * staging, explicit completion. Timing must include this completion boundary. */
@@ -23,6 +24,7 @@ export class WebGpuAcoustics {
   private readonly staging: GPUBuffer;
   private readonly params: GPUBuffer;
   private sensorBuffer!: GPUBuffer;
+  private coefficientBuffers!: [GPUBuffer, GPUBuffer];
   private reveal: ReturnType<typeof createGpuReveal> | undefined;
   private readonly timer: { queries: GPUQuerySet; resolve: GPUBuffer; staging: GPUBuffer } | undefined;
   private groups: [GPUBindGroup, GPUBindGroup] | undefined;
@@ -84,6 +86,7 @@ export class WebGpuAcoustics {
     };
     const coefficientBuffer = storage(table.data, 'interned acoustic coefficients');
     const indexBuffer = storage(table.fastIndices, 'acoustic coefficient indices and exact air specialization');
+    this.coefficientBuffers = [coefficientBuffer, indexBuffer];
     const sensorBuffer = storage(new Float32Array(14 * this.sensors.length * 2), 'per-substep sensor coordinates');
     this.sensorBuffer = sensorBuffer;
     const shader = device.createShaderModule({ code: acousticShader(this.initial.config, this.workgroupRows, this.packed), label: 'full acoustic stencil and sensors' });
@@ -99,6 +102,31 @@ export class WebGpuAcoustics {
       indexBuffer, this.heads, this.sources, sensorBuffer, this.history, this.params].map((buffer, binding) => ({ binding, resource: { buffer, ...(binding === 8 ? { size: 8 } : {}) } })) })) as [GPUBindGroup, GPUBindGroup];
   }
   get stepIndex() { return this.completed; }
+  /** Commit new coefficient tables between completed batches. State buffers,
+   * sensor clocks and reveal history remain resident and untouched. */
+  async openCells(cells: readonly number[]) {
+    this.ready();
+    const materials = openedMaterials(this.initial.materials, cells);
+    if (!cells.length) return;
+    const table = gpuCoefficients(this.initial.config, materials), device = this.device;
+    this.pending = true; device.pushErrorScope('validation'); let scopeOpen = true;
+    const allocated: GPUBuffer[] = [];
+    try {
+      const buffers = [table.data, table.fastIndices].map((data, index) => {
+        const buffer = device.createBuffer({ size: Math.max(16, data.byteLength), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, label: `opened barrier coefficients ${index}` });
+        allocated.push(buffer); device.queue.writeBuffer(buffer, 0, data); return buffer;
+      }) as [GPUBuffer, GPUBuffer];
+      const groups = [0, 1].map((side) => device.createBindGroup({ layout: this.pipeline!.getBindGroupLayout(0), entries: [this.states[side]!, this.states[1 - side]!, ...buffers,
+        this.heads, this.sources, this.sensorBuffer, this.history, this.params].map((buffer, binding) => ({ binding, resource: { buffer, ...(binding === 8 ? { size: 8 } : {}) } })) })) as [GPUBindGroup, GPUBindGroup];
+      await device.queue.onSubmittedWorkDone();
+      scopeOpen = false; const error = await device.popErrorScope();
+      if (error || this.failure) throw new Error(error?.message ?? this.failure);
+      for (const old of this.coefficientBuffers) { old.destroy(); this.buffers.splice(this.buffers.indexOf(old), 1); }
+      this.coefficientBuffers = buffers; this.buffers.push(...buffers); this.groups = groups; this.initial.materials.set(materials);
+    } catch (error) {
+      allocated.forEach((buffer) => buffer.destroy()); this.failure = String(error); throw error;
+    } finally { if (scopeOpen) await device.popErrorScope().catch(() => undefined); this.pending = false; }
+  }
   async presentOn(canvas: HTMLCanvasElement, width: number, height: number, offscreen = false, dark = false) {
     this.ready();
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error('Invalid presentation size.');

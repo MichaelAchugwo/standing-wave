@@ -6,6 +6,7 @@ import { sensorTimeline, type SensorPoint, type SensorTimeline } from '../sensor
 export class CpuAcousticBackend {
   constructor(readonly solver: CpuAcoustics, readonly sensors: readonly SensorPoint[]) {}
   get stepIndex() { return this.solver.stepIndex; }
+  async openCells(cells: readonly number[]) { this.solver.openCells(cells); }
   async advance(steps: readonly (readonly SourceIncrement[])[], timeline?: SensorTimeline) {
     const positions = sensorTimeline(timeline, this.sensors, steps.length, this.solver.config.width, this.solver.config.height);
     const firstStep = this.stepIndex + 1, pressure = new Float32Array(steps.length * this.sensors.length);

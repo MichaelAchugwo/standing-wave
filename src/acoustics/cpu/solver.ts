@@ -1,6 +1,7 @@
 import { ACOUSTICS, COURANT, validateConfig } from '../config';
 import type { AcousticConfig } from '../config';
 import { coefficients } from '../materials';
+import { openedMaterials } from '../geometry';
 
 export interface AcousticState { p: Float32Array; vx: Float32Array; vy: Float32Array; px: Float32Array; py: Float32Array }
 export interface SourceIncrement { cell: number; component: number; value: number }
@@ -23,6 +24,7 @@ export class CpuAcoustics {
   }
   get stepIndex() { return this.completed; }
   get materials() { return this.ids.slice(); }
+  openCells(cells: readonly number[]) { this.setMaterials(openedMaterials(this.ids, cells)); }
   /** Replacing geometry is an explicit integer-boundary operation shared by every source colour. */
   setMaterials(materials: Uint8Array) {
     const next = coefficients(this.config, materials);

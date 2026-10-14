@@ -35,6 +35,12 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
       && report.encounter.decisionsAgree === true && report.encounter.playersAgree === true && report.encounter.captures === 0 && report.encounter.hunts === 0 && report.encounter.sideRoom === true
       && ['stateMaxRelativeError', 'sensorMaxRelativeError', 'attributionMaxRelativeError'].every((key) => Number.isFinite(report.encounter[key]) && report.encounter[key] <= 0.001)
       && Number.isFinite(report.encounter.bodyMaxMeters) && report.encounter.bodyMaxMeters <= 1e-6
+      && report.barriers?.passed === true && report.barriers.steps === 140 && report.barriers.samples === 420
+      && report.barriers.preserved === true && report.barriers.rejectedInvalid === true && report.barriers.rejectedConcurrent === true
+      && report.barriers.referencePeak > 0 && ['fieldMaxRelativeError', 'sensorMaxRelativeError', 'attributionMaxRelativeError'].every((key) => Number.isFinite(report.barriers[key]) && report.barriers[key] <= 0.001)
+      && report.barriers.glass?.steps === 1400 && report.barriers.glass.events?.length === 1 && report.barriers.glass.mechanismsAgree === true && report.barriers.glass.playersAgree === true
+      && JSON.stringify(report.barriers.glass.restoreSteps) === '[70,700]' && report.barriers.glass.finalX > 1.875 && report.barriers.glass.referencePeak > 0
+      && ['fieldMaxRelativeError', 'sensorMaxRelativeError'].every((key) => Number.isFinite(report.barriers.glass[key]) && report.barriers.glass[key] <= 0.001)
       && report.browserErrors?.length === 0 && report.errors?.length === 0 && report.gpuProcesses?.after === report.gpuProcesses?.before;
     if (!valid) throw new Error(`Numerical corpus or browser execution failed (exit ${code}).`);
     const adapter = JSON.stringify(report.adapter);
@@ -43,11 +49,12 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
       fixtureHash: report.buildInfo.source.fingerprint, seedCorpusHash: 'not-applicable', machine: `${platform()} ${release()} ${arch()}`,
       browser: report.browser, backend, adapter, rendererKind: software ? 'software' : 'unknown', hardwareAccelerated: false,
       durationMs: performance.now() - started, measured: { steps: 1000, cpuReferencePeak: 1,
-        maxRelativeError: Math.max(...report.scenes.flatMap((scene) => [scene.maxRelativeError, scene.sensorMaxRelativeError, scene.attributionMaxRelativeError]), report.encounter.stateMaxRelativeError, report.encounter.sensorMaxRelativeError, report.encounter.attributionMaxRelativeError), backend },
+        maxRelativeError: Math.max(...report.scenes.flatMap((scene) => [scene.maxRelativeError, scene.sensorMaxRelativeError, scene.attributionMaxRelativeError]), report.encounter.stateMaxRelativeError, report.encounter.sensorMaxRelativeError, report.encounter.attributionMaxRelativeError,
+          report.barriers.fieldMaxRelativeError, report.barriers.sensorMaxRelativeError, report.barriers.attributionMaxRelativeError, report.barriers.glass.fieldMaxRelativeError, report.barriers.glass.sensorMaxRelativeError), backend },
       artifacts: [path],
     } });
   } catch (error) { results.push({ id: `R${index + 1}`, status: 'failed', reason: String(error) }); }
 }
-await writeFile(output, JSON.stringify({ results, limitation: 'Local numerical parity and chapter 3 solution. WebGPU uses explicit offscreen drawing due to the retained Windows software canvas failure. Does not qualify hardware, phone presentation, the full campaign, audio or performance.' }, null, 2));
+await writeFile(output, JSON.stringify({ results, limitation: 'Local numerical parity, chapter 3 solution and live-barrier/glass fixtures. WebGPU uses explicit offscreen drawing due to the retained Windows software canvas failure. Does not qualify authored glass gameplay, hardware, phone presentation, the full campaign, audio or performance.' }, null, 2));
 console.log(`GPU parity ledger: ${output}`);
 if (results.some((result) => result.status !== 'passed')) process.exitCode = 1;

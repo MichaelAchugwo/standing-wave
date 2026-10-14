@@ -11,6 +11,7 @@ import { vectorAcousticFragment } from './vector-gl-shader';
 import type { AcousticBatchTiming } from './timing';
 import { coefficientRegions, regionVertex, splitSourceRegions } from './regions';
 import { revealGl, revealPresentGl } from './reveal';
+import { openedMaterials } from '../geometry';
 
 type Scheduler = { postTask(callback: () => void, options: { delay: number; priority: 'user-visible' }): Promise<void> };
 /** Full WebGL2 path, with exact intermediate sources and sensors in two-step fusion. */
@@ -111,19 +112,8 @@ export class WebGlAcoustics {
         if (partition) { const air = this.program(count, true); this.programs.push(air); this.airPrograms.push(air); }
         if (sparse) { const quiet = this.program(count, true, false, true); this.programs.push(quiet); this.quietPrograms.push(quiet); }
         if (regions && this.compact.enabled) { const proxy = this.program(count, false, true); this.programs.push(proxy); this.proxyPrograms.push(proxy); }
-        if (regions) {
-          const cover = coefficientRegions(width, height, table.temporalIndices, count === 1 ? 0x80000000 : 0x40000000);
-          const make = (rectangles: Float32Array, history: boolean) => {
-            const data: number[] = [];
-            for (let c = 0; c < components; c++) for (let i = 0; i < rectangles.length; i += 4) data.push(rectangles[i]! + c * width, rectangles[i + 1]!, rectangles[i + 2]! + c * width, rectangles[i + 3]!);
-            if (history && this.historyRows) data.push(0, height, this.textureWidth, this.textureHeight);
-            const buffer = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-            return { buffer, count: data.length / 4, data: new Float32Array(data) };
-          };
-          const general = make(cover.general, true), air = make(cover.air, false);
-          this.regionBuffers.push({ general: general.buffer, generalCount: general.count, air: air.buffer, airCount: air.count, airData: air.data, quiet: gl.createBuffer()!, quietCount: 0 });
-        }
       }
+      this.updateRegions(table.temporalIndices);
       if (regions && this.compact.enabled && this.compact.haloCells) {
         const halo = snapshot.config.halo ?? 0, iw = width - 2 * halo;
         const rows = Math.floor(this.compact.haloCells / iw), tail = this.compact.haloCells % iw, rectangles: number[] = [];
@@ -168,6 +158,44 @@ export class WebGlAcoustics {
     const error = this.gl.getError(); if (error !== this.gl.NO_ERROR) throw new Error(`Acoustic WebGL error 0x${error.toString(16)}.`);
   }
   private attachments() { return Array.from({ length: this.scalar || this.vector ? 4 : this.compact.enabled ? 1 : 2 }, (_, i) => this.gl.COLOR_ATTACHMENT0 + i); }
+  private updateRegions(indices: Uint32Array) {
+    if (!this.regions) return;
+    const gl = this.gl, { width, height, components } = this.initial.config;
+    for (const [index, count] of (this.temporal ? [1, 2] : [1]).entries()) {
+      const cover = coefficientRegions(width, height, indices, count === 1 ? 0x80000000 : 0x40000000), previous = this.regionBuffers[index];
+      const make = (rectangles: Float32Array, history: boolean, existing?: WebGLBuffer) => {
+        const values: number[] = [];
+        for (let c = 0; c < components; c++) for (let i = 0; i < rectangles.length; i += 4) values.push(rectangles[i]! + c * width, rectangles[i + 1]!, rectangles[i + 2]! + c * width, rectangles[i + 3]!);
+        if (history && this.historyRows) values.push(0, height, this.textureWidth, this.textureHeight);
+        const data = new Float32Array(values), buffer = existing ?? gl.createBuffer()!;
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        return { buffer, count: values.length / 4, data };
+      };
+      const general = make(cover.general, true, previous?.general), air = make(cover.air, false, previous?.air);
+      this.regionBuffers[index] = { general: general.buffer, generalCount: general.count, air: air.buffer, airCount: air.count, airData: air.data, quiet: previous?.quiet ?? gl.createBuffer()!, quietCount: 0 };
+    }
+    this.previousSourceCells = undefined;
+  }
+  /** Opens barriers without replacing any field, sensor or reveal texture. */
+  async openCells(cells: readonly number[]) {
+    this.ready();
+    const materials = openedMaterials(this.initial.materials, cells);
+    if (!cells.length) return;
+    const table = gpuCoefficients(this.initial.config, materials), gl = this.gl;
+    const rows = Math.ceil(table.data.length / (256 * 4));
+    if (rows > Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) throw new Error('Acoustic coefficient table exceeds texture limits.');
+    const data = new Float32Array(rows * 256 * 4); data.set(table.data);
+    this.busy = true;
+    const old = this.fixed.slice(0, 2);
+    try {
+      const next = [this.texture(256, rows, gl.RGBA32F, gl.RGBA, gl.FLOAT, data),
+        this.texture(this.initial.config.width, this.initial.config.height, gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, table.temporalIndices)];
+      this.updateRegions(table.temporalIndices); this.check();
+      this.fixed[0] = next[0]!; this.fixed[1] = next[1]!; this.initial.materials.set(materials);
+      for (const texture of old) { gl.deleteTexture(texture); this.textures.splice(this.textures.indexOf(texture), 1); }
+    } catch (error) { this.failure = String(error); throw error; }
+    finally { this.busy = false; }
+  }
   private ready() { this.check(); if (this.busy) throw new Error('Acoustic operation already in flight.'); }
   private async complete() {
     const gl = this.gl, fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);

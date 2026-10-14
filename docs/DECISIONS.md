@@ -356,3 +356,9 @@ Credit is presentation scheduling state, reset with the processor, outside deter
 Persist presentation preferences in a separate strict versioned record. Guard denied storage and retain newer versions; explicit changes remain usable in memory. Preserve existing defaults and apply the current output gain when rebuilding the audio graph. Ramp active volume changes over 20 ms, and make the existing extra local clap/step overlay optional.
 
 Muted playback must still consume every field block and preserve physical sources, ears and monster decisions. Brightness and palette remain display filters. Verify this boundary with an ordinary clap that wakes the actual creature while output gain is zero and local feedback is disabled. Remapping, captions and real-phone accessibility acceptance remain separate unfinished work. [Implementation and evidence](SETTINGS.md).
+
+## D39 — Commit pressure-driven barrier openings between completed field batches
+
+Use a representative total-pressure sensor on each connected pane, an exponential mean of squared pressure and consecutive above-threshold exposure. Keep all fourteen original samples; record the physical trigger step and commit geometry at the tick boundary, at most thirteen substeps later. No input verb, pitch label or source class drives failure. These authored parameters are provisional local-level behavior, not a distributed fracture model.
+
+Replace material coefficients without resetting any of the five field arrays, sensor clock or reveal resources. Validate opening-only transactions before mutation and refuse snapshots during pending/failed mechanism commits. Keep partial exposure and broken state in strict snapshots bound to the authored map. GPU worlds must make their own break decisions from their own ears, and every optimized representation must be checked after coefficient edits. Room/campaign integration and physical fracture sound remain unfinished. [Model, failures and evidence](GLASS.md).
