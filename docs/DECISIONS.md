@@ -350,3 +350,9 @@ Guard storage lookup/read/write and allow play without persistence. Preserve new
 Bound the audio handoff with consumer credit that includes both queued and in-transit samples. Derive the acknowledged read position from the worklet's expected next step minus its remaining queue; do not treat a stale queue-length report as free space. Wait before advancing a whole tick or consuming player input when insufficient credit remains. Keep the existing 280-sample cap and reject invalid order/overflow rather than dropping field data or increasing latency without limit.
 
 Credit is presentation scheduling state, reset with the processor, outside deterministic gameplay logic. A stalled consumer can slow wall-clock play and eventually requires restart; this does not satisfy the performance target. Preserve the ambiguous original campaign error, add precise failure diagnostics, and verify delayed delivery against the real worklet. [Failure and regression evidence](AUDIO_GAMEPLAY.md).
+
+## D38 — Keep comfort and output preferences outside the physical world
+
+Persist presentation preferences in a separate strict versioned record. Guard denied storage and retain newer versions; explicit changes remain usable in memory. Preserve existing defaults and apply the current output gain when rebuilding the audio graph. Ramp active volume changes over 20 ms, and make the existing extra local clap/step overlay optional.
+
+Muted playback must still consume every field block and preserve physical sources, ears and monster decisions. Brightness and palette remain display filters. Verify this boundary with an ordinary clap that wakes the actual creature while output gain is zero and local feedback is disabled. Remapping, captions and real-phone accessibility acceptance remain separate unfinished work. [Implementation and evidence](SETTINGS.md).

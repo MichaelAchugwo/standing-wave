@@ -26,6 +26,19 @@ export class FieldAudio {
   private failure: string | undefined;
   private sent = 0;
   private moduleReady: Promise<void> | undefined;
+  private volume = 0.65;
+  private localFeedback = true;
+  /** Playback preferences never change field samples, sensor delivery or AI. */
+  setPreferences(volume: number, localFeedback: boolean) {
+    if (!Number.isFinite(volume) || volume < 0 || volume > 1 || typeof localFeedback !== 'boolean') throw new Error('Invalid audio preferences.');
+    this.volume = volume; this.localFeedback = localFeedback;
+    if (this.master && this.context) {
+      const now = this.context.currentTime, gain = this.master.gain;
+      const current = gain.value;
+      gain.cancelScheduledValues(now); gain.setValueAtTime(current, now);
+      gain.linearRampToValueAtTime(volume, now + 0.02);
+    }
+  }
   /** Called synchronously inside the trusted Start/Resume handler. */
   start(firstStep: number): Promise<void> {
     if (!this.context) {
@@ -61,7 +74,7 @@ export class FieldAudio {
           }
         };
       });
-      this.master = context.createGain(); this.master.gain.value = 0.65;
+      this.master = context.createGain(); this.master.gain.value = this.volume;
       node.connect(this.master); this.master.connect(context.destination);
       node.port.postMessage({ kind: 'reset', firstStep });
       await Promise.all([resumed, ready]);
@@ -89,7 +102,7 @@ export class FieldAudio {
   }
   /** Local action feedback only; remote/impact sounds use the field alone. */
   foley(kind: 'clap' | 'foot') {
-    if (!this.context || !this.master || this.context.state !== 'running') return;
+    if (!this.localFeedback || !this.context || !this.master || this.context.state !== 'running') return;
     const oscillator = this.context.createOscillator(), gain = this.context.createGain(), now = this.context.currentTime;
     oscillator.type = 'triangle'; oscillator.frequency.setValueAtTime(kind === 'clap' ? 1300 : 170, now);
     oscillator.frequency.exponentialRampToValueAtTime(70, now + 0.045);
@@ -98,6 +111,6 @@ export class FieldAudio {
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
   }
   pause() { if (this.context) void this.context.suspend().catch((error: unknown) => { this.failure = String(error); }); }
-  snapshot() { return { state: this.context?.state ?? 'uninitialized', sampleRate: this.context?.sampleRate, currentTime: this.context?.currentTime, sent: this.sent, pending: this.flow?.pending, backpressure: this.flow ? !this.flow.available : false, stats: this.stats, failure: this.failure }; }
+  snapshot() { return { state: this.context?.state ?? 'uninitialized', sampleRate: this.context?.sampleRate, currentTime: this.context?.currentTime, sent: this.sent, pending: this.flow?.pending, backpressure: this.flow ? !this.flow.available : false, stats: this.stats, failure: this.failure, preferences: { volume: this.volume, localFeedback: this.localFeedback }, gain: this.master?.gain.value }; }
   async destroy() { await this.context?.close(); this.node = undefined; this.context = undefined; this.starting = undefined; this.moduleReady = undefined; this.failure = undefined; this.flow = undefined; this.blockedSince = undefined; }
 }

@@ -62,3 +62,36 @@ All five physical runs completed with source/HEAD guards at base commit `028ac5c
 | deep-corner-hearing-audit-20261014.json | `2efc514f028ceeaef3482e7fc30a00f147bb409580be1f68f5c52ef42039f686` |
 
 Source fingerprints in order: edge `35f4aff743c2a7c929cb30e0b3b7b680623a2f53de6b16612ccdd2cef104b457`; dogleg/three-bends `c6cd63c915d8a18df2b6afcfd7e5d995d6f4d9d4da414fd5ac5f41727d38234c`; authored standard `3ba51b783f187befd5ce0e1ced67ee22d02e6b81409f269bfda0ce0a3b164810`; authored sweep `aaef4f3ed4c6c5c7ec968d8db6b3bdfb04e7125a4682e5418151dde2d0c7d57f`. These reflect successive diagnostic-tool additions. The generator's optional output path was added after the final physical run and reproduced the same draft bytes. Sweep execution took 166,474.3235 ms; this CPU diagnostic duration is not a gameplay frame-rate measurement.
+
+## Enclosure controls — subsequent investigation
+
+The next comparison separates the safe alcove's opening from the final corridor. `corner-enclosures.ts` generates three explicit unshipped candidates: replace the alcove's right wall with six-cell air openings separated by stone bars; remove the final corridor's two horizontal walls; or apply both changes. All three bend walls, source/receiver locations, outer boundary and actual player sources remain fixed. These controls change geometry only. The original draft remains unchanged.
+
+```sh
+node --import tsx tools/gameplay/corner-enclosures.ts artifacts/gameplay/new-enclosures
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-bars.json chapter4 standard artifacts/gameplay/new-enclosures/bars.json
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-open-final.json chapter4 standard artifacts/gameplay/new-enclosures/no-corridor.json
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-both.json chapter4 standard artifacts/gameplay/new-enclosures/bars-no-corridor.json
+```
+
+The runner additionally validates the fixed grid/halo/spawn, hashes candidate file bytes and guards them after each arm, including candidates outside Git. Each layout again receives eight fresh full three-component worlds with unchanged sources and silence controls.
+
+| Change | Deep heard ticks | Sharp heard ticks | Clap heard ticks |
+| --- | --- | --- | --- |
+| Bars only | 2, 2, 2, 0, 0 | 0, 0, 0, 0, 0 | 8, 8, 7, 7, 5 |
+| Remove final corridor only | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 4, 4, 7, 4, 6 |
+| Both changes | 3, 2, 1, 1, 0 | 0, 0, 0, 0, 0 | 8, 7, 8, 3, 6 |
+
+Replacing the alcove aperture restores some deep detections; removing the corridor alone does not. Combining both reaches four listener positions. Every layout still detects claps at every position, so none satisfies the intended lesson. Independent replay reproduces all **21,600** saved observations exactly. No source or detector change is justified by these controls alone.
+
+A separate direct-Fourier calculation matches the recorded clap samples (canonicalizing signed zero for JSON) and integrates squared magnitude with trapezoids on a 0.1 Hz grid. The original clap puts **0.0200074%** of its 0–420 Hz source power below 10 Hz. Four- and six-cycle hypothetical bursts reduce that fraction, but were not adopted or propagated. The small source fraction makes leakage alone an uncertain explanation, not a ruled-out mechanism: the room's transfer response also matters. The initial strict sample comparison failed only because JSON represents the final negative zero as zero; the corrected comparison preserves all nonzero values.
+
+All three physical runs completed under commit `956107926163c88b40323e3ce7982419225e7c73`, source fingerprint `54bda4580b7be9e344435c813d5143581699a5238f53495b577734cfea57e7cf`. Local ignored evidence:
+
+| Report | SHA-256 |
+| --- | --- |
+| artifacts/gameplay/deep-corner-bars-20261014.json | `adff1e52fb71f1bebcb20dfaf8774c3f0ac30073a21b09a65f7f0c6b7baa0ecc` |
+| artifacts/gameplay/deep-corner-no-corridor-20261014.json | `37ed58111fc62a016c9f2c5826509d67815e73f41e49f84d92112b11a0897080` |
+| artifacts/gameplay/deep-corner-bars-no-corridor-20261014.json | `21c8236be67693908a2eac38ff7b73632fd9ae2062e21153e724ef9dd4f4832d` |
+
+Each report records its candidate path/hash. Generated candidates are not campaign assets. The source-spectrum report and reproduction script are `artifacts/gameplay/clap-spectrum-20261014.json` and `clap-spectrum-analysis-20261014.mjs`; saved-ear replay is `corner-enclosures-audit-20261014.json`. Spectrum report SHA-256: `d1e57128f5c3625ae7eb2a03a1a7149e0c8fcd86d0536773648e66a048634e2c`; replay report: `96f0badcf4314c9457126fa12cbcd4d466847f1477342420c62d042904a6ab5d`. All three variants reproduce byte-for-byte after the generator is updated to create missing parent directories. All remain unqualified diagnostics. Next chapter work must measure a useful spatial/temporal reveal and auditory contrast in actual geometry, then demonstrate ordinary-input play; detecting a low hum alone is insufficient.

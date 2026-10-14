@@ -1,5 +1,7 @@
 # Listening Room audio and interaction development
 
+October 14 preference update: [Comfort and sound](SETTINGS.md) adds saved output volume and a toggle for the existing local clap/step overlay. Output gain applies after field rendering and never mutes simulated sources or ears. New audio graphs preserve the current level; active gain changes ramp over 20 ms. Earlier measurements below retain their dated scope. Settings includes the new playback-boundary and persistence evidence.
+
 Work dated 2026-10-12, continuing after `7de928c`. This is M3 development, not completed campaign or phone-performance acceptance. The full 704 × 576 solver target remains 60 completed fourteen-step ticks/second and p95 ≤16.7 ms, with all three Float32 attribution classes unchanged.
 
 ## Player, probes and audio

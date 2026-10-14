@@ -5,6 +5,7 @@
 body{padding: max(.6rem,env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left))}
 input[type=range]{min-height:44px;touch-action:none}
 #home{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;min-width:44px;padding:.6rem .9rem;color:#d7ebe2}#home:focus-visible{outline:3px solid #8be3dd;outline-offset:2px}#progress-note{color:#adc0b5}#progress-note:empty{display:none}
+#comfort label{min-height:44px}#comfort summary{min-height:44px;box-sizing:border-box;padding:.5rem 0}#settings-note:empty{display:none}
 body[data-started] .intro,body[data-started] h1,body[data-started] .toolbar label,body[data-started] #start{display:none}
 @media(orientation:landscape) and (max-height:560px){body{font-size:14px}.play-area{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,2fr);gap:.75rem;align-items:start}.controls{gap:.4rem;align-items:start}.directions{grid-template-columns:repeat(3,44px);gap:4px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:140px}.actions label,.actions #interact{grid-column:1/-1}button,select{min-height:44px;padding:.35rem .5rem}input[type=range]{width:100%}p{margin:.2rem 0}#stage{margin:0}.toolbar{float:right}#status,#inventory{min-height:1.5rem}details{display:inline-block;margin-right:1rem}}
 

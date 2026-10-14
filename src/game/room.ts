@@ -20,6 +20,7 @@ import { encounterRoom } from './encounter-room';
 import { loadChapter, campaignChapters } from './campaign';
 import { strings } from '../ui/strings';
 import { saveChapterProgress } from './progress';
+import { readSettings, saveSettings } from './settings';
 
 const params = new URLSearchParams(location.search);
 const chapterNumber = params.has('chapter') ? Number(params.get('chapter')) : undefined;
@@ -86,6 +87,19 @@ let commands: PlayerCommand[] = [], measuredPeak = 0;
 const measuredClassPeaks = [0, 0, 0];
 let buildInfo: unknown;
 const audio = new FieldAudio();
+const initialSettings = readSettings();
+let preferences = initialSettings.settings;
+const settingsNote = document.querySelector<HTMLParagraphElement>('#settings-note')!;
+settingsNote.textContent = initialSettings.status === 'newer' ? strings.settingsNewer : initialSettings.status === 'invalid' ? strings.settingsInvalid : initialSettings.status === 'unavailable' ? strings.settingsUnavailable : '';
+const brightness = document.querySelector<HTMLInputElement>('#brightness')!, softer = document.querySelector<HTMLInputElement>('#soft')!, alternate = document.querySelector<HTMLInputElement>('#palette')!;
+const volume = document.querySelector<HTMLInputElement>('#volume')!, localFeedback = document.querySelector<HTMLInputElement>('#local-feedback')!;
+function applyPreferences() {
+  brightness.value = String(preferences.brightness); softer.checked = preferences.softFlashes; alternate.checked = preferences.alternateColors;
+  volume.value = String(preferences.volume); volume.setAttribute('aria-valuetext', `${Math.round(preferences.volume * 100)}%`); localFeedback.checked = preferences.localFeedback;
+  field.style.filter = `brightness(${preferences.brightness * (preferences.softFlashes ? 0.55 : 1)}) hue-rotate(${preferences.alternateColors ? 65 : 0}deg)`;
+  audio.setPreferences(preferences.volume, preferences.localFeedback);
+}
+applyPreferences();
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
 let throwPointer: { id: number; x: number; y: number } | undefined;
 const inputLog: { tick: number; sequence: number; command: PlayerCommand }[] = [];
@@ -255,9 +269,11 @@ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) throwBu
   commands.push(name === 'pointerup' && active ? { kind: 'throw', phase: 'release', aim: { ...aim } } : { kind: 'throw', phase: 'cancel' });
 });
 document.querySelector('#lab-toggle')!.addEventListener('click', () => { document.querySelector<HTMLPreElement>('#diagnostics')!.hidden = !document.querySelector<HTMLPreElement>('#diagnostics')!.hidden; });
-for (const selector of ['#brightness', '#soft', '#palette']) document.querySelector(selector)!.addEventListener('input', () => {
-  const bright = Number(document.querySelector<HTMLInputElement>('#brightness')!.value), soft = document.querySelector<HTMLInputElement>('#soft')!.checked, alternate = document.querySelector<HTMLInputElement>('#palette')!.checked;
-  field.style.filter = `brightness(${bright * (soft ? 0.55 : 1)}) hue-rotate(${alternate ? 65 : 0}deg)`;
+for (const control of [brightness, softer, alternate, volume, localFeedback]) control.addEventListener('input', () => {
+  preferences = { version: 1, brightness: Number(brightness.value), softFlashes: softer.checked, alternateColors: alternate.checked, volume: Number(volume.value), localFeedback: localFeedback.checked };
+  applyPreferences();
+  const saved = saveSettings(preferences);
+  settingsNote.textContent = saved === 'saved' ? strings.settingsSaved : saved === 'newer' ? strings.settingsNewer : strings.settingsUnavailable;
 });
 const stage = document.querySelector<HTMLDivElement>('#stage')!;
 stage.style.aspectRatio = `${width} / ${height}`;

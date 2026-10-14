@@ -12,9 +12,11 @@ import { PlayerSimulation, type PlayerCommand } from '../../src/game/player';
 import { Hearing, HEARING } from '../../src/monster/perception';
 import { parseChapter } from '../../src/game/campaign';
 
-const [output, layout = 'edge', mode = 'standard'] = process.argv.slice(2);
-if (!output || process.argv.length > 5 || !['edge', 'dogleg', 'three-bends', 'chapter4'].includes(layout) || !['standard', 'sweep'].includes(mode)) throw new Error('Usage: deep-corner.ts unused-output.json [edge|dogleg|three-bends|chapter4] [standard|sweep]');
-const chapter = layout === 'chapter4' ? parseChapter(JSON.parse(await readFile('src/content/chapters/chapter-4-draft.json', 'utf8'))) : undefined;
+const [output, layout = 'edge', mode = 'standard', candidatePath = 'src/content/chapters/chapter-4-draft.json'] = process.argv.slice(2);
+if (!output || process.argv.length > 6 || !['edge', 'dogleg', 'three-bends', 'chapter4'].includes(layout) || !['standard', 'sweep'].includes(mode) || (process.argv[5] && layout !== 'chapter4')) throw new Error('Usage: deep-corner.ts unused-output.json [edge|dogleg|three-bends|chapter4] [standard|sweep] [chapter4-candidate.json]');
+const candidateBytes = layout === 'chapter4' ? await readFile(candidatePath) : undefined;
+const chapter = candidateBytes ? parseChapter(JSON.parse(candidateBytes.toString('utf8'))) : undefined;
+if (chapter && (chapter.width !== 224 || chapter.height !== 128 || chapter.halo !== 16 || chapter.roomData.spawn.x !== 56.5 * ACOUSTICS.cellSize || chapter.roomData.spawn.y !== 56.5 * ACOUSTICS.cellSize)) throw new Error('Candidate differs from the fixed comparison dimensions/source position.');
 // Fixed before measuring. These isolated edge experiments are not authored halls.
 const protocol = { layout, mode, width: layout === 'edge' ? 160 : layout === 'dogleg' ? 192 : 224,
   height: 128, halo: 16, ticks: 180, humTicks: 120,
@@ -73,11 +75,13 @@ async function fingerprint() {
 const source = { commit: git('rev-parse', 'HEAD'), fingerprint: await fingerprint() }, started = performance.now();
 const arms: Awaited<ReturnType<typeof arm>>[] = [];
 const prefix = { schemaVersion: 1, protocol, source, qualified: false,
+  ...(candidateBytes ? { candidate: { path: candidatePath, sha256: createHash('sha256').update(candidateBytes).digest('hex') } } : {}),
   scope: 'Ordinary stationary player hum/clap on the full three-component CPU field, matched wall/no-wall controls. No authored chapter or moving-monster acceptance.' };
 await mkdir(dirname(output), { recursive: true }); await writeFile(output, JSON.stringify({ ...prefix, status: 'running' }), { flag: 'wx' });
 try {
   for (const wall of [false, true]) for (const sound of sounds) {
     arms.push(await arm(wall, sound)); assert.equal(await fingerprint(), source.fingerprint); assert.equal(git('rev-parse', 'HEAD'), source.commit);
+    if (candidateBytes) assert.deepEqual(await readFile(candidatePath), candidateBytes);
     await writeFile(output, JSON.stringify({ ...prefix, status: 'running', arms })); console.log(`${wall ? 'corner' : 'open'} ${sound} complete`);
   }
   for (const sound of sounds) assert.equal(arms.find((a) => a.wall && a.sound === sound)!.sourceHash, arms.find((a) => !a.wall && a.sound === sound)!.sourceHash);
