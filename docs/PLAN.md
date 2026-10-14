@@ -18,7 +18,7 @@ Chapter 4 investigation: [matched full-field experiments](DEEP_SHARP.md) retain 
 
 Presentation preferences: [comfort and sound settings](SETTINGS.md) now persist brightness, softer flashes, alternate colours, output volume and local feedback. These are independent of physics and campaign saves, with storage-denied session behavior and newer-record preservation. Remapping, captions, real-phone acceptance and the rest of M7 remain unfinished.
 
-Mechanism foundations: [pressure-driven glass and live barrier geometry](GLASS.md) now preserve the active field across CPU/GPU material edits. Independent ordinary-player fixtures exercise breaking, collision and partial/broken restoration. Next integrate these transactions with room checkpoints, all actors, routing and rendering before authoring campaign glass. This foundation does not complete bells, doors or any additional chapter.
+Mechanisms: [pressure-driven glass and live barrier geometry](GLASS.md) preserve the active field across CPU/GPU material edits. The quiet room and listener encounter now use a shared actor/mechanism tick, an authored upper window, surface redraw and version-3 world checkpoints. Ordinary CPU routes distinguish sustained humming from the matched no-hum control, and existing exit solutions still complete. Browser/GPU evidence is recorded with its exact scope in GLASS. Campaign glass, bells, doors and additional chapters remain unfinished.
 
 The first technical stop conditions are:
 

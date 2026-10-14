@@ -2,6 +2,7 @@ import authored from '../content/listening-room.json';
 import { ACOUSTICS } from '../acoustics/config';
 import { parseMaterialMap } from '../content/schema';
 import { AmbientSources } from '../world/ambient';
+import { GlassMechanisms } from '../world/glass';
 
 export const roomData = authored;
 export const roomSensors = (p: { x: number; y: number }) => [
@@ -17,6 +18,12 @@ export function listeningRoom() {
   }
   for (const [x, y, w, h] of authored.walls) for (let j = y!; j < y! + h!; j++) for (let i = x!; i < x! + w!; i++) { materials[j * width + i] = 1; walkable[j * width + i] = false; }
   for (const [x, y, w, h, id] of authored.floors) for (let j = y!; j < y! + h!; j++) for (let i = x!; i < x! + w!; i++) floors[j * width + i] = id!;
+  for (const pane of authored.glass) for (const cell of pane.cells) {
+    if (materials[cell] !== 1) throw new Error('Authored glass must replace a blocked wall cell.');
+    materials[cell] = 6;
+  }
+  const map = parseMaterialMap({ width, height, cellSizeMeters: ACOUSTICS.cellSize, materials: Array.from(materials), walkable });
+  const glass = new GlassMechanisms(authored.glass, map, halo).snapshot().definitions;
   const ambient = new AmbientSources(authored.worldSources, { width, height, halo, materials });
-  return { width, height, halo, materials, floors, ambient, map: parseMaterialMap({ width, height, cellSizeMeters: ACOUSTICS.cellSize, materials: Array.from(materials), walkable }) };
+  return { width, height, halo, materials, floors, ambient, map, glass };
 }

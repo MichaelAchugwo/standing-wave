@@ -118,11 +118,11 @@ export class MonsterBody {
 }
 
 /** One physical tick with both actors' sources and five moving sensors. */
-export async function advanceEncounter(player: PlayerSimulation, monster: MonsterBody, ticks: AcousticTicks, commands: readonly PlayerCommand[], playerSensors: (position: { x: number; y: number }) => readonly SensorPoint[]) {
+export async function advanceEncounter(player: PlayerSimulation, monster: MonsterBody, ticks: AcousticTicks, commands: readonly PlayerCommand[], playerSensors: (position: { x: number; y: number }) => readonly SensorPoint[], extraSensors: readonly SensorPoint[] = []) {
   if (monster.snapshot().state.step !== ticks.stepIndex) throw new Error('Encounter clocks disagree.');
   const planned = monster.prepare(); let caught = false;
   const samples = await player.advance(ticks, commands, playerSensors, {
-    beforeSubstep: (position) => planned.step(position), completed: (block, position) => { planned.finish(block); caught = monster.catches(position); },
+    beforeSubstep: (position) => { const step = planned.step(position); return { ...step, sensors: [...step.sensors, ...extraSensors] }; }, completed: (block, position) => { planned.finish(block); caught = monster.catches(position); },
   });
   return { samples, caught };
 }

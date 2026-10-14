@@ -6,6 +6,8 @@ The title screen now starts the separate [authored opening halls](CAMPAIGN.md). 
 
 The sandbox now includes an authored dripping pipe, heard and revealed through the physical world-sound field. Its repeat phase follows the solver clock across pause and restore. [Ambient implementation and checks](AMBIENT.md) describe the scheduler and provisional machinery source; the encounter and current campaign halls retain empty ambient schedules.
 
+The upper dividing wall now contains [pressure-driven glass](GLASS.md). Sneak toward it and hum while moving the deep/sharp control; the nearby needle reads the pane's actual field energy. Sustained sound can open it, and the resulting gap changes both propagation and movement. Loud claps or sufficiently strong travel noise may also break it. Restart restores the intact pane. The shared room tick, actor/navigation update, surface redraw and version-3 checkpoints are implemented; extra fracture sound/debris and campaign mechanisms remain unfinished. Existing prototype exit replays still complete.
+
 ## Run
 
 Run `npm run build`, then `npm run preview`, and open `/room.html` on the printed loopback origin. Nested static hosting works. Enter room initializes the selected backend; Automatic chooses an available WebGPU adapter, otherwise WebGL2. A failed initialization can be retried with an explicitly selected API. The built manifest is required; use the built preview for this page.

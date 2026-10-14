@@ -1,6 +1,6 @@
 # Pressure-driven glass and live barrier geometry
 
-Development started after `2c3ff7fa59decf5ea733fdaf87308ccd7756443c`, October 14, 2026. This implements the mechanism and independent physical gameplay fixtures. It is **not yet connected to a playable room or campaign chapter**.
+Development started after `2c3ff7fa59decf5ea733fdaf87308ccd7756443c`, October 14, 2026. The initial foundation checks below precede the subsequent Listening Room integration. The authored window and version-3 room checkpoints are described at the end; no new campaign chapter is claimed.
 
 ## Physical contract
 
@@ -16,7 +16,7 @@ All three backends expose an opening-only operation. It validates every cell bef
 
 This preserves the instantaneous field values across a material change. It does not claim conservation of acoustic energy when medium coefficients change. No fracture impulse, debris simulation or prerecorded glass sound is added. Any later sound of breaking must have an explicit physical source model.
 
-The mechanism derives a new collision map from its immutable base plus broken panes. The fixture restores the real player onto that map, retaining its full movement/source state. In the playable room this still needs a shared world transaction for the player, creature, route service, rendering and full checkpoint format. The existing room checkpoint versions 1/2 do not yet include these mechanisms.
+The mechanism derives a new collision map from its immutable base plus broken panes. The foundation fixture restores the real player onto that map, retaining its full movement/source state. The subsequent room integration below extends this to both actors, routing, rendering and version-3 checkpoints. Older checkpoint versions 1/2 cannot represent these mechanisms.
 
 Standalone version-1 mechanism snapshots retain definitions, the next sample clock, partial exposure and each break time. Restore binds these to the authored base map and an exact completed field step. Invalid, inconsistent or mismatched records are rejected. This is not a persistent campaign save feature.
 
@@ -66,6 +66,66 @@ The complete local GPU regression corpus also passes on both backends in Chrome 
 | artifacts/acoustic-lab/glass-final-20261014/verification.json | `43b41f74d244a93e1a593831abd87a06ff53cb73ef8ff2b43f024087c6dc8e74` |
 | artifacts/glass-build-info-20261014.json | `a89c89f0aa7451a38754d39d9a3fb603ba8a09f0f7a70ac3d4452f846f29c95e` |
 
-## Remaining integration
+## Listening Room integration after 2041c49
 
-Next: add coherent room checkpoints and shared actor/routing updates, author a physically measured mechanism in the room, redraw its geometry, and test ordinary touch/keyboard interaction and restart. Bells, triggered doors, fracture presentation, chapters 4–9 and release qualification remain unfinished. Real-phone testing awaits the user's deferred Sauce reconnection; no new phone, audible-quality or performance result is implied. The full solver's recorded timing failures remain visible and further optimization is deferred by user instruction.
+The quiet room and listener encounter now share an authored window in the upper section of the dividing wall: 36 glass cells, three cells thick and twelve high. The original passage and exit remain. The material map is validated from the same JSON used by the browser and CPU runner. A shared `advanceRoomTick` places glass sensors after the three player/rattle sensors and, where present, the creature's two ears. The blind listener's indices and information boundary are unchanged.
+
+An opening rebuilds both geometry-owning actors together from their complete snapshots, preserving position, movement, sound phase/pulses, items, brain/receipt and voice state. The creature gets a route service over the opened geometry. The browser repaints the material surface when the opening commits; the existing sound reveal still controls visibility. While humming near intact glass, the needle reads that pane's measured energy relative to its threshold. It does not compare the selected note with an authored answer. Restart restores the original geometry and exposure.
+
+Room checkpoint version 3 binds the complete field/material map, player, optional creature, rattle and glass controller to the same authored content hash and tick. Restore derives the effective collision map from the validated broken-pane state, then requires the acoustic materials to match it exactly. Legacy versions 1/2 remain valid for levels without mechanism definitions and cannot omit a required pane. This is coherent in-memory world restoration; persistent saves still record campaign entrances, not arbitrary mid-room positions.
+
+### Authoring measurements and retained failures
+
+The first threshold, 0.0005, failed the intended control: metal-floor footsteps alone opened the pane at step 313, before humming began. A temporary threshold of 1 kept it intact for measurement; the same ordinary movement produced a peak smoothed RMS of 0.002011548269, versus 0.002362972964 with default humming. Raising the threshold to 0.00215 prevented footstep breakage, but default humming exceeded it only briefly and did not satisfy the retained 84-consecutive-sample exposure. Four additional ordinary pitch settings were measured. Settings 0 and 0.2 did not break it; 0.6 and 0.8 did. These are authoring observations, not a pitch-trigger implementation or a claim about all positions and phases.
+
+The final pane uses threshold 0.00215, averaging time 84 samples and required exposure 84 samples. All original field steps, source amplitudes/waveforms, three components and hearing rules remain unchanged. A 260-tick ordinary route walks upward for 36 ticks, right thereafter, and begins humming at tick 120 with setting 0.6. The no-hum control stays blocked at x = 3.9600000000000932 m. The humming world triggers at step 1930, commits at 1932 and crosses to x = 5.357142857143003 m. Each executes 3,640 updates. The same route at 0.8 also opens, later. Loud claps can break this glass too: both existing prototype exit replays open it at step 208, demonstrating that the mechanism is not exclusive to humming.
+
+The first seven authoring reports under `artifacts/gameplay/glass-room-{first,intact-probe,tuned,pitch-*}-20261014.json` retain the exploratory failures and successes with content hashes. The two final reports include full source/runner fingerprints and before/after guards; they are byte-identical across fresh processes. The recorded source fingerprint is `b7b9ff451332f035e6952adbf77b12903cd14e37c584b14f0554143f2dd84d88`; runner hash is `2d082a81c998cd40481f55dc54f27b943d083ea1231a9904cd7020fefb67e0e1`. Later browser-only harness additions have separate build provenance.
+
+All 188 unit tests in 36 files pass. New whole-world tests restore at steps 70 and 700 with and without a creature, comparing subsequent sensor blocks, actor states and final five-field state. Forged geometry, missing mechanisms, mismatched clocks and legacy records for a mechanism level are rejected; restored state owns its data. The initial new tests exceeded Vitest's default five-second timeout while comparing every full array on every tick. They now compare every sensor/actor/decision and full fields at checkpoint/final boundaries, with an explicit thirty-second unit-test budget. No numerical acceptance threshold changed.
+
+The VPS also exhausted system memory during an unrestricted TypeScript attempt and a full unit run. A 192 MB compiler heap and a later 320 MB compile/lint pipeline were insufficient; these failures are not code passes. The complete 188-test run uses a single worker and a 320 MB per-process heap. Typecheck and lint results are recorded separately when complete.
+
+All five shipped-level exit replays pass twice in fresh CPU processes, consume every command and complete without hunt/capture. Their full-state hashes match, including glass exposure and changed geometry in both prototypes. Quiet-room sample count is now 5,096 and encounter count 7,644; the extra sensors are real mechanism samples. The three campaign chapters retain their existing sensor layouts. This is scoped G1/G4 development evidence, not a clean cumulative milestone pass.
+
+| Ignored integration evidence | SHA-256 |
+| --- | --- |
+| artifacts/glass-integration-unit-20261014.json | `b466f5eeb5a9f3dee04eff866f334b28c69b1c9d78d7c9ea67820f45fe323441` |
+| artifacts/gameplay/glass-room-final-a-20261014.json | `3a46c58e656ddb948e63cef1ae5998bf0e98bcbaf02e7366a36602878399ca23` |
+| artifacts/gameplay/glass-room-final-b-20261014.json | `3a46c58e656ddb948e63cef1ae5998bf0e98bcbaf02e7366a36602878399ca23` |
+| artifacts/gameplay/glass-room-solutions-20261014.json | `6173b987d7be8bd73fe121f971c86a33f99cb80e780bad79fd94c5fa4787ea4f` |
+
+Bells, triggered doors, fracture impulses/debris, chapters 4–9 and release qualification remain unfinished. The field itself is still the audible source; no extra breaking-glass recording is substituted. Real-phone testing awaits Sauce reconnection. The full solver's recorded timing failures remain visible and further optimization is deferred by user instruction.
+
+### Authored GPU worlds and ordinary controls
+
+Both software GPU backends pass the authored 260-tick route through the shared room loop, including ambience and the rattle. Each compares 14,560 total and 43,680 class samples with its independent CPU world. The complete version-3 world is restored at step 1,890 (44 qualifying exposure samples, pane intact) and 2,380 (pane broken). Both preserve decisions/player states, trigger at 1,930, commit at 1,932 and cross. Measured normalized field, total-ear and rattle-energy error is zero; class error is `1.005840504533909e-35`, within the unchanged 0.001 bound. WebGPU uses offscreen drawing; WebGL uses a canvas.
+
+The first four-test browser run passed both numerical worlds and desktop ordinary input but failed the touch no-hum precondition. Its movement ended around y = 1.33 m instead of the CPU route's 1.42 m and, with existing ambience, broke glass at step 1,619. The trace records no clap or hum before the break. Thus the walking control is specific to its recorded path/phase; it does not prove all footsteps leave glass intact. This failure is retained, not reclassified as a phone or numerical pass.
+
+The browser demonstration now approaches with the existing Sneak input so its intended sustained-hum event is separable from travel noise. No physical coefficient, source gain or pane parameter was changed after the failed touch run. A fresh paired CPU quiet route executes 480 ticks per world: 100 ticks upward, right thereafter, hum from tick 340. The no-hum world remains blocked and reaches peak smoothed RMS 0.001593386128; the hum world triggers at 5,183, commits at 5,194 and crosses to x = 5.140773809523483 m. Its source/runner guards pass.
+
+Both corrected browser demonstrations pass using ordinary keyboard or trusted concurrent touch. They require intact glass before humming, then breakage, crossing, actual material-canvas pixel changes and visible Restart restoring both player and intact surface. The sharper setting is selected through the real range input; no game state is injected. Stereo processing consumes nonzero samples. Captures at `docs/shots/glass-open-{desktop,touch}-20261014.png` were inspected: the opened wall is visible and controls fit the portrait layout. The art remains a sparse prototype, and these captures do not establish first-player comprehension or finished presentation. Fake audio output is explicit.
+
+Typecheck and lint pass with a 512 MB process heap. The tested build has source fingerprint `15d9691738b7bb848aba1ccf9824556ca831d958c29a590b0019347ee52291ed`, asset fingerprint `e92b7b08c5ad2741af4ab227e5f6e1e86cdc75e3f54a6f221a9b1d2a6f4f7017`, and 506,000 bytes of assets. It is a dirty development build based on `2041c4962c5610a78728e3900a0391dd6aa3cce5`. Browser-driver and standalone CPU diagnostic changes are outside that build manifest's source scope.
+
+| Ignored browser/follow-up evidence | SHA-256 |
+| --- | --- |
+| artifacts/glass-room-browser-first-20261014.json | `b7e096dd51d0e5b68f093790ce6e8315269b5e83ebb1e2c15384f0a697ef772d` |
+| artifacts/glass-room-touch-first-failure-20261014.zip | `f9710b0f5d5571776f24ec5477a7e34c488180a7aeb28aa082b4091f34901b75` |
+| artifacts/gameplay/glass-room-quiet-first-20261014.json | `143238b8eae14494761cf10d8bf0ef3b9929dae042245babdd1c9cdc9f6b90c5` |
+| artifacts/glass-room-browser-quiet-first-20261014.json | `ab5500ecef2b6fac3d6a6dd0d94ec529c2c815fd612edf10c8be1cbf19ef9ca6` |
+| artifacts/glass-room-build-info-20261014.json | `34e51d155a49ff7f31ce1165b8d9f90b49577474a7f4fc44bb737c52ed8d7491` |
+
+### Final integration regression
+
+The final development build, including the non-glass checkpoint map-ownership correction, passes strict typecheck, lint and the four focused checkpoint/shared-room unit tests. The complete browser suite finishes with **36 passed, one skipped, zero unexpected failures and zero retries** in 394.579 seconds. The skip is the existing Windows SwiftShader WebGPU canvas `mapAsync` failure; offscreen WebGPU numerical tests pass separately. Both authored glass worlds retain the measurements above, all sixteen barrier layouts pass, and the three opening chapters complete through ordinary desktop and emulated-touch controls. Audio output is explicitly fake. The final desktop/portrait glass captures were inspected again.
+
+An earlier full-suite attempt ended without a final report. Its artifacts and explanatory note are retained in `artifacts/glass-room-browser-interrupted-20261014`; they are not passing evidence. The later complete run has an explicit exit-code-zero completion record. The full 188-test unit run preceded the ownership-only correction; the four relevant tests were repeated after it. No other executable source changed between this final build and its browser run.
+
+After the suite, `verifiedBuild` confirms source fingerprint `b0310a319a038c10cc7f532b9637381b0f29eeaf08a29bad1a53c3f36581ac1d` and asset fingerprint `deaf1eb93fde7384e0b6310986299aa1f91feb8ee2be03d26bf4c1556ccf64ad`. The build has 506,003 asset bytes, or **526,365 bytes including its provenance manifest**, and zero banned matches across 36 non-title catalog strings. It is a dirty development build based on `2041c49`, not a clean cumulative milestone run. The immutable SPEC hash remains `5b92a58eab84983ff3a7cb60a2281a32379f0495aa9d2857f5fc82be60c91dba`.
+
+| Final ignored evidence | SHA-256 |
+| --- | --- |
+| artifacts/glass-room-browser-final-20261014.json | `02b3318e3f508033413722326805ff5efbdd598949a96bd160d13a25fc640808` |
+| artifacts/glass-room-final-build-info-20261014.json | `18b6ff8fc6ec021f52f67aa204bf0eac1815f5da6c824e98e23ce8bf4cb28a14` |

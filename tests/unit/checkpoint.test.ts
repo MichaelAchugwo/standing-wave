@@ -48,6 +48,9 @@ describe('coherent room checkpoint', () => {
     a.checkpoint.player.pulses[0]!.gain = 99; a.checkpoint.acoustic.state.p.fill(77);
     expect(restored.player.snapshot()).toEqual(before);
     expect(restored.acoustic.state.p.some((v) => v === 77)).toBe(false);
+    (restored.map.materials as number[])[0] = 6; (restored.map.walkable as boolean[])[0] = true;
+    expect(a.level.map.materials[0]).toBe(0); expect(a.level.map.walkable[0]).toBe(false);
+    expect(restored.acoustic.materials[0]).toBe(0);
     const valid: RoomCheckpoint = { version: 1, levelHash: a.level.hash, acoustic: a.cpu.snapshot(), player: a.player.snapshot(), rattleEnergy: a.rattle.energy };
     const corruptions: ((c: RoomCheckpoint) => void)[] = [
       (c) => { c.levelHash = '0'.repeat(64); }, (c) => { c.acoustic.step += 14; },

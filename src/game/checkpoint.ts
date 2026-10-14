@@ -1,22 +1,25 @@
 import { CpuAcoustics, type AcousticSnapshot } from '../acoustics/cpu/solver';
 import type { AcousticConfig } from '../acoustics/config';
-import type { MaterialMap } from '../content/schema';
+import { parseMaterialMap, type MaterialMap } from '../content/schema';
 import { numberAt } from '../core/validation';
 import { PlayerSimulation, type PlayerRoom, type PlayerState } from './player';
 import { Rattle } from './rattle';
 import { MonsterBody, type MonsterBodySnapshot, type MonsterDefinition } from '../world/encounter';
 import { MONSTER_BODY } from '../world/encounter';
 import { PLAYER } from './player';
+import { GlassMechanisms, type GlassDefinition, type GlassSnapshot } from '../world/glass';
 
 /** In-memory coherent world snapshots. Version 2 adds the complete current
- * monster body/listener/voice/route state; future mechanisms must extend it. */
+ * monster body/listener/voice/route state. Version 3 binds glass exposure and
+ * opened geometry to every actor and the complete acoustic state. */
 export interface RoomCheckpoint {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   levelHash: string;
   acoustic: AcousticSnapshot;
   player: PlayerState;
   rattleEnergy: number;
   monster?: MonsterBodySnapshot;
+  glass?: GlassSnapshot;
 }
 export interface CheckpointLevel {
   hash: string;
@@ -25,26 +28,30 @@ export interface CheckpointLevel {
   floors: Uint8Array;
   room: PlayerRoom;
   monster?: MonsterDefinition;
+  glass?: readonly GlassDefinition[];
 }
 
 /** Validate the whole transaction before exposing any restored world object.
  * Returned objects own their buffers; the retained checkpoint is never mutated. */
 export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: CheckpointLevel) {
-  if (![1, 2].includes(checkpoint.version) || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
-  if ((checkpoint.version === 2) !== !!level.monster || !!checkpoint.monster !== !!level.monster) throw new Error('Checkpoint encounter type differs from the level.');
+  if (![1, 2, 3].includes(checkpoint.version) || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
+  if ((checkpoint.version !== 3 && (checkpoint.version === 2) !== !!level.monster) || !!checkpoint.monster !== !!level.monster) throw new Error('Checkpoint encounter type differs from the level.');
+  if ((checkpoint.version === 3) !== !!level.glass?.length || !!checkpoint.glass !== !!level.glass?.length) throw new Error('Checkpoint mechanisms differ from the level.');
   const config = checkpoint.acoustic.config;
   if (config.width !== level.config.width || config.height !== level.config.height || config.components !== level.config.components || (config.halo ?? 0) !== (level.config.halo ?? 0)
     || level.map.width !== config.width || level.map.height !== config.height) throw new Error('Checkpoint physical configuration differs from the level.');
-  if (checkpoint.acoustic.materials.length !== level.map.materials.length || checkpoint.acoustic.materials.some((id, i) => id !== level.map.materials[i])) throw new Error('Checkpoint collision and acoustic geometry disagree.');
+  const glass = level.glass?.length ? GlassMechanisms.restore(checkpoint.glass, level.glass, level.map, config.halo ?? 0, checkpoint.acoustic.step) : undefined;
+  const map = glass?.collisionMap() ?? parseMaterialMap(level.map);
+  if (checkpoint.acoustic.materials.length !== map.materials.length || checkpoint.acoustic.materials.some((id, i) => id !== map.materials[i])) throw new Error('Checkpoint collision and acoustic geometry disagree.');
   const cpu = CpuAcoustics.restore(checkpoint.acoustic);
-  const player = PlayerSimulation.restore(checkpoint.player, level.map, level.floors, level.room);
+  const player = PlayerSimulation.restore(checkpoint.player, map, level.floors, level.room);
   if (cpu.stepIndex !== player.snapshot().step) throw new Error('Checkpoint field and player clocks disagree.');
   const rattle = new Rattle(); rattle.energy = numberAt(checkpoint.rattleEnergy, 'checkpoint.rattleEnergy', 0);
-  const monster = level.monster ? MonsterBody.restore(checkpoint.monster, level.map, level.monster) : undefined;
+  const monster = level.monster ? MonsterBody.restore(checkpoint.monster, map, level.monster) : undefined;
   if (monster && monster.snapshot().state.step !== cpu.stepIndex) throw new Error('Checkpoint monster/field clocks disagree.');
   if (monster) {
     const p = player.snapshot(), m = monster.snapshot().state.pose;
     if (Math.hypot(p.x - m.x, p.y - m.y) < PLAYER.radius + MONSTER_BODY.radius - 1e-9) throw new Error('Checkpoint actors overlap.');
   }
-  return { acoustic: cpu.snapshot(), player, rattle, monster };
+  return { acoustic: cpu.snapshot(), player, rattle, monster, glass, map };
 }

@@ -3,7 +3,7 @@ import { parseMaterialMap, type MaterialMap } from '../content/schema';
 import type { SensorBlock } from '../acoustics/sensors';
 import { openedMaterials } from '../acoustics/geometry';
 
-interface GlassDefinition { id: string; cells: number[]; sensorCell: number; thresholdRms: number; averagingSteps: number; requiredSteps: number }
+export interface GlassDefinition { id: string; cells: number[]; sensorCell: number; thresholdRms: number; averagingSteps: number; requiredSteps: number }
 interface PaneState { energy: number; aboveSteps: number; brokenAt: number | null }
 export interface GlassSnapshot { version: 1; definitions: GlassDefinition[]; expected: number; panes: PaneState[] }
 export interface GlassOpening { id: string; cells: number[]; triggerStep: number; commitStep: number }

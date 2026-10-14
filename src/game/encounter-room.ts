@@ -12,7 +12,7 @@ export function encounterRoom() {
     if (rectangle.length !== 5 || !rectangle.every(Number.isInteger) || x < 0 || y < 0 || width < 1 || height < 1 || x + width > room.width || y + height > room.height || material !== 3) throw new Error('Invalid encounter lining.');
     for (let row = y; row < y + height; row++) for (let column = x; column < x + width; column++) {
       const cell = row * room.width + column;
-      if (room.materials[cell] !== 1) { room.materials[cell] = material; room.floors[cell] = material; }
+      if (room.materials[cell] !== 1 && room.materials[cell] !== 6) { room.materials[cell] = material; room.floors[cell] = material; }
     }
   }
   return { ...room, ambient: new AmbientSources(authored.worldSources, room), map: parseMaterialMap({ ...room.map, materials: [...room.materials] }) };

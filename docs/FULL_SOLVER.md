@@ -146,3 +146,7 @@ The original scenes and player/listener comparisons still pass. WebGPU uses offs
 ### Live geometry transactions — 2026-10-14
 
 Both GPU backends now open stone/glass cells by replacing coefficient resources while retaining all five resident state fields, sensor clocks and reveal resources. Region layouts rebuild coefficient coverage and invalidate cached source rectangles. [GLASS](GLASS.md) documents the pressure-only mechanism, transaction/restore semantics, failures and exact evidence. Independent ordinary-player worlds break and cross using each backend's own samples; all sixteen layouts pass numerical checks. The complete local corpus, including Chapter 3, also passes on both software backends. No authored-room integration or new target-device/performance qualification is claimed.
+
+### Authored glass through the complete room loop — later October 14
+
+The [room glass comparison](GLASS.md#authored-gpu-worlds-and-ordinary-controls) runs 3,640 updates, 14,560 total and 43,680 class samples through each backend's independent player/ambient/mechanism world. Version-3 restoration at 1,890 and 2,380 preserves partial exposure and opened geometry. WebGPU and WebGL both trigger at 1,930, commit at 1,932 and cross, with matching actor/decision state, zero measured normalized field/total/rattle error and about 1.006e-35 class error. The numerical bound remains 0.001. This is local software evidence; WebGPU rendering is offscreen and no new hardware/phone/performance pass is claimed.

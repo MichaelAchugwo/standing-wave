@@ -15,7 +15,9 @@ import { restoreRoomCheckpoint, type RoomCheckpoint } from './checkpoint';
 import { hashJson } from '../core/hash';
 import { parseReplay } from '../core/replay';
 import encounterData from '../content/encounter-room.json';
-import { MonsterBody, advanceEncounter, MONSTER_BODY } from '../world/encounter';
+import { MonsterBody, MONSTER_BODY } from '../world/encounter';
+import { GlassMechanisms } from '../world/glass';
+import { advanceRoomTick } from '../world/room-tick';
 import { encounterRoom } from './encounter-room';
 import { loadChapter, campaignChapters } from './campaign';
 import { strings } from '../ui/strings';
@@ -33,13 +35,17 @@ const { width, height, halo, materials, floors, map } = world;
 const earPositions = chapter?.sensors ?? quietEars;
 const monsterDefinition = chapter?.monster ?? (encounterEnabled ? encounterData.monster : undefined);
 const carriedStone = chapter?.carriedStone ?? true;
+const playerRoom = { carriedStone, exit: roomData.exit };
+const glassDefinitions = 'glass' in world ? world.glass : [];
+let glass = glassDefinitions.length ? new GlassMechanisms(glassDefinitions, map, halo) : undefined;
+let glassState = glass?.snapshot();
 let monster = monsterDefinition ? new MonsterBody(map, monsterDefinition) : undefined;
 let caught = false, catches = 0, respawnTimer = 0;
 if (encounterEnabled) {
   document.querySelector('h1')!.textContent = 'The listener';
   const link = document.querySelector<HTMLAnchorElement>('#room-link')!; link.href = './room.html'; link.textContent = 'Return to the quiet room';
 }
-let player = new PlayerSimulation(map, roomData.spawn, floors, { carriedStone, exit: roomData.exit });
+let player = new PlayerSimulation(map, roomData.spawn, floors, playerRoom);
 let rattle = new Rattle();
 const status = document.querySelector<HTMLParagraphElement>('#status')!, start = document.querySelector<HTMLButtonElement>('#start')!, pause = document.querySelector<HTMLButtonElement>('#pause')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
@@ -65,12 +71,16 @@ const actors = document.querySelector<HTMLCanvasElement>('#actors')!; actors.wid
 const context = actors.getContext('2d')!;
 const surfaces = document.querySelector<HTMLCanvasElement>('#surfaces')!; surfaces.width = width * 10; surfaces.height = height * 10;
 const surfaceContext = surfaces.getContext('2d')!;
+function paintSurfaces(current: ArrayLike<number>) {
 for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
   const i = y * width + x;
-  surfaceContext.fillStyle = materials[i] === 1 ? '#ccd1c7' : floors[i] === 3 ? '#285438' : floors[i] === 5 ? '#233d57' : floors[i] === 2 ? '#425052' : '#313438';
+  surfaceContext.fillStyle = current[i] === 1 ? '#ccd1c7' : current[i] === 6 ? '#93c8c5' : floors[i] === 3 ? '#285438' : floors[i] === 5 ? '#233d57' : floors[i] === 2 ? '#425052' : '#313438';
   surfaceContext.fillRect(x * 10, y * 10, 10, 10);
-  if (materials[i] === 1) { surfaceContext.strokeStyle = '#6b7970'; surfaceContext.strokeRect(x * 10, y * 10, 10, 10); }
+  if (current[i] === 1) { surfaceContext.strokeStyle = '#6b7970'; surfaceContext.strokeRect(x * 10, y * 10, 10, 10); }
+  if (current[i] === 6) { surfaceContext.strokeStyle = '#d0eeee'; surfaceContext.beginPath(); surfaceContext.moveTo(x * 10, (y + 1) * 10); surfaceContext.lineTo((x + 1) * 10, y * 10); surfaceContext.stroke(); }
 }
+}
+paintSurfaces(materials);
 let solver: WebGlAcoustics | WebGpuAcoustics | undefined, device: GPUDevice | undefined, ticks: AcousticTicks | undefined;
 let active = false, inFlight = false, failure: string | undefined, selected = '', frameId = 0;
 let lifecycleEpoch = 0, opening = false, run = 0, restartMs: number | undefined;
@@ -120,6 +130,16 @@ function controls() {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) button.setAttribute('aria-pressed', String(held.has(button.dataset.held!)));
 }
 function release() { pointers.clear(); keys.clear(); throwPointer = undefined; commands = [{ kind: 'throw', phase: 'cancel' }]; controls(); }
+function nearbyNeedle(state = player.snapshot()) {
+  const x = state.x / ACOUSTICS.cellSize, y = state.y / ACOUSTICS.cellSize;
+  let distance = Math.hypot(x - roomData.rattle.x, y - roomData.rattle.y), value = rattle.needle;
+  glassState?.definitions.forEach((pane, index) => {
+    if (glassState!.panes[index]!.brokenAt !== null) return;
+    const next = Math.hypot(x - pane.sensorCell % width, y - Math.floor(pane.sensorCell / width));
+    if (next < distance) { distance = next; value = Math.min(1, Math.sqrt(glassState!.panes[index]!.energy) / pane.thresholdRms); }
+  });
+  return { distance, value };
+}
 function draw() {
   context.clearRect(0, 0, actors.width, actors.height);
   const state = player.snapshot(); context.fillStyle = '#f2f0cf'; context.beginPath(); context.arc(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10, PLAYER.radius / ACOUSTICS.cellSize * 10, 0, 2 * Math.PI); context.fill();
@@ -137,7 +157,8 @@ function draw() {
   }
   document.querySelector('#inventory')!.textContent = caught ? 'Caught. A fresh start is close.' : state.completed ? 'You found the way out.' : `${state.carrying ? 'Stone carried' : state.stone?.remaining ? 'Stone in flight' : state.stone ? 'Stone on the ground' : 'Hands empty'}${state.hiding ? ' · Hidden in the moss or water' : ''}`;
   const needle = document.querySelector<HTMLElement>('#needle')!;
-  needle.style.transform = `rotate(${-55 + rattle.needle * 110}deg)`; needle.parentElement!.hidden = !!chapter || !state.hum || Math.hypot(state.x / ACOUSTICS.cellSize - roomData.rattle.x, state.y / ACOUSTICS.cellSize - roomData.rattle.y) > 30;
+  const nearby = nearbyNeedle(state);
+  needle.style.transform = `rotate(${-55 + nearby.value * 110}deg)`; needle.parentElement!.hidden = !!chapter || !state.hum || nearby.distance > 30;
   document.querySelector('#diagnostics')!.textContent = `${monster ? 'Listener ' + monster.snapshot().state.mode + ' · ' : ''}${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n${width} × ${height} authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
 }
 function suspend() {
@@ -153,9 +174,11 @@ async function frame() {
     if (audio.snapshot().state !== 'running') { suspend(); return; }
     if (!audio.canAcceptBlock()) return;
     const input = commands; commands = [];
-    const encounter = monster ? await advanceEncounter(player, monster, ticks, input, earPositions) : undefined;
-    const samples = encounter?.samples ?? await player.advance(ticks, input, earPositions);
-    caught = encounter?.caught ?? false;
+    const result = await advanceRoomTick({ player, monster, glass }, ticks, solver!, input, earPositions, { floors, room: playerRoom, monster: monsterDefinition });
+    const { samples } = result;
+    player = result.player; monster = result.monster; glass = result.glass; glassState = glass?.snapshot();
+    if (result.map) paintSurfaces(result.map.materials);
+    caught = result.caught;
     input.forEach((command, sequence) => { if (inputLog.length < 100000) inputLog.push({ tick: samples.firstStep / 14 | 0, sequence, command }); else replayOverflow = true; });
     rattle.update(samples.pressure, samples.sensorCount, 2);
     if (active) audio.push(samples);
@@ -195,13 +218,14 @@ async function openRoom() {
       const manifest = await fetch('./build-info.json'); if (!manifest.ok) throw new Error('Build the prototype before starting.'); buildInfo = await manifest.json();
     }
     const hash = await hashJson(levelContent), config = { width, height, components: 3 as const, halo };
-    const room = { carriedStone, exit: roomData.exit };
-    entryCheckpoint ??= { version: monsterDefinition ? 2 : 1, ...(monsterDefinition ? { monster: new MonsterBody(map, monsterDefinition).snapshot() } : {}), levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
-    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room, ...(monsterDefinition ? { monster: monsterDefinition } : {}) });
+    const room = playerRoom;
+    entryCheckpoint ??= { version: glassDefinitions.length ? 3 : monsterDefinition ? 2 : 1, ...(monsterDefinition ? { monster: new MonsterBody(map, monsterDefinition).snapshot() } : {}),
+      ...(glassDefinitions.length ? { glass: new GlassMechanisms(glassDefinitions, map, halo).snapshot() } : {}), levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
+    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room, glass: glassDefinitions, ...(monsterDefinition ? { monster: monsterDefinition } : {}) });
     solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
     // A fresh canvas also replaces lost graphics contexts and visual history.
     const fresh = field.cloneNode(false) as HTMLCanvasElement; field.replaceWith(fresh); field = fresh;
-    const sensors = [...earPositions(restored.player.snapshot()), ...(restored.monster?.ears() ?? [])];
+    const sensors = [...earPositions(restored.player.snapshot()), ...(restored.monster?.ears() ?? []), ...(restored.glass?.sensors ?? [])];
     const adapter = selector.value !== 'webgl2' ? await navigator.gpu?.requestAdapter() : null;
     if (adapter) {
       device = await adapter.requestDevice(); const owner = device;
@@ -213,7 +237,8 @@ async function openRoom() {
       fresh.addEventListener('webglcontextlost', () => { if (field === fresh && !opening) stopped('Graphics context lost.'); });
     }
     await solver.presentOn(field, width * 10, height * 10, false, true);
-    player = restored.player; monster = restored.monster; caught = false; rattle = restored.rattle; ticks = new AcousticTicks(new AmbientBackend(solver, world.ambient), sensors.length);
+    player = restored.player; monster = restored.monster; glass = restored.glass; glassState = glass?.snapshot(); paintSurfaces(restored.map.materials);
+    caught = false; rattle = restored.rattle; ticks = new AcousticTicks(new AmbientBackend(solver, world.ambient), sensors.length);
     failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
     measuredClassPeaks.fill(0);
     pitch.value = '0.35'; aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
@@ -303,5 +328,5 @@ window.addEventListener('blur', suspend);
 screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });
 window.addEventListener('pagehide', () => { suspend(); });
-Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
+Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();
