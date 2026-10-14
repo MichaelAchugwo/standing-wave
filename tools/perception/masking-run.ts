@@ -21,7 +21,7 @@ const corpus = maskingCorpus(), prefix = { schemaVersion: 1, protocol: MASKING, 
   seedCorpusHash: createHash('sha256').update(JSON.stringify(corpus)).digest('hex'),
   source: { commit: git('rev-parse', 'HEAD'), dirty: !!git('status', '--porcelain'), fingerprint: await fingerprint() },
   environment: { machine: `${platform()} ${release()} ${arch()}`, node: process.version, backend: 'Float32 CPU reference', hardwareAccelerated: false },
-  scope: 'Physical masking candidate with four matched controls. No A3 acceptance while its A1 prerequisite remains unqualified; no campaign, real-phone, GPU or audio qualification.' };
+  scope: 'Physical masking candidate with four matched controls. This standalone command does not establish A1; cumulative verification must enforce prerequisites. No campaign, real-phone, GPU or audio qualification.' };
 await mkdir(dirname(output), { recursive: true });
 await writeFile(output, JSON.stringify({ ...prefix, status: 'running', trials: [] }, null, 2), { flag: 'wx' });
 const journal = `${output}.jsonl`; await writeFile(journal, '', { flag: 'wx' });

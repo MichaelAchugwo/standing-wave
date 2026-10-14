@@ -1,6 +1,6 @@
 # Physical machine-masking experiment
 
-Development after `cee322d`, October 14, 2026. An ordinary walking footstep is detected in silence and undetected beside the physical machine in all eight fixed phase trials. This is a measured CPU scenario. A3 remains unqualified because its A1 direction-hearing prerequisite is unfinished. It is not campaign, phone, audible-quality or performance acceptance.
+Development after `cee322d`, October 14, 2026. An ordinary walking footstep is detected in silence and undetected beside the physical machine in all eight fixed phase trials. This is a measured CPU scenario. The subsequent [direction fixture](DIRECTION.md) passes A1's individual criteria, and the cumulative verifier now combines fresh direction/masking evidence and enforces prerequisites. A clean cumulative qualification remains pending. This is not campaign, phone, audible-quality or performance acceptance.
 
 ## Frozen protocol
 
@@ -54,4 +54,4 @@ Run `npm run test:masking -- --out=artifacts/perception/new-masking-run.json` fo
 
 Audit a completed report with `node --import tsx tools/perception/masking-audit.ts artifacts/perception/new-masking-run.json`. The auditor writes a new `.audit.json`; it refuses to overwrite previous evidence. The source timing, map, source amplitude and detector thresholds have no command-line override. Use `npm run test -- --maxWorkers=1` for the ordinary unit suite.
 
-Next: qualify the open direction fixture and echo measurements, carry the same masking behavior into an authored machine route with actual body movement/self-noise and touch controls, and verify it on real phones. No new browser/GPU/phone test is claimed for this diagnostic-only change. Sauce reconnect and further 60 fps optimization remain deferred.
+Next: resolve the failed echo measurements, run clean cumulative qualification, carry the same masking behavior into an authored machine route with actual body movement/self-noise and touch controls, and verify it on real phones. No new browser/GPU/phone test is claimed for this diagnostic-only change. Sauce reconnect and further 60 fps optimization remain deferred.

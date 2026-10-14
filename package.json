@@ -27,7 +27,9 @@
     "room:build": "node tools/build.mjs --config tools/acoustic-lab/room.config.ts",
     "test:gpu": "node tools/acoustic-lab/check.mjs",
     "test:perception": "tsx tools/perception/diagnostic.ts",
-    "test:masking": "tsx tools/perception/masking-run.ts"
+    "test:masking": "tsx tools/perception/masking-run.ts",
+    "test:masking:audit": "tsx tools/perception/masking-audit.ts",
+    "test:direction": "tsx tools/perception/direction-run.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

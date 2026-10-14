@@ -6,6 +6,7 @@ import { auditBuild } from './audit';
 import { createVerificationReport, MILESTONES, reportExitCode } from './gates';
 import type { GateEvidence, GateResult, Milestone } from './gates';
 import type { CapabilityReport } from '../src/platform/capabilities';
+import { directionLedger, maskingLedger } from './perception-ledger';
 
 interface UnitReport {
   numTotalTests: number;
@@ -174,6 +175,17 @@ try {
   if (gameplayExitCode !== 0 || gameplay.results.length !== 2 || new Set(gameplay.results.map((entry) => entry.id)).size !== 2 || gameplay.results.some((entry) => !['G1', 'G4'].includes(entry.id))) throw new Error('Incomplete gameplay replay evidence.');
   results.push(...gameplay.results);
 } catch (error) { for (const id of ['G1', 'G4']) results.push({ id, status: 'failed', reason: `Gameplay replay failed: ${String(error)}` }); }
+const directionPath = `${runDirectory}/direction.json`;
+const directionExit = await run('direction', ['run', 'test:direction', '--', `--out=${directionPath}`]);
+try {
+  results.push(...directionLedger(JSON.parse(await readFile(directionPath, 'utf8')), directionExit));
+} catch (error) { for (const id of ['A1', 'A2']) results.push({ id, status: 'failed', reason: `Direction execution/evidence failed: ${String(error)}` }); }
+const maskingPath = `${runDirectory}/masking.json`, maskingAuditPath = `${maskingPath}.audit.json`;
+const maskingExit = await run('masking', ['run', 'test:masking', '--', `--out=${maskingPath}`]);
+const maskingAuditExit = maskingExit === 0 ? await run('masking-audit', ['run', 'test:masking:audit', '--', maskingPath, maskingAuditPath]) : 1;
+try {
+  results.push(maskingLedger(await readFile(maskingPath), JSON.parse(await readFile(maskingAuditPath, 'utf8')), maskingExit, maskingAuditExit, [maskingPath, maskingAuditPath]));
+} catch (error) { results.push({ id: 'A3', status: 'failed', reason: `Masking execution/audit failed: ${String(error)}` }); }
 const acousticBuildExitCode = await run('acoustic-build', ['run', 'acoustic:build']);
 const gpuPath = `${runDirectory}/gpu.json`;
 const gpuExitCode = acousticBuildExitCode === 0 ? await run('gpu', ['run', 'test:gpu', '--', `--out=${gpuPath}`]) : 1;

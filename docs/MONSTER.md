@@ -2,6 +2,8 @@
 
 Started 2026-10-14 after `fe4e01b`. This is M4 implementation, not a finished opponent, accepted perception corpus or campaign. M3 review and performance gaps remain visible.
 
+Latest direction follow-up: the [fresh large-field fixture](DIRECTION.md) resolves all 200 open directions, median 0.628221 degrees, with numerical boundary/silence controls. A1's individual criteria pass; the lined hall misses 148 estimates and A2 remains failed. Direction and independently audited [masking](MASKING.md) now enter the cumulative verifier. Clean cumulative qualification and A4/A5 remain unfinished. The earlier diagnostics below retain their original scope and failures.
+
 ## Boundary and fair contact
 
 Perception accepts exactly fourteen total-field samples per ear, the first physical step and the monster's own pose. Behavior additionally accepts a copied, data-only reply to its own numbered route request and a strictly boolean own-sound action flag. The latter comes from the monster's own emission schedule, never player/world source tags; it suppresses self-escalation while retaining all samples/noise-floor adaptation. Runtime checks reject extra fields, accessors, callbacks, nonfinite values, wrong intervals and mutable shared sample storage. Static geometry routing receives only a requested origin and acoustic-belief destination; it has no player/entity list. Module dependency and counterfactual checks complement the runtime boundary.
