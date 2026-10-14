@@ -3,6 +3,7 @@ import { ACOUSTICS } from '../../src/acoustics/config';
 import type { SourceIncrement } from '../../src/acoustics/cpu/solver';
 import type { PhysicsMeasurement } from './fixtures';
 import { fitIntensityPeak } from './peak-fit';
+import { PIPE, pipeMaterials } from './pipe-geometry';
 
 function planeDrive(width: number, height: number, x: number): SourceIncrement[] {
   return Array.from({ length: height - 66 }, (_, index) => ({ cell: (index + 33) * width + x, component: 0, value: 0 }));
@@ -58,17 +59,11 @@ export function slitFixture(progress: (message: string) => void = () => {}): Phy
 }
 
 export function pipeFixture(progress: (message: string) => void = () => {}, sweep?: readonly number[]): PhysicsMeasurement {
-  const config = { width: 256, height: 192, components: 1 as const, halo: 32, debug: true };
-  const spacing = 12, radius = 4.2, rows = 8, columns = 10;
+  const config = { width: PIPE.width, height: PIPE.height, components: 1 as const, halo: PIPE.halo, debug: true };
+  const { spacing, radius, rows, columns } = PIPE;
   const bragg = ACOUSTICS.soundSpeed / (2 * spacing * ACOUSTICS.cellSize);
   const frequencies = [bragg * 0.6, ...(sweep ?? [12, 12.5, 12.75, 13, 13.25, 13.5, 14, 15, 16, 17, 18, 19, 20])];
-  const ids = new Uint8Array(config.width * config.height);
-  for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
-    const cx = 72 + row * spacing, cy = 42 + column * spacing;
-    for (let y = Math.floor(cy - radius); y <= cy + radius; y++) for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
-      if ((x - cx) ** 2 + (y - cy) ** 2 <= radius ** 2) ids[y * config.width + x] = 1;
-    }
-  }
+  const ids = pipeMaterials();
   const curve = [];
   for (const frequency of frequencies) {
     const powers = [];

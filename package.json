@@ -30,7 +30,8 @@
     "test:masking": "tsx tools/perception/masking-run.ts",
     "test:masking:audit": "tsx tools/perception/masking-audit.ts",
     "test:direction": "tsx tools/perception/direction-run.ts",
-    "test:honesty": "tsx tools/perception/honesty-run.ts"
+    "test:honesty": "tsx tools/perception/honesty-run.ts",
+    "test:lattice-hearing": "tsx tools/perception/lattice-run.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

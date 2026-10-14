@@ -194,6 +194,17 @@ try {
     || honesty.results.length !== 1 || honesty.results[0]?.id !== 'A5' || honesty.results[0].status !== 'passed') throw new Error('Incomplete architecture/counterfactual evidence.');
   results.push(...honesty.results);
 } catch (error) { results.push({ id: 'A5', status: 'failed', reason: `Honesty execution/evidence failed: ${String(error)}` }); }
+const latticePath = `${runDirectory}/lattice-hearing.json`;
+const latticeExit = await run('lattice-hearing', ['run', 'test:lattice-hearing', '--', `--physics=${physicsPath}`, `--out=${latticePath}`]);
+try {
+  const lattice = JSON.parse(await readFile(latticePath, 'utf8')) as { schemaVersion: number; status: string; probe: unknown[]; validation: unknown[]; results: GateResult[] };
+  const entry = lattice.results?.[0];
+  if (lattice.schemaVersion !== 1 || lattice.status !== 'completed' || lattice.probe.length !== 4
+    || lattice.results.length !== 1 || entry?.id !== 'A4' || !['passed', 'failed'].includes(entry.status)
+    || latticeExit !== (entry.status === 'passed' ? 0 : 1)
+    || (entry.status === 'passed' && lattice.validation.length !== 4)) throw new Error('Incomplete or contradictory lattice hearing evidence.');
+  results.push(...lattice.results);
+} catch (error) { results.push({ id: 'A4', status: 'failed', reason: `Lattice hearing execution/evidence failed: ${String(error)}` }); }
 const acousticBuildExitCode = await run('acoustic-build', ['run', 'acoustic:build']);
 const gpuPath = `${runDirectory}/gpu.json`;
 const gpuExitCode = acousticBuildExitCode === 0 ? await run('gpu', ['run', 'test:gpu', '--', `--out=${gpuPath}`]) : 1;
