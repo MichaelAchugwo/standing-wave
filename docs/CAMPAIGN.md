@@ -42,4 +42,6 @@ Desktop, portrait and landscape captures under `docs/shots/chapter-2-bars-*.png`
 
 Real-phone testing awaits the user's deferred Sauce reconnection. Audio uses explicit fake output on this host; actual worklet processing runs, but audible quality is unverified. Windows SwiftShader WebGPU canvas presentation retains the separately documented native failure. No new hardware performance, perception/bot qualification, clean M5 ledger or human playtest result is claimed.
 
-Current next work: perception and frozen/reckless qualification across the three opening chapters; persistent progression/checkpoints; chapters 4–9; final art/audio and real-phone end-to-end coverage. The campaign and release remain incomplete.
+Later October 14, [versioned save/continue](SAVES.md) adds automatic entrance saves and completion progress. Continue reopens the furthest reached authored hall with a fresh coherent world, while replay/restart preserves prior progress. Storage failures leave ordinary play and next-hall links available. This does not add intermediate checkpoints or complete the platform acceptance.
+
+Current next work: perception and frozen/reckless qualification across the three opening chapters; intermediate checkpoints and real-phone persistence; chapters 4–9; final art/audio and real-phone end-to-end coverage. The campaign and release remain incomplete.

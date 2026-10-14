@@ -338,3 +338,15 @@ Keep line illumination as a separate diagnostic when it differs from a gameplay 
 Adding corridor walls changes supported modes and reflections as well as routes around a finite lattice. Keep both empty controls in the same enclosure, repeat the complete transmission sweep, and derive the hearing pair from that enclosure's measured minimum. Reject crossed-layout spectrum inputs even if the pipe spacing/radius are unchanged. Preserve the earlier fixed-frequency result as its own experiment.
 
 The corridor candidate passes the 16/9.6 Hz point-source hearing distinction after fresh physical validation, while the original open layout remains failed. Do not promote a diagnostic enclosure into authored gameplay or default qualification solely because its tone experiment passes. Its halo geometry, short ordinary footsteps, moving listener behavior and cumulative prerequisites remain to be established. [Measured candidate and provenance](LATTICE_HEARING.md).
+
+## D36 — Persist reached hall entrances without weakening world restoration
+
+Save versioned campaign progress after successful initialization and ordinary completion. Continue uses the existing coherent entry checkpoint; do not reconstruct a partial field/player/monster state from a lightweight progress record. Preserve the furthest entrance on replay, clamp links to available content and retain the next chapter number for future builds. Keep title metadata independent of authored map arrays.
+
+Guard storage lookup/read/write and allow play without persistence. Preserve newer save versions instead of replacing them, and report malformed records without silently treating them as completed progress. This is local entrance-based saving; arbitrary-position saves, intermediate checkpoint placement, settings and real-phone acceptance remain separate work. [Implementation and evidence](SAVES.md).
+
+## D37 — Backpressure the producer before consuming a physics tick
+
+Bound the audio handoff with consumer credit that includes both queued and in-transit samples. Derive the acknowledged read position from the worklet's expected next step minus its remaining queue; do not treat a stale queue-length report as free space. Wait before advancing a whole tick or consuming player input when insufficient credit remains. Keep the existing 280-sample cap and reject invalid order/overflow rather than dropping field data or increasing latency without limit.
+
+Credit is presentation scheduling state, reset with the processor, outside deterministic gameplay logic. A stalled consumer can slow wall-clock play and eventually requires restart; this does not satisfy the performance target. Preserve the ambiguous original campaign error, add precise failure diagnostics, and verify delayed delivery against the real worklet. [Failure and regression evidence](AUDIO_GAMEPLAY.md).

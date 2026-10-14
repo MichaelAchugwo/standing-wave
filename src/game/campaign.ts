@@ -9,9 +9,9 @@ import { circleFits } from '../world/collision';
 import { MONSTER_BODY, type MonsterDefinition } from '../world/encounter';
 import { PLAYER } from './player';
 import { AmbientSources } from '../world/ambient';
+export { campaignChapters } from './campaign-index';
 
 const authored = [chapter1, chapter2, chapter3];
-export const campaignChapters = [1, 2, 3] as const;
 
 /** Campaign and replay share the same explicit cell maps and validated actors. */
 export function parseChapter(value: unknown) {

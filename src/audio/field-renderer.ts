@@ -1,6 +1,7 @@
 /** Two field-only audible prototypes. Shared code runs in tests and AudioWorklet.
  * No source identities, positions or gameplay events enter this DSP. */
 export class FieldRenderer {
+  static readonly capacity = 280;
   readonly samples = new Float32Array(4096);
   read = 0; write = 0; queued = 0; fraction = 0; phase = 0; expected = 1;
   primed = false; underruns = 0; frames = 0; nonzero = 0; peak = 0; failed = false;
@@ -13,8 +14,10 @@ export class FieldRenderer {
     this.fade = 0; this.lastLeft = 0; this.lastRight = 0;
   }
   push(firstStep: number, stereo: Float32Array) {
-    if (this.failed || firstStep !== this.expected || stereo.length !== 28 || stereo.some((v) => !Number.isFinite(v)) || this.queued + 14 > 280) {
-      this.failed = true; throw new Error('Invalid, discontinuous or overflowing audio block.');
+    if (this.failed || firstStep !== this.expected || stereo.length !== 28 || stereo.some((v) => !Number.isFinite(v)) || this.queued + 14 > FieldRenderer.capacity) {
+      const reason = this.failed ? 'Audio renderer already failed.' : firstStep !== this.expected ? 'Discontinuous audio block.'
+        : stereo.length !== 28 || stereo.some((v) => !Number.isFinite(v)) ? 'Invalid audio block.' : 'Audio queue overflow.';
+      this.failed = true; throw new Error(reason);
     }
     for (let i = 0; i < 14; i++) {
       const index = (this.write % 2048) * 2;

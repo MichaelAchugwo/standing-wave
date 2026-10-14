@@ -13,6 +13,11 @@ h1 { margin: 0 0 25px; font-size: clamp(3.375rem, 6.8vw, 6.375rem); font-weight:
 .tagline { font-size: clamp(1.3125rem, 2.2vw, 1.875rem); line-height: 1.4; max-width: 420px; color: #d7ddd2; }
 .introduction { color: #9aada7; font-size: 1rem; line-height: 1.6; }
 .entry { margin-top: 38px; min-height: 160px; }
+.entry-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.entry-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; padding: 12px 18px; border: 1px solid #7ca89d; color: #d7ebe2; font: .875rem 'Segoe UI', Arial, sans-serif; }
+.entry-links a[hidden] { display: none; }
+.entry-links a:focus-visible { outline: 2px solid #d8b979; outline-offset: 3px; }
+#progress-note { color: #91a8a0; font: .75rem/1.6 'Segoe UI', Arial, sans-serif; max-width: 400px; }
 button { border: 1px solid #7ca89d; background: #9ccdc510; color: #d7ebe2; padding: 16px 28px; max-width: 100%; overflow-wrap: anywhere; letter-spacing: .05em; cursor: pointer; font-size: .8125rem; transition: background .2s; }
 button:hover { background: #9ccdc524; }
 button:focus-visible { outline: 2px solid #d8b979; outline-offset: 5px; }

@@ -19,6 +19,7 @@ import { MonsterBody, advanceEncounter, MONSTER_BODY } from '../world/encounter'
 import { encounterRoom } from './encounter-room';
 import { loadChapter, campaignChapters } from './campaign';
 import { strings } from '../ui/strings';
+import { saveChapterProgress } from './progress';
 
 const params = new URLSearchParams(location.search);
 const chapterNumber = params.has('chapter') ? Number(params.get('chapter')) : undefined;
@@ -42,6 +43,13 @@ let rattle = new Rattle();
 const status = document.querySelector<HTMLParagraphElement>('#status')!, start = document.querySelector<HTMLButtonElement>('#start')!, pause = document.querySelector<HTMLButtonElement>('#pause')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
 const nextHall = document.querySelector<HTMLAnchorElement>('#next-hall')!;
+const home = document.querySelector<HTMLAnchorElement>('#home')!;
+home.textContent = strings.home;
+home.href = `./index.html${['webgl2', 'webgpu'].includes(params.get('backend') ?? '') ? '?backend=' + params.get('backend') : ''}`;
+function saveProgress(completed: boolean) {
+  if (!chapter || chapterNumber === undefined) return;
+  document.querySelector('#progress-note')!.textContent = saveChapterProgress(chapterNumber, completed) ? strings.progressSaved : strings.progressUnavailable;
+}
 const selector = document.querySelector<HTMLSelectElement>('#backend')!, pitch = document.querySelector<HTMLInputElement>('#pitch')!;
 if (['webgl2', 'webgpu'].includes(params.get('backend') ?? '')) selector.value = params.get('backend')!;
 if (chapter) {
@@ -126,9 +134,11 @@ function suspend() {
 }
 async function frame() {
   if (!active || inFlight || !ticks) return;
-  inFlight = true; const input = commands; commands = [];
+  inFlight = true;
   try {
     if (audio.snapshot().state !== 'running') { suspend(); return; }
+    if (!audio.canAcceptBlock()) return;
+    const input = commands; commands = [];
     const encounter = monster ? await advanceEncounter(player, monster, ticks, input, earPositions) : undefined;
     const samples = encounter?.samples ?? await player.advance(ticks, input, earPositions);
     caught = encounter?.caught ?? false;
@@ -142,6 +152,7 @@ async function frame() {
     draw();
     if (caught && !opening) { catches++; suspend(); status.textContent = 'Caught. Starting again…'; pause.disabled = true; respawnTimer = window.setTimeout(() => { void openRoom(); }, 650); }
     else if (player.snapshot().completed && !opening) {
+      saveProgress(true);
       suspend(); status.textContent = chapterNumber === campaignChapters.at(-1) ? strings.openingEnd : 'You found the way out. Restart to explore again.'; pause.disabled = true;
       if (chapterNumber !== undefined && campaignChapters.some((n) => n === chapterNumber + 1)) {
         nextHall.href = `./room.html?chapter=${chapterNumber + 1}&backend=${selected === 'WebGL2' ? 'webgl2' : 'webgpu'}`;
@@ -193,6 +204,7 @@ async function openRoom() {
     measuredClassPeaks.fill(0);
     pitch.value = '0.35'; aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
     release(); draw(); run++; restartMs = performance.now() - began;
+    saveProgress(false);
     document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
     if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
     active = true; pause.textContent = 'Pause'; status.textContent = 'Room running. Headphones recommended.';

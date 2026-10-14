@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { PlayerState } from '../../src/game/player';
 import type { MonsterBodySnapshot } from '../../src/world/encounter';
 import { strings } from '../../src/ui/strings';
+import { PROGRESS_KEY } from '../../src/game/progress';
 
 for (const phone of [false, true]) test.describe(phone ? 'emulated phone opening' : 'desktop opening', () => {
   if (phone) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -45,7 +46,27 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   expect((await state()).player.completed).toBe(true);
   const arrivalReplay = await page.evaluate(() => (window as unknown as { roomPrototype: { replay(): Promise<unknown> } }).roomPrototype.replay());
   await testInfo.attach('arrival-input-recording', { body: JSON.stringify(arrivalReplay), contentType: 'application/json' });
-  await activate('#next-hall');
+  await expect(page.locator('#progress-note')).toHaveText(strings.progressSaved);
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), PROGRESS_KEY)).toEqual({ version: 1, checkpointChapter: 2, completedChapters: [1] });
+  await activate('#home');
+  await expect(page).toHaveURL(/\/index\.html\?backend=webgl2$/);
+  await expect(page.locator('#continue')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#continue')).toHaveAttribute('href', './room.html?chapter=2&backend=webgl2');
+  if (phone) {
+    for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      for (const selector of ['#continue', '#begin']) {
+        await page.locator(selector).scrollIntoViewIfNeeded();
+        const box = (await page.locator(selector).boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: `docs/shots/continue-${viewport.width}.png`, fullPage: true });
+    }
+  }
+  await activate('#continue');
   await expect(page.locator('h1')).toHaveText(strings.chapter2Title);
   await activate('#start'); await expect.poll(async () => (await state()).active).toBe(true);
   await activate('#clap');
@@ -96,6 +117,7 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await expect(page.locator('#next-hall')).toBeHidden();
   await activate('#restart'); await expect.poll(async () => (await state()).active).toBe(true);
   expect((await state()).player.completed).toBe(false); expect((await state()).chapter).toBe(3);
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), PROGRESS_KEY)).toEqual({ version: 1, checkpointChapter: 4, completedChapters: [1, 2, 3] });
   expect(errors).toEqual([]);
   await testInfo.attach('campaign-environment', { body: JSON.stringify({ chapters: [1, 2, 3], backend: 'WebGL2', input: phone ? 'trusted emulated Chrome touch only' : 'keyboard and trusted emulated Chrome touch', audioOutput: testInfo.config.metadata.audioOutput }), contentType: 'application/json' });
   if (phone) {
