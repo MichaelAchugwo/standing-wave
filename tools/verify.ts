@@ -186,6 +186,14 @@ const maskingAuditExit = maskingExit === 0 ? await run('masking-audit', ['run', 
 try {
   results.push(maskingLedger(await readFile(maskingPath), JSON.parse(await readFile(maskingAuditPath, 'utf8')), maskingExit, maskingAuditExit, [maskingPath, maskingAuditPath]));
 } catch (error) { results.push({ id: 'A3', status: 'failed', reason: `Masking execution/audit failed: ${String(error)}` }); }
+const honestyPath = `${runDirectory}/honesty.json`;
+const honestyExit = await run('honesty', ['run', 'test:honesty', '--', `--out=${honestyPath}`]);
+try {
+  const honesty = JSON.parse(await readFile(honestyPath, 'utf8')) as { schemaVersion: number; status: string; trials: unknown[]; results: GateResult[] };
+  if (honestyExit !== 0 || honesty.schemaVersion !== 1 || honesty.status !== 'completed' || honesty.trials.length !== 8
+    || honesty.results.length !== 1 || honesty.results[0]?.id !== 'A5' || honesty.results[0].status !== 'passed') throw new Error('Incomplete architecture/counterfactual evidence.');
+  results.push(...honesty.results);
+} catch (error) { results.push({ id: 'A5', status: 'failed', reason: `Honesty execution/evidence failed: ${String(error)}` }); }
 const acousticBuildExitCode = await run('acoustic-build', ['run', 'acoustic:build']);
 const gpuPath = `${runDirectory}/gpu.json`;
 const gpuExitCode = acousticBuildExitCode === 0 ? await run('gpu', ['run', 'test:gpu', '--', `--out=${gpuPath}`]) : 1;

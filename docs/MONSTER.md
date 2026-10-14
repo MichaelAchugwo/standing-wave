@@ -2,7 +2,7 @@
 
 Started 2026-10-14 after `fe4e01b`. This is M4 implementation, not a finished opponent, accepted perception corpus or campaign. M3 review and performance gaps remain visible.
 
-Latest direction follow-up: the [fresh large-field fixture](DIRECTION.md) resolves all 200 open directions, median 0.628221 degrees, with numerical boundary/silence controls. A1's individual criteria pass; the lined hall misses 148 estimates and A2 remains failed. Direction and independently audited [masking](MASKING.md) now enter the cumulative verifier. Clean cumulative qualification and A4/A5 remain unfinished. The earlier diagnostics below retain their original scope and failures.
+Latest qualification follow-up: the [fresh large-field fixture](DIRECTION.md) resolves all 200 open directions, median 0.628221 degrees, with numerical boundary/silence controls. A1's individual criteria pass; the lined hall misses 148 estimates and A2 remains failed. [Information-boundary testing](HONESTY.md) now passes A5's standalone criteria across 5,200 paired adapter ticks, silent positive controls and fifteen rejected payload channels. Direction, independently audited [masking](MASKING.md) and honesty enter the cumulative verifier. Clean cumulative qualification and A4 remain unfinished. The earlier diagnostics below retain their original scope and failures.
 
 ## Boundary and fair contact
 

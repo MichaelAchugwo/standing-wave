@@ -211,6 +211,8 @@ October 14 source foundation: [physical drips and machinery](AMBIENT.md) now sha
 
 Subsequent [physical masking measurements](MASKING.md) pass all eight fixed machine phases with identical ordinary footsteps and unchanged hearing: six detection ticks alone, zero beside the machine, zero machine-only detections during the fixed scoring interval. All saved ears/decisions pass independent replay. The fresh [200-case direction fixture](DIRECTION.md) passes A1's individual criteria with a 0.628221-degree median and no missing estimates. A2 fails with 148 missing lined-hall estimates. Direction and audited masking now enter the cumulative verifier; clean cumulative qualification, full M4.5, body/self-noise integration and campaign coverage remain open.
 - [ ] M4.6 Prove honesty through dependency/schema tests and counterfactual tests: identical ears, own state and navigation replies must produce identical decisions despite hidden player changes.
+
+October 14 [honesty fixture](HONESTY.md): the complete permitted dependency graph passes, fifteen privileged payloads are rejected without accessor execution, and all eight fixed production-adapter scenarios preserve identical brain states/decisions under changed sound ownership and unselected sensors. Silent selected-ear controls stay asleep; audible controls exercise investigation, hunt and self-sound suppression. A5's standalone criteria pass and enter the verifier. Keep M4.6 open pending clean cumulative qualification; this is not universal fairness or physical-sound evidence.
 - [ ] M4.7 Integrate into a test room, run normal input replays, inspect fairness/tells and verify cleanly before content production.
 
 Exit: a blind acoustic opponent with measured limitations and no privileged tracking.
