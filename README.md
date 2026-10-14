@@ -87,7 +87,7 @@ The separate developer benchmark runs a 704 × 576 homogeneous GPU solver with 1
 
 ## Static deployment
 
-`npm run build` produces `dist/`. Upload its complete contents with `index.html` at the chosen static host's entry point. Relative assets support nested paths. The current artifact has no external runtime requests and no server/API dependency. The room includes procedural audio and prototype gameplay; offline caching and the campaign remain unfinished. This is not a release build. No public deployment is configured.
+`npm run build` produces `dist/`. Upload its complete contents with `index.html` at the chosen static host's entry point. Relative assets support nested paths. The current artifact has no external runtime requests and no server/API dependency. After a connected visit, wait for **Ready to play offline on this browser** before disconnecting. Updates wait until all game tabs close; denied or evicted browser storage can prevent offline loading. See [offline play and hosting](docs/OFFLINE.md). The room includes procedural audio and prototype gameplay; the full campaign and real-phone release qualification remain unfinished. This is not a release build. No public deployment is configured.
 
 ## Room controls
 

@@ -3,6 +3,7 @@ import type { BackendPreference } from './platform/capabilities';
 import { strings } from './ui/strings';
 import { continueChapter, readProgress } from './game/progress';
 import './ui/style.css';
+import { startOffline } from './platform/offline';
 
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing application root');
@@ -19,7 +20,7 @@ root.innerHTML = `<main class="threshold">
       <div class="entry-links"><a id="continue" hidden></a><a id="begin" href="./room.html?chapter=1" hidden></a></div><p id="progress-note"></p>
     </div>
   </section>
-  <footer><span id="footer"></span><span id="development"></span></footer>
+  <p id="offline-note" role="status"></p><footer><span id="footer"></span><span id="development"></span></footer>
 </main>`;
 
 function label(id: string, text: string): HTMLElement {
@@ -76,3 +77,4 @@ button.addEventListener('click', () => { void check(); });
 window.addEventListener('storage', progressMenu);
 window.addEventListener('pageshow', progressMenu);
 void check();
+startOffline(document.getElementById('offline-note')!);

@@ -30,6 +30,9 @@ import { bindingPanel } from './keybindings-panel';
 import { cloakRoomData } from './cloak-room';
 import { cloakSourceGain } from './cloak';
 import { machineRoom, machineRoomData, machineRoomSensors } from './machine-room';
+import { startOffline } from '../platform/offline';
+
+startOffline(document.getElementById('offline-note')!);
 
 const params = new URLSearchParams(location.search);
 const chapterNumber = params.has('chapter') ? Number(params.get('chapter')) : undefined;

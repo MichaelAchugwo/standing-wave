@@ -58,4 +58,8 @@ export const strings = {
   nextChapter: 'Enter the next hall',
   openingEnd: 'Beyond this hall, the stairs are still being built. You can return and explore.',
   footer: 'Below the tide. Beyond the last bell.',
+  offlineSaving: 'Saving for offline play…',
+  offlineReady: 'Ready to play offline on this browser.',
+  offlineUnavailable: 'Offline play could not be saved here. You can still play while connected.',
+  offlineUpdate: 'Ready offline. An update is saved; close all game tabs and reopen to use it.',
 } as const;

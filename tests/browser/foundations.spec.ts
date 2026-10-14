@@ -100,7 +100,7 @@ test('WebGPU performs float compute and readback', async ({ page }, testInfo) =>
   } else {
     expect(report.attempts[0]?.software).toBe(true);
     expect(report.attempts[0]?.adapter?.architecture).toBe('swiftshader');
-    await expect(page.getByRole('status')).toHaveText(strings.software);
+    await expect(page.locator('#status')).toHaveText(strings.software);
   }
   await page.getByRole('button', { name: strings.check }).click();
   await expect(page.locator('html')).toHaveAttribute('data-state', 'ready');
@@ -132,14 +132,14 @@ test('neither backend available gives a useful message', async ({ page }) => {
     HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
   });
   await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText(strings.unsupported);
+  await expect(page.locator('#status')).toHaveText(strings.unsupported);
   expect((await reportFrom(page)).available).toBe(false);
   await expect(page.getByText(strings.unsupportedHelp)).toBeVisible();
 });
 
 test('forced unavailable path stays explicit', async ({ page }) => {
   await page.goto('/?backend=none');
-  await expect(page.getByRole('status')).toHaveText(strings.unsupported);
+  await expect(page.locator('#status')).toHaveText(strings.unsupported);
   expect((await reportFrom(page)).attempts).toEqual([]);
 });
 
@@ -352,15 +352,26 @@ test('room prototype integrates keyboard and concurrent touch without background
 });
 
 test('room initialization cannot reactivate after focus is lost while graphics load', async ({ page }) => {
-  let continueBuild!: () => void, sawBuild!: () => void;
-  const pending = new Promise<void>((resolve) => { continueBuild = resolve; });
-  const requested = new Promise<void>((resolve) => { sawBuild = resolve; });
-  await page.route('**/build-info.json', async (route) => { sawBuild(); await pending; await route.continue(); });
   await page.goto('/nested/standing-wave/room.html');
+  await expect(page.locator('#offline-note')).toHaveAttribute('data-offline', 'ready');
+  // Delay the game's fetch before it reaches either the network or a cached
+  // worker response. Page routing cannot reliably intercept a controlled fetch.
+  await page.evaluate(() => {
+    const testWindow = window as unknown as { releaseBuild(): void; sawBuild: boolean };
+    const original = window.fetch.bind(window);
+    const pending = new Promise<void>((resolve) => { testWindow.releaseBuild = resolve; });
+    testWindow.sawBuild = false;
+    window.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (url.pathname.endsWith('/build-info.json')) { testWindow.sawBuild = true; await pending; }
+      return original(input, init);
+    };
+  });
   await page.locator('#backend').selectOption('webgl2');
-  await page.locator('#start').click(); await requested;
+  await page.locator('#start').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { sawBuild: boolean }).sawBuild)).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  continueBuild();
+  await page.evaluate(() => (window as unknown as { releaseBuild(): void }).releaseBuild());
   await expect(page.locator('#pause')).toBeEnabled();
   await expect(page.locator('#status')).toContainText('Paused');
   const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { active: boolean; player: { step: number }; audio: { state: string } } } }).roomPrototype.snapshot());

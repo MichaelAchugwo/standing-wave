@@ -34,3 +34,4 @@ footer { justify-content: space-between; color: #849c95; font-size: .6875rem; le
 @supports (padding: env(safe-area-inset-top)) { .threshold { padding-top: max(22px, env(safe-area-inset-top)); padding-bottom: max(26px, env(safe-area-inset-bottom)); padding-left: max(5.5vw, env(safe-area-inset-left)); padding-right: max(5.5vw, env(safe-area-inset-right)); } }
 @media (max-height: 500px) and (orientation: landscape) { .invitation { padding: 24px 0 30px; } h1 { font-size: 3.375rem; } .chapter { margin-bottom: 14px; } .tagline { margin: 15px 0; } .entry { margin-top: 18px; } }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+#offline-note { position: relative; z-index: 1; color: #91a8a0; font: .75rem/1.6 'Segoe UI', Arial, sans-serif; max-width: 420px; }
