@@ -26,6 +26,8 @@ Bell development: the separate [Bell Room](BELLS.md) adds a passive externally d
 
 Portable bell: the [hand-bell study](HAND_BELL.md) finds a 0.546875×0.3125 m passive candidate that retains about 19% of its initial free-ring RMS after five seconds with the ordinary finite stone strike. Both GPU backends match the CPU through mixed sources and two acoustic restores. This qualifies candidate geometry only; live placement, ownership, world checkpoints, controls and creature-decoy behavior remain open under M6.4.
 
+The insertion layer now prepares matching field/collision snapshots for that candidate at a completed tick, preserving face momentum as metal mass is added and rejecting obstructed placements. Mixed-field insertion is checked against CPU on both GPU APIs. This is a runtime integration prerequisite; ordinary inventory/controls and complete-world save ownership are still pending.
+
 The first technical stop conditions are:
 
 1. Before freezing the M1 state layout, measure the proposed maximum-grid bare solver with one and three source components on both GPU paths. Separate SwiftShader diagnostics, Colab hardware coverage, and representative PC/phone measurements. Investigate an over-budget bare solver immediately; a missing target leaves feasibility unresolved. See [PERFORMANCE_PREFLIGHT.md](PERFORMANCE_PREFLIGHT.md).
