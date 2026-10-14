@@ -1,5 +1,13 @@
 # Standing Wave progress
 
+## 2026-10-14 — Temporary cloak gameplay
+
+Implemented the required temporary muffling item with ordinary interaction, one use, ten simulation seconds, smooth source-gain fades, coherent version-5 world checkpoints and a safe room linked from the quiet room. It affects player steps/claps/humming and their optional local feedback; distant impacts and existing travelling fields remain unchanged. [CLOAK.md](CLOAK.md) records provisional choices and evidence. Chapter-six encounter integration remains unfinished.
+
+The full unit suite passes 199 tests; the final extracted gain helper also passes all three focused cloak tests. Four prototypes and chapters 1–3 complete fourteen ordinary CPU replays in fresh paired processes, with no hunt/capture and matching final states. Every pre-existing world's hash matches the prior Bell Room regression. Initial desktop/touch-emulated cloak tests pass pickup, pause, expiry and restart. The wider browser follow-up found obsolete two-link Bell Room expectations after adding a third prototype link; final follow-up evidence is recorded in CLOAK.md and VERIFICATION.md.
+
+Final browser follow-up passes all four Bell Room/cloak cases with the corrected three-link expectation and unchanged gameplay assertions. The preceding wider run passed the other seven cases, so nine distinct scenarios have passing final-build evidence across these runs. The complete suite was not rerun. Build audit reports 548,465 bytes and zero banned matches across 65 non-title strings. Desktop/portrait captures were inspected; final art and real-device coverage remain open.
+
 ## 2026-10-11 — Implementation planning
 
 **Request:** think deeply and make an implementation plan for the supplied brief.

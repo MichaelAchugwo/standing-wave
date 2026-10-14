@@ -1,5 +1,7 @@
 # Listening Room development prototype
 
+The [cloak rehearsal](CLOAK.md) is available through **Try the cloak** or `room.html?cloak=1`. It adds a one-use temporary muffling item at the entrance, ordinary keyboard/touch interaction and coherent restart. It is a safe development room, not the planned chapter-six encounter.
+
 Updated 2026-10-14. This is partial M3 development while M2 performance remains open. It is not the completed Listening Room or a release acceptance result.
 
 The title screen now starts the separate [authored opening halls](CAMPAIGN.md). They share this runtime, with level-specific cell maps, aspect ratio, sensors, actors, input logs and entry checkpoints. `/room.html` retains the original sandbox; it is not silently relabeled chapter 1.

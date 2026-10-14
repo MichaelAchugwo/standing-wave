@@ -1,5 +1,9 @@
 # Verification contract
 
+October 14 cloak development: the complete unit suite passes 199 tests, with a further three focused tests after extracting the shared gain helper. Four prototype rooms and chapters 1–3 each complete two fresh CPU exit replays; paired final states match, no hunt/capture occurs, and the six pre-existing worlds retain their previous hashes. These are scoped G1/G4 measurements, not a new cumulative milestone. [CLOAK.md](CLOAK.md) records the source/field/checkpoint assertions, retained browser failures, follow-up runs and artifact hashes. Real phones, physical listening, chapter-six encounter placement and release acceptance remain pending.
+
+The final cloak build passes seven cases in the wider nine-case browser run, with two outdated Bell Room link-count failures. After updating only those expectations and adding navigation checks, all four Bell Room/cloak follow-up cases pass. No gameplay assertion or timeout is relaxed. This provides passing coverage for nine distinct scenarios across separate runs, not a complete-suite result. Both runs and the failure traces remain retained.
+
 `docs/SPEC.md` section 9 remains the release contract, supplemented by the user's requirement for complete PC and phone support. The executable manifest in `tools/gates.ts` gives every gate a stable ID, first milestone, prerequisites, fixed measured criteria, and required fixture metadata. It includes six foundation checks and two additional touch/phone acceptance gates. Numerical thresholds belong to the manifest; a result cannot supply a looser threshold.
 
 `npm run verify` is the release check. It reports every gate and exits unsuccessfully while any required implementation, measurement, chapter coverage, or target-hardware evidence is missing. Future work appears as `not-implemented`, never a test skip or a fabricated pass.

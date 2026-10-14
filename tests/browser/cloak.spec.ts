@@ -1,0 +1,50 @@
+import { test, expect } from '@playwright/test';
+import type { PlayerState } from '../../src/game/player';
+import { strings } from '../../src/ui/strings';
+
+for (const phone of [false, true]) test.describe(phone ? 'touch cloak' : 'desktop cloak', () => {
+  if (phone) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('ordinary use wraps once, pause freezes it, expiry restores sound and restart restores the item', async ({ page }, info) => {
+    test.setTimeout(90000);
+    const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.addInitScript(() => {
+      const levels: number[] = [], original = AudioParam.prototype.setValueAtTime;
+      AudioParam.prototype.setValueAtTime = function (value, startTime) { levels.push(value); return original.call(this, value, startTime); };
+      Object.assign(window, { feedbackLevels: levels });
+    });
+    await page.goto('/nested/standing-wave/room.html?backend=webgl2');
+    if (phone) await page.getByRole('link', { name: 'Try the cloak', exact: true }).tap();
+    else await page.getByRole('link', { name: 'Try the cloak', exact: true }).click();
+    await page.locator('#backend').selectOption('webgl2');
+    const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { active: boolean; inFlight: boolean; player: PlayerState; failure?: string } } }).roomPrototype.snapshot());
+    const activate = async (selector: string) => { if (phone) await page.locator(selector).tap(); else await page.locator(selector).click(); };
+    await expect(page.locator('h1')).toHaveText(strings.cloakTitle);
+    await activate('#start'); await expect.poll(async () => (await state()).active).toBe(true);
+    const levels = () => page.evaluate(() => (window as unknown as { feedbackLevels: number[] }).feedbackLevels);
+    await activate('#clap'); await expect.poll(levels).toContain(0.08);
+    if (phone) await activate('#interact'); else await page.keyboard.press('e');
+    await expect.poll(async () => (await state()).player.cloak?.used).toBe(true);
+    await expect.poll(async () => (await state()).player.cloak?.fade).toBe(28);
+    await activate('#clap'); await expect.poll(levels).toContain(0.02);
+    await expect(page.locator('#inventory')).toContainText(strings.cloakActive);
+    await activate('#pause'); await expect.poll(async () => (await state()).inFlight).toBe(false);
+    const paused = (await state()).player.cloak; await page.waitForTimeout(300);
+    expect((await state()).player.cloak).toEqual(paused);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await page.screenshot({ path: `docs/shots/cloak-${phone ? 'touch' : 'desktop'}-20261014.png`, fullPage: true });
+    await activate('#pause'); await expect.poll(async () => (await state()).active).toBe(true);
+    if (phone) await activate('#interact'); else await page.keyboard.press('e');
+    await expect.poll(async () => (await state()).player.cloak?.remaining).toBeLessThan(paused!.remaining);
+    await expect.poll(async () => (await state()).player.cloak?.fade, { timeout: 60000 }).toBe(0);
+    await expect(page.locator('#inventory')).toContainText(strings.cloakSpent);
+    if (phone) await activate('#interact'); else await page.keyboard.press('e');
+    expect((await state()).player.cloak?.remaining).toBe(0);
+    await info.attach('expired-cloak', { body: JSON.stringify(await state()), contentType: 'application/json' });
+    await activate('#restart'); await expect.poll(async () => (await state()).active).toBe(true);
+    expect((await state()).player.cloak).toEqual({ used: false, remaining: 0, fade: 0 });
+    if (phone) await activate('#interact'); else await page.keyboard.press('e');
+    await expect.poll(async () => (await state()).player.cloak?.used).toBe(true);
+    expect((await state()).failure).toBeUndefined(); expect(errors).toEqual([]);
+  });
+});

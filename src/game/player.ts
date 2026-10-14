@@ -10,6 +10,7 @@ import { parseMaterialMap } from '../content/schema';
 import type { MaterialMap } from '../content/schema';
 import { arrayAt, booleanAt, integerAt, numberAt, objectAt } from '../core/validation';
 import { circleAxis, type CircleBody } from '../world/collision';
+import { CLOAK, advanceCloak, freshCloak, restoreCloak, type CloakState } from './cloak';
 
 export type PlayerCommand = GameCommand;
 // Provisional authoring choices shared by PC, touch and replay. Acoustic
@@ -24,9 +25,10 @@ export interface PlayerState {
   humGain: number; distance: number; pulses: Pulse[];
   hiding: boolean; carrying: boolean; throwHeld: boolean; impacts: number; completed: boolean;
   stone: { x: number; y: number; vx: number; vy: number; remaining: number } | null;
+  cloak?: CloakState;
 }
-const copy = (state: PlayerState): PlayerState => ({ ...state, stone: state.stone ? { ...state.stone } : null, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
-export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number } }
+const copy = (state: PlayerState): PlayerState => ({ ...state, ...(state.cloak ? { cloak: { ...state.cloak } } : {}), stone: state.stone ? { ...state.stone } : null, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
+export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number }; cloak?: { x: number; y: number } }
 export interface PlayerWorldTick {
   beforeSubstep: (player: { x: number; y: number }) => { sources: readonly SourceIncrement[]; sensors: readonly SensorPoint[]; solid: CircleBody };
   completed: (samples: SensorBlock, player: Readonly<PlayerState>) => void;
@@ -46,13 +48,19 @@ export class PlayerSimulation {
     this.floors = floors.slice();
     if (!Number.isFinite(spawn.x) || !Number.isFinite(spawn.y) || !this.fits(spawn.x, spawn.y)) throw new Error('Player spawn intersects blocked geometry.');
     this.state = { step: 0, x: spawn.x, y: spawn.y, moveX: 0, moveY: 0, sneak: false, run: false, hum: false, pitch: 0, phase: 0, humGain: 0, distance: 0, pulses: [], hiding: false, carrying: room.carriedStone ?? false, throwHeld: false, impacts: 0, completed: false, stone: null };
+    this.room = structuredClone(room);
+    if (room.cloak) {
+      const point = objectAt(room.cloak, 'room.cloak', ['x', 'y']);
+      if (!this.fits(numberAt(point.x, 'cloak.x'), numberAt(point.y, 'cloak.y'))) throw new Error('Cloak is outside reachable floor geometry.');
+      this.state.cloak = freshCloak();
+    }
   }
   snapshot() { return copy(this.state); }
   get inFlight() { return this.pending; }
   /** Restore the complete physical player state, including active sources and
    * item flight. UI cancellation is a separate ordinary command after restore. */
   static restore(value: unknown, map: MaterialMap, floors: Uint8Array, room: PlayerRoom = {}) {
-    const s = objectAt(value, 'player', ['step', 'x', 'y', 'moveX', 'moveY', 'sneak', 'run', 'hum', 'pitch', 'phase', 'humGain', 'distance', 'pulses', 'hiding', 'carrying', 'throwHeld', 'impacts', 'completed', 'stone']);
+    const s = objectAt(value, 'player', ['step', 'x', 'y', 'moveX', 'moveY', 'sneak', 'run', 'hum', 'pitch', 'phase', 'humGain', 'distance', 'pulses', 'hiding', 'carrying', 'throwHeld', 'impacts', 'completed', 'stone', ...(room.cloak ? ['cloak'] : [])]);
     const scalar = (key: string, min = -Infinity, max = Infinity) => numberAt(s[key], `player.${key}`, min, max);
     const flag = (key: string) => booleanAt(s[key], `player.${key}`);
     const movement = parseCommand({ kind: 'move', x: s.moveX, y: s.moveY });
@@ -81,6 +89,7 @@ export class PlayerSimulation {
       if (Math.hypot(state.stone.vx, state.stone.vy) > 6 + 1e-12 || state.carrying) throw new Error('Invalid checkpoint item state.');
     }
     if (state.throwHeld && !state.carrying) throw new Error('Cannot restore a held throw without an item.');
+    if (room.cloak) state.cloak = restoreCloak(s.cloak);
     player.state = state;
     return player;
   }
@@ -125,6 +134,9 @@ export class PlayerSimulation {
         case 'interact': {
           const exit = this.room.exit;
           if (exit && Math.hypot(next.x - exit.x, next.y - exit.y) <= exit.radius) next.completed = true;
+          else if (next.cloak && !next.cloak.used && this.room.cloak && Math.hypot(next.x - this.room.cloak.x, next.y - this.room.cloak.y) <= CLOAK.reach) {
+            next.cloak.used = true; next.cloak.remaining = CLOAK.durationSteps;
+          }
           else if (!next.carrying && next.stone?.remaining === 0 && Math.hypot(next.x - next.stone.x, next.y - next.stone.y) < 0.6) { next.carrying = true; next.stone = null; }
           else if ([3, 4, 5].includes(this.floors[this.cell(next.x, next.y)]!)) next.hiding = !next.hiding;
           break;
@@ -136,6 +148,7 @@ export class PlayerSimulation {
     const steps: SourceIncrement[][] = [];
     const positions: (readonly SensorPoint[])[] = [];
     for (let substep = 0; substep < ACOUSTICS.substeps; substep++) {
+      const cloakGain = next.cloak ? advanceCloak(next.cloak) : 1;
       const external = world?.beforeSubstep({ x: next.x, y: next.y });
       const speed = next.sneak ? PLAYER.sneak : next.run ? PLAYER.run : PLAYER.walk;
       const dx = next.moveX * speed / ACOUSTICS.sampleRate, dy = next.moveY * speed / ACOUSTICS.sampleRate;
@@ -163,13 +176,13 @@ export class PlayerSimulation {
       }
       const sources: SourceIncrement[] = [];
       for (const pulse of next.pulses) {
-        sources.push({ cell: pulse.cell, component: 0, value: Math.fround(pulses[pulse.kind][pulse.index]! * pulse.gain) });
+        sources.push({ cell: pulse.cell, component: 0, value: Math.fround(pulses[pulse.kind][pulse.index]! * pulse.gain * (pulse.kind === 'impact' ? 1 : cloakGain)) });
         pulse.index++;
       }
       next.pulses = next.pulses.filter((pulse) => pulse.index < pulses[pulse.kind].length);
       next.humGain += Math.max(-1 / 28, Math.min(1 / 28, Number(next.hum) - next.humGain));
       const frequency = 6 + next.pitch * 26;
-      if (next.humGain > 0) sources.push({ cell, component: 0, value: Math.fround(0.008 * next.humGain * Math.sin(next.phase) * (next.hiding ? 0.25 : 1)) });
+      if (next.humGain > 0) sources.push({ cell, component: 0, value: Math.fround(0.008 * next.humGain * Math.sin(next.phase) * (next.hiding ? 0.25 : 1) * cloakGain) });
       next.phase = (next.phase + 2 * Math.PI * frequency / ACOUSTICS.sampleRate) % (2 * Math.PI);
       next.step++; steps.push([...sources, ...(external?.sources ?? [])]);
       if (sensorsAt) positions.push([...sensorsAt(next), ...(external?.sensors ?? [])].map((p) => ({ x: Math.fround(p.x), y: Math.fround(p.y) })));

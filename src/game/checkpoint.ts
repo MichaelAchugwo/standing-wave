@@ -16,7 +16,7 @@ import { mechanismMap } from '../world/room-tick';
  * opened geometry to every actor and the complete acoustic state. Version 4
  * adds latched doors and their live cavity energy meters. */
 export interface RoomCheckpoint {
-  version: 1 | 2 | 3 | 4;
+  version: 1 | 2 | 3 | 4 | 5;
   levelHash: string;
   acoustic: AcousticSnapshot;
   player: PlayerState;
@@ -39,9 +39,10 @@ export interface CheckpointLevel {
 /** Validate the whole transaction before exposing any restored world object.
  * Returned objects own their buffers; the retained checkpoint is never mutated. */
 export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: CheckpointLevel) {
-  if (![1, 2, 3, 4].includes(checkpoint.version) || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
+  if (![1, 2, 3, 4, 5].includes(checkpoint.version) || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
+  if ((checkpoint.version === 5) !== !!level.room.cloak) throw new Error('Checkpoint cloak differs from the level.');
   if ((checkpoint.version < 3 && (checkpoint.version === 2) !== !!level.monster) || !!checkpoint.monster !== !!level.monster) throw new Error('Checkpoint encounter type differs from the level.');
-  if ((checkpoint.version === 4) !== !!level.doors?.length || !!checkpoint.doors !== !!level.doors?.length
+  if ((checkpoint.version < 5 && (checkpoint.version === 4) !== !!level.doors?.length) || !!checkpoint.doors !== !!level.doors?.length
     || (checkpoint.version < 4 && (checkpoint.version === 3) !== !!level.glass?.length) || !!checkpoint.glass !== !!level.glass?.length) throw new Error('Checkpoint mechanisms differ from the level.');
   const config = checkpoint.acoustic.config;
   if (config.width !== level.config.width || config.height !== level.config.height || config.components !== level.config.components || (config.halo ?? 0) !== (level.config.halo ?? 0)

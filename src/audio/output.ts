@@ -101,12 +101,14 @@ export class FieldAudio {
     return false;
   }
   /** Local action feedback only; remote/impact sounds use the field alone. */
-  foley(kind: 'clap' | 'foot') {
+  foley(kind: 'clap' | 'foot', sourceGain = 1) {
+    if (!Number.isFinite(sourceGain) || sourceGain < 0 || sourceGain > 1) throw new Error('Invalid local feedback gain.');
+    if (sourceGain === 0) return;
     if (!this.localFeedback || !this.context || !this.master || this.context.state !== 'running') return;
     const oscillator = this.context.createOscillator(), gain = this.context.createGain(), now = this.context.currentTime;
     oscillator.type = 'triangle'; oscillator.frequency.setValueAtTime(kind === 'clap' ? 1300 : 170, now);
     oscillator.frequency.exponentialRampToValueAtTime(70, now + 0.045);
-    gain.gain.setValueAtTime(kind === 'clap' ? 0.08 : 0.015, now); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    gain.gain.setValueAtTime((kind === 'clap' ? 0.08 : 0.015) * sourceGain, now); gain.gain.exponentialRampToValueAtTime(0.0001 * sourceGain, now + 0.06);
     oscillator.connect(gain); gain.connect(this.master); oscillator.start(now); oscillator.stop(now + 0.065);
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
   }

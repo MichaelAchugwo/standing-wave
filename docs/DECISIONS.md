@@ -382,3 +382,9 @@ Store one main and optional second physical key per action in a separate strict 
 Pause and cancel held input when opening/editing the map; a stale keyup must not release a pre-edit throw. Multiple aliases coalesce until the last key is released. Record normalized gameplay commands rather than physical keys so deterministic replays and complete-world saves are independent of remapping. Preserve newer records and allow session use when storage is unavailable. [Implementation and evidence](KEY_CONTROLS.md).
 
 Construct native option controls only while the editor is open, retaining binding state independently. Remove the option subtree on close so normal play and trace inspection do not carry roughly 1,400 unused option nodes. Preserve native Space activation on focused disclosures, buttons and links; gameplay owns Space only outside those UI contexts.
+
+## D43 — Muffle newly emitted player sounds with a temporary item
+
+Use the existing interact command to wrap in an in-reach cloak once. Give it a provisional ten simulation seconds, quarter-amplitude source gain and 28-step onset/release fades. Apply it to player footsteps, claps and hums before injection; leave distant stone impacts, world/creature sources and already propagating fields untouched. It reduces the player's own illumination as well as audibility. Do not change hearing thresholds or grant an AI invisibility flag.
+
+Keep item timing and use in the complete player state and version-5 room checkpoint. Pause/backpressure does not consume time. The safe rehearsal shares the quiet-room map and supplies an ordinary content-bound exit replay. This establishes the item for future chapter-six integration without claiming a finished chapter. [Behavior and evidence](CLOAK.md).

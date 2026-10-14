@@ -250,7 +250,7 @@ Exit: the complete loop is convincing and fair across three real chapters, with 
 
 - [ ] M6.1 Chapter 4: safe deep/sharp comparison, then a bend-routing puzzle. Relative audibility follows the field and common thresholds, not action-specific range cutoffs.
 - [ ] M6.2 Chapter 5: echoing chapel, head-turn tells and escape through physically confusing reflections.
-- [ ] M6.3 Chapter 6: machine masking lesson and route; machine ambience must enter the shared field. Implement the required temporary muffling cloak through source/material behavior. This is its proposed introduction chapter; placement may change while preserving one new item per chapter.
+- [ ] M6.3 Chapter 6: machine masking lesson and route; machine ambience must enter the shared field. The [temporary cloak](CLOAK.md) now works through source gain, ordinary interaction and complete checkpoints in a safe rehearsal. Integrate it into the chapter's physical masking/stealth route. This is its proposed introduction chapter; placement may change while preserving one new item per chapter.
 - [ ] M6.4 Chapter 7: measurable bell cavity, rattle feedback, persistent ringing, field-sensed door and cumulative glass threshold. Implement the required placeable hand bell with lasting simulated ringing. This is its proposed introduction chapter; placement may change while preserving one new item per chapter.
 - [ ] M6.5 Chapter 8: use the measured lattice geometry; maintain the low-sound/shriek contrast in actual rooms and perception, not just the laboratory fixture.
 - [ ] M6.6 Chapter 9: compose earlier ideas around the great bell; preserve an ordinary no-hunt solution alongside the intended chase experience, subject to the contract decision.

@@ -10,7 +10,8 @@ for (const phone of [false, true]) test.describe(phone ? 'touch bell' : 'desktop
     const activate = async (selector: string) => { if (phone) await page.locator(selector).tap(); else await page.locator(selector).click(); };
     await page.goto('/nested/standing-wave/room.html?bell=1&backend=webgl2');
     const links = await page.locator('.intro a').evaluateAll((nodes) => nodes.map((node) => { const r = node.getBoundingClientRect(); return { width: r.width, height: r.height }; }));
-    expect(links).toHaveLength(2); expect(links.every((r) => r.width >= 44 && r.height >= 44)).toBe(true);
+    expect(links).toHaveLength(3); expect(links.every((r) => r.width >= 44 && r.height >= 44)).toBe(true);
+    await expect(page.getByRole('link', { name: 'Try the cloak', exact: true })).toHaveAttribute('href', './room.html?cloak=1');
     await expect(page.locator('#bell-link')).toHaveAttribute('href', './room.html?encounter=1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (phone) await page.screenshot({ path: 'docs/shots/bell-room-entry-touch-20261014.png', fullPage: true });

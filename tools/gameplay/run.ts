@@ -14,11 +14,11 @@ const inputs = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z
   .filter((path) => path.startsWith('src/') || path.startsWith('tools/gameplay/')).sort();
 const hash = createHash('sha256');
 for (const path of inputs) hash.update(path).update('\0').update(await readFile(path)).update('\0');
-const shippedLevels = ['listening-room', 'listening-encounter', 'bell-room', ...campaignChapters.map((n) => `chapter-${n}`)];
-const trials = shippedLevels.flatMap((level) => [0, 1].map(() => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'tools/gameplay/listening-room.ts', ...(level.startsWith('chapter-') ? [`--chapter=${level.slice(8)}`] : level === 'listening-encounter' ? ['--encounter'] : level === 'bell-room' ? ['--bell'] : [])], { encoding: 'utf8', windowsHide: true, timeout: 120000 })) as {
+const shippedLevels = ['listening-room', 'listening-encounter', 'bell-room', 'cloak-room', ...campaignChapters.map((n) => `chapter-${n}`)];
+const trials = shippedLevels.flatMap((level) => [0, 1].map(() => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'tools/gameplay/listening-room.ts', ...(level.startsWith('chapter-') ? [`--chapter=${level.slice(8)}`] : level === 'listening-encounter' ? ['--encounter'] : level === 'bell-room' ? ['--bell'] : level === 'cloak-room' ? ['--cloak'] : [])], { encoding: 'utf8', windowsHide: true, timeout: 120000 })) as {
   completed: boolean; level: string; finalHash: string; seed: number; replayHash: string; huntEntries: number; steps: number; samples: number; sensorPeak: number; ticks: number; commandCount: number; commandsConsumed: number; monsterPresent: boolean; catches: number;
 }));
-const uncovered = trials.length !== shippedLevels.length * 2 || shippedLevels.some((level) => trials.filter((run) => run.level === level).length !== 2) || trials.some((run) => !shippedLevels.includes(run.level) || run.monsterPresent !== (!['listening-room', 'bell-room', 'chapter-1'].includes(run.level)) || run.steps !== run.ticks * 14 || run.samples !== run.steps * (['listening-room', 'bell-room'].includes(run.level) ? 4 : run.level === 'listening-encounter' ? 6 : run.monsterPresent ? 5 : 3) || !Number.isFinite(run.sensorPeak) || run.sensorPeak <= 0 || run.commandsConsumed !== run.commandCount) ? 1 : 0;
+const uncovered = trials.length !== shippedLevels.length * 2 || shippedLevels.some((level) => trials.filter((run) => run.level === level).length !== 2) || trials.some((run) => !shippedLevels.includes(run.level) || run.monsterPresent !== (!['listening-room', 'bell-room', 'cloak-room', 'chapter-1'].includes(run.level)) || run.steps !== run.ticks * 14 || run.samples !== run.steps * (['listening-room', 'bell-room', 'cloak-room'].includes(run.level) ? 4 : run.level === 'listening-encounter' ? 6 : run.monsterPresent ? 5 : 3) || !Number.isFinite(run.sensorPeak) || run.sensorPeak <= 0 || run.commandsConsumed !== run.commandCount) ? 1 : 0;
 const evidence = {
   fixtureHash: hash.digest('hex'), seedCorpusHash: createHash('sha256').update(JSON.stringify(trials.map((run) => [run.seed, run.replayHash]))).digest('hex'),
   machine: `${platform()} ${release()} ${arch()}`, browser: 'not-applicable (Node CPU)', backend: 'Float32 CPU reference', adapter: 'not-applicable', rendererKind: 'software' as const, hardwareAccelerated: false,
@@ -31,6 +31,6 @@ const results: GateResult[] = [
   { id: 'G4', status: !uncovered && !hashMismatches ? 'passed' : 'failed', ...(!uncovered && !hashMismatches ? {} : { reason: 'Shipped room full-state hashes or physical coverage differ.' }), evidence: { ...evidence, measured: { uncoveredShippedLevels: uncovered, hashMismatches, freshProcesses: 2 } } },
 ];
 await mkdir(dirname(output), { recursive: true });
-await writeFile(output, JSON.stringify({ schemaVersion: 1, scope: 'Three prototype rooms and authored opening chapters 1-3; no later-chapter or bot-gate acceptance', recordedAt: new Date().toISOString(), shippedLevels, trials, results }, null, 2));
+await writeFile(output, JSON.stringify({ schemaVersion: 1, scope: 'Four prototype rooms and authored opening chapters 1-3; no later-chapter or bot-gate acceptance', recordedAt: new Date().toISOString(), shippedLevels, trials, results }, null, 2));
 console.log(JSON.stringify({ output, results, finalHashes: Object.fromEntries(trials.map((run) => [run.level, run.finalHash])) }, null, 2));
 if (results.some((entry) => entry.status !== 'passed')) process.exitCode = 1;
