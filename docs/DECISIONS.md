@@ -332,3 +332,9 @@ Keep the world-owned capture receipt outside the brain comparison: it must diffe
 Share P3's actual material map with the hearing fixture and bind the comparison to the measured dip. A4 uses 0.6 times that measured frequency; it must not reuse P3's separate Bragg-reference frequency. Run both empty controls and five predetermined listener positions over the complete finite-sound interval. Record any common-level calibration explicitly, then require fresh physical solves at one shared amplitude before accepting detection criteria. Preserve all failed candidates and every scored position.
 
 Keep line illumination as a separate diagnostic when it differs from a gameplay point source. A promising plane-source calibration cannot replace failed point-source evidence. Spatial illumination, finite-array bypass and transients must be investigated through controlled physical comparisons, without weakening hearing thresholds or changing levels separately. [Protocol and retained failures](LATTICE_HEARING.md).
+
+## D35 — Re-measure transmission when the enclosure changes
+
+Adding corridor walls changes supported modes and reflections as well as routes around a finite lattice. Keep both empty controls in the same enclosure, repeat the complete transmission sweep, and derive the hearing pair from that enclosure's measured minimum. Reject crossed-layout spectrum inputs even if the pipe spacing/radius are unchanged. Preserve the earlier fixed-frequency result as its own experiment.
+
+The corridor candidate passes the 16/9.6 Hz point-source hearing distinction after fresh physical validation, while the original open layout remains failed. Do not promote a diagnostic enclosure into authored gameplay or default qualification solely because its tone experiment passes. Its halo geometry, short ordinary footsteps, moving listener behavior and cumulative prerequisites remain to be established. [Measured candidate and provenance](LATTICE_HEARING.md).

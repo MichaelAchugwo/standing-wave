@@ -3,7 +3,7 @@ import { ACOUSTICS } from '../../src/acoustics/config';
 import type { SourceIncrement } from '../../src/acoustics/cpu/solver';
 import type { PhysicsMeasurement } from './fixtures';
 import { fitIntensityPeak } from './peak-fit';
-import { PIPE, pipeMaterials } from './pipe-geometry';
+import { PIPE, PIPE_CORRIDOR, pipeMaterials, pipeCorridorMaterials } from './pipe-geometry';
 
 function planeDrive(width: number, height: number, x: number): SourceIncrement[] {
   return Array.from({ length: height - 66 }, (_, index) => ({ cell: (index + 33) * width + x, component: 0, value: 0 }));
@@ -58,19 +58,20 @@ export function slitFixture(progress: (message: string) => void = () => {}): Phy
     rampSteps: 420, method: 'steady Fourier pressure intensity; fixed quadratic least-squares peaks, every 3/4/5-degree window and 0.0625/0.125/0.25-degree spacing must pass', peaks, curve } };
 }
 
-export function pipeFixture(progress: (message: string) => void = () => {}, sweep?: readonly number[]): PhysicsMeasurement {
+export function pipeFixture(progress: (message: string) => void = () => {}, sweep?: readonly number[], enclosure: 'open' | 'corridor' = 'open'): PhysicsMeasurement {
   const config = { width: PIPE.width, height: PIPE.height, components: 1 as const, halo: PIPE.halo, debug: true };
   const { spacing, radius, rows, columns } = PIPE;
   const bragg = ACOUSTICS.soundSpeed / (2 * spacing * ACOUSTICS.cellSize);
   const frequencies = [bragg * 0.6, ...(sweep ?? [12, 12.5, 12.75, 13, 13.25, 13.5, 14, 15, 16, 17, 18, 19, 20])];
-  const ids = pipeMaterials();
+  const ids = enclosure === 'corridor' ? pipeCorridorMaterials(true) : pipeMaterials();
   const curve = [];
   for (const frequency of frequencies) {
     const powers = [];
     const warmup = Math.ceil(18 * ACOUSTICS.sampleRate / frequency), measure = Math.ceil(10 * ACOUSTICS.sampleRate / frequency);
     for (const lattice of [false, true]) {
-      const solver = new CpuAcoustics(config, lattice ? ids : new Uint8Array(ids.length));
-      const sources = planeDrive(config.width, config.height, 48);
+      const solver = new CpuAcoustics(config, lattice ? ids : enclosure === 'corridor' ? pipeCorridorMaterials(false) : new Uint8Array(ids.length));
+      const sources = planeDrive(config.width, config.height, 48).filter((source) => enclosure === 'open'
+        || (Math.floor(source.cell / config.width) > PIPE_CORRIDOR.top && Math.floor(source.cell / config.width) < PIPE_CORRIDOR.bottom));
       const sensorX = 192, firstY = 66, lastY = 126, old = new Float32Array(lastY - firstY);
       let flux = 0;
       for (let step = 0; step < warmup + measure; step++) {
@@ -91,7 +92,7 @@ export function pipeFixture(progress: (message: string) => void = () => {}, swee
   return { id: 'P3', measured: { squareLattice: true, rigidPipes: true, rows,
     dipCenterRelativeError: Math.abs(dip.frequency / bragg - 1), referenceFrequencyRatio: 0.6,
     dipDepthDb: 10 * Math.log10(curve[0]!.ratio / dip.ratio) },
-  details: { config, spacingCells: spacing, radiusCells: radius, columns, rows, braggFrequency: bragg,
+  details: { config, enclosure, spacingCells: spacing, radiusCells: radius, columns, rows, braggFrequency: bragg,
     firstCenter: [72, 42], sourceX: 48, sensorX: 192, apertureY: [66, 126], curve, dip,
     method: 'time/space-integrated time-aligned signed p*vx flux; independent empty normalization at every frequency' } };
 }

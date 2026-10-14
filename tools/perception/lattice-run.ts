@@ -5,7 +5,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { platform, release, arch } from 'node:os';
 import { PIPE, pipeMaterials } from '../physics/pipe-geometry';
-import { GATES, type GateResult } from '../gates';
+import type { GateResult } from '../gates';
+import { measuredPipeDip } from '../physics/pipe-report';
 import { LATTICE, latticeArm, assessLattice, calibrateLattice, type LatticeArm } from './lattice-fixture';
 
 const args = process.argv.slice(2), physicsPath = args.find((a) => a.startsWith('--physics='))?.slice(10);
@@ -16,18 +17,7 @@ const physicsBytes = await readFile(physicsPath), physics = JSON.parse(physicsBy
 const p3 = physics.id === 'P3' ? physics : physics.measurements?.find((m: { id: string }) => m.id === 'P3');
 assert.ok(p3 && p3.details && p3.measured, 'P3 measurement required');
 if (physics.results) assert.equal(physics.results.find((r: GateResult) => r.id === 'P3')?.status, 'passed');
-const details = p3.details;
-assert.deepEqual(details.curve.map((entry: { frequency: number }) => entry.frequency), [9.6, 12, 12.5, 12.75, 13, 13.25, 13.5, 14, 15, 16, 17, 18, 19, 20], 'Complete frozen P3 sweep required');
-assert.deepEqual([details.config.width, details.config.height, details.config.halo, details.spacingCells, details.radiusCells, details.rows, details.columns, ...details.firstCenter],
-  [PIPE.width, PIPE.height, PIPE.halo, PIPE.spacing, PIPE.radius, PIPE.rows, PIPE.columns, PIPE.firstX, PIPE.firstY]);
-for (const criterion of GATES.find((g) => g.id === 'P3')!.criteria) {
-  const value = p3.measured[criterion.metric];
-  assert.ok(criterion.operator === 'eq' ? value === criterion.value : typeof value === 'number' && Number.isFinite(value)
-    && (criterion.operator === 'gte' ? value >= Number(criterion.value) : value <= Number(criterion.value)), `P3 ${criterion.metric}`);
-}
-const dip: number = details.dip.frequency;
-assert.ok(Number.isFinite(dip) && dip > 0 && dip <= 38.4);
-assert.deepEqual(details.curve.slice(1).reduce((a: { ratio: number }, b: { ratio: number }) => b.ratio < a.ratio ? b : a), details.dip);
+const dip = measuredPipeDip(p3, 'open');
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', windowsHide: true }).trim();
 async function fingerprint() {
   const hash = createHash('sha256');

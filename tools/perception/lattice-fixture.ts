@@ -4,7 +4,7 @@ import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
 import { ACOUSTICS } from '../../src/acoustics/config';
 import { toneBurst } from '../../src/acoustics/sources';
 import { Hearing, HEARING } from '../../src/monster/perception';
-import { PIPE, pipeMaterials } from '../physics/pipe-geometry';
+import { PIPE, pipeMaterials, pipeCorridorMaterials } from '../physics/pipe-geometry';
 
 export const LATTICE = Object.freeze({ ticks: 240, sourceX: 48, sourceY: 96, firstStep: 14,
   sourceSeconds: 1.5, probeAmplitude: 0.02, listenerX: 192, listenerY: Object.freeze([78, 87, 96, 105, 114]),
@@ -22,8 +22,9 @@ export function latticeObservations(ears: readonly number[], y: number, scale = 
   return { observations, heardSteps: observations.filter((o) => o.heard).map((o) => o.step), peakContrast };
 }
 
-export function latticeArm(frequency: number, amplitude: number, lattice: boolean, sourcePattern: 'point' | 'plane' = 'point') {
-  const materials = lattice ? pipeMaterials() : new Uint8Array(PIPE.width * PIPE.height);
+export function latticeArm(frequency: number, amplitude: number, lattice: boolean, sourcePattern: 'point' | 'plane' = 'point', enclosure: 'open' | 'corridor' = 'open') {
+  assert.ok(enclosure === 'open' || sourcePattern === 'point', 'Corridor diagnostic currently uses only the fixed point source.');
+  const materials = enclosure === 'corridor' ? pipeCorridorMaterials(lattice) : lattice ? pipeMaterials() : new Uint8Array(PIPE.width * PIPE.height);
   const cpu = new CpuAcoustics({ width: PIPE.width, height: PIPE.height, halo: PIPE.halo, components: 3, debug: false }, materials);
   const source = toneBurst(frequency, LATTICE.sourceSeconds, amplitude), ears = LATTICE.listenerY.map(() => [] as number[]);
   const emitters = sourcePattern === 'point' ? [{ cell: LATTICE.sourceY * PIPE.width + LATTICE.sourceX, weight: 1 }]
@@ -40,7 +41,7 @@ export function latticeArm(frequency: number, amplitude: number, lattice: boolea
   cpu.assertFinite();
   const final = createHash('sha256');
   for (const [name, values] of Object.entries(cpu.state)) final.update(name).update(Buffer.from(values.buffer, values.byteOffset, values.byteLength));
-  return { frequency, amplitude, lattice, sourcePattern, emitters, steps: cpu.stepIndex,
+  return { frequency, amplitude, lattice, sourcePattern, enclosure, emitters, steps: cpu.stepIndex,
     geometryHash: createHash('sha256').update(materials).digest('hex'), sourceHash: createHash('sha256').update(Buffer.from(source.buffer)).digest('hex'),
     finalFieldHash: final.digest('hex'), listeners: ears.map((samples, index) => ({ y: LATTICE.listenerY[index]!, ears: samples, ...latticeObservations(samples, LATTICE.listenerY[index]!) })) };
 }
@@ -55,6 +56,7 @@ export function assessLattice(arms: LatticeArm[], dip: number, scale = 1) {
     const matches = arms.filter((arm) => arm.lattice === lattice && arm.frequency === frequency); assert.equal(matches.length, 1);
     const arm = matches[0]!; assert.equal(arm.steps, LATTICE.ticks * 14);
     assert.equal(arm.sourcePattern, arms[0]!.sourcePattern);
+    assert.equal(arm.enclosure, arms[0]!.enclosure);
     assert.deepEqual(arm.emitters, arms[0]!.emitters);
     assert.equal(arm.sourceHash, arms.find((control) => !control.lattice && control.frequency === frequency)?.sourceHash);
     assert.equal(arm.amplitude, arms[0]!.amplitude); assert.deepEqual(arm.listeners.map((l) => l.y), LATTICE.listenerY);
