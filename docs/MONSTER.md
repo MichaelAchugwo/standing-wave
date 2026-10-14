@@ -26,6 +26,8 @@ Cross-correlation delay estimation and head-motion ambiguity reduction are estab
 
 First run deterministic diagnostic point-source scenes on the actual three-class CPU reference, retaining every angle, source cell, head orientation, sensor trace and estimate. No diagnostic subset can pass A1's 200 trials. Freeze a 200-trial matched open/echo corpus and the scoring time before qualification; prove the open fixture's echo/noise conditions. A2 must use unchanged perception and matched source conditions. A3 requires the same actual footstep with/without physical machine sound. A4 must reuse the measured P3 lattice/dip and common thresholds.
 
+The later [four-control masking experiment](MASKING.md) now measures an actual ordinary footstep alone and with machinery over eight fixed phases. All trials detect it alone and suppress detection with the machine; raw pressure contributions remain identical. An independent replay audits every saved hearing decision. This supplies physical candidate evidence for A3 while A1 remains unqualified. It does not qualify full body/self-noise behavior or a machine chapter.
+
 Architecture, synthetic delay/ambiguity tests and counterfactual behavior tests are useful independent checks; they are not substitutes for A1–A4. Versioned hearing/behavior/RNG/belief/receipt restoration now works in isolation. The enclosing encounter checkpoint still needs body motion, active sound sources and pending navigation, combined transactionally with the field/player checkpoint before the monster enters saved gameplay.
 
 ## October 14 measured development results

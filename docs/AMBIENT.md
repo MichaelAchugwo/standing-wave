@@ -50,7 +50,7 @@ The first ten frozen reckless seeds per eligible chapter all end in capture: 10/
 
 All four thirty-second silent-player diagnostics pass, with zero capture, movement, player ear pressure and receipts. World-driven challenges still produce 897 hunt ticks / 230 contact ticks in Chapter 2 and 1,677 / 1,190 in Chapter 3, matching the preceding metrics. These chapters retain empty authored schedules; the world challenge uses its explicit diagnostic pulse. This does not cover future live machinery or every checkpoint. Source guards pass. The physical-phone connection remains unavailable and reconnection is deferred by the user. No clean milestone, target performance, masking acceptance or full frozen-ambient corpus is claimed.
 
-Next work includes measuring the same physical footstep alone and beside the machine with the unchanged detector, qualifying perception fixtures, authoring remaining halls, interactive mechanisms, saved progression and actual phone/audio acceptance.
+Subsequent work measures [the same ordinary footstep alone and beside the machine](MASKING.md) with the unchanged detector. All eight fixed phase trials meet the physical candidate criteria, with an independent saved-ear replay audit. A3 still awaits A1 qualification; no machine chapter or real-phone behavior is inferred. Remaining work includes perception qualification, authored halls, interactive mechanisms, saved progression and actual phone/audio acceptance.
 
 ## Reproduce
 

@@ -207,7 +207,9 @@ October 14 development: [the playable listener encounter](ENCOUNTER.md) now inte
 - [ ] M4.4 Build sleep/listen/investigate/hunt/search/return behaviors, restricted path requests and acoustic/visual tells. Hunt requires acoustic evidence, and attack requires an authorized hunt state.
 - [ ] M4.5 Pass 200-trial direction and echo confusion gates with a frozen matched corpus; pass masking and both pipe-frequency scenarios.
 
-October 14 source foundation: [physical drips and machinery](AMBIENT.md) now share the solver clock, content validation and checkpoint phase. A pipe is present in the Listening Room; the machine source is exercised numerically but not yet a chapter mechanic. Its existence does not qualify A3: the same-footstep masking comparison is still required, with unchanged hearing thresholds.
+October 14 source foundation: [physical drips and machinery](AMBIENT.md) now share the solver clock, content validation and checkpoint phase. A pipe is present in the Listening Room; the machine source is exercised numerically but not yet a chapter mechanic. This source foundation alone does not qualify A3; it needs physical masking evidence with unchanged hearing thresholds and the existing perception prerequisites.
+
+Subsequent [physical masking measurements](MASKING.md) pass all eight fixed machine phases with identical ordinary footsteps and unchanged hearing: six detection ticks alone, zero beside the machine, zero machine-only detections during the fixed scoring interval. All saved ears/decisions pass independent replay. A3 remains unqualified until A1, and full M4.5, body/self-noise integration and campaign coverage remain open.
 - [ ] M4.6 Prove honesty through dependency/schema tests and counterfactual tests: identical ears, own state and navigation replies must produce identical decisions despite hidden player changes.
 - [ ] M4.7 Integrate into a test room, run normal input replays, inspect fairness/tells and verify cleanly before content production.
 
