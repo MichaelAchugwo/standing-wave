@@ -8,13 +8,24 @@ import { PlayerSimulation, PLAYER } from './player';
 import type { PlayerCommand } from './player';
 import './room.css';
 import { FieldAudio } from '../audio/output';
-import { listeningRoom, roomData, roomSensors as earPositions } from './listening-room';
+import { listeningRoom, roomData as quietRoomData, roomSensors as earPositions } from './listening-room';
 import { Rattle } from './rattle';
 import { restoreRoomCheckpoint, type RoomCheckpoint } from './checkpoint';
 import { hashJson } from '../core/hash';
 import { parseReplay } from '../core/replay';
+import encounterData from '../content/encounter-room.json';
+import { MonsterBody, advanceEncounter, MONSTER_BODY } from '../world/encounter';
+import { encounterRoom } from './encounter-room';
 
-const { width, height, halo, materials, floors, map } = listeningRoom();
+const encounterEnabled = new URLSearchParams(location.search).get('encounter') === '1';
+const roomData = encounterEnabled ? { ...quietRoomData, ...encounterData } : quietRoomData;
+const { width, height, halo, materials, floors, map } = encounterEnabled ? encounterRoom() : listeningRoom();
+let monster = encounterEnabled ? new MonsterBody(map, encounterData.monster) : undefined;
+let caught = false, catches = 0, respawnTimer = 0;
+if (encounterEnabled) {
+  document.querySelector('h1')!.textContent = 'The listener';
+  const link = document.querySelector<HTMLAnchorElement>('#room-link')!; link.href = './room.html'; link.textContent = 'Return to the quiet room';
+}
 let player = new PlayerSimulation(map, roomData.spawn, floors, { carriedStone: true, exit: roomData.exit });
 let rattle = new Rattle();
 const status = document.querySelector<HTMLParagraphElement>('#status')!, start = document.querySelector<HTMLButtonElement>('#start')!, pause = document.querySelector<HTMLButtonElement>('#pause')!;
@@ -72,13 +83,23 @@ function draw() {
   if (state.stone) { context.fillStyle = '#d9c6a0'; context.beginPath(); context.arc(state.stone.x / ACOUSTICS.cellSize * 10, state.stone.y / ACOUSTICS.cellSize * 10, 4, 0, 2 * Math.PI); context.fill(); }
   if (state.throwHeld) { context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(aim.x / ACOUSTICS.cellSize * 10, aim.y / ACOUSTICS.cellSize * 10); context.stroke(); }
   context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10);
-  document.querySelector('#inventory')!.textContent = state.completed ? 'You found the way out.' : `${state.carrying ? 'Stone carried' : state.stone?.remaining ? 'Stone in flight' : 'Stone on the ground'}${state.hiding ? ' · Hidden in the moss or water' : ''}`;
+  if (monster) {
+    const m = monster.snapshot(), pose = m.state.pose, x = pose.x / ACOUSTICS.cellSize * 10, y = pose.y / ACOUSTICS.cellSize * 10;
+    context.save(); context.translate(x, y); context.rotate(pose.heading); context.globalAlpha = m.state.visibility;
+    context.fillStyle = m.state.mode === 'hunt' ? '#f0603b' : '#b6774c'; context.beginPath();
+    context.ellipse(0, 0, MONSTER_BODY.radius / ACOUSTICS.cellSize * 10, 28, 0, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = '#e8ad7c'; context.lineWidth = 3; context.beginPath(); context.moveTo(5, -28); context.lineTo(20, -45); context.moveTo(5, 28); context.lineTo(20, 45); context.stroke();
+    if (m.state.mode === 'hunt' && m.state.step - m.listener.brain.modeStep < 294) { context.strokeStyle = '#ffc5a0'; context.beginPath(); context.arc(0, 0, 62, 0, Math.PI * 2); context.stroke(); }
+    context.restore();
+  }
+  document.querySelector('#inventory')!.textContent = caught ? 'Caught. A fresh start is close.' : state.completed ? 'You found the way out.' : `${state.carrying ? 'Stone carried' : state.stone?.remaining ? 'Stone in flight' : 'Stone on the ground'}${state.hiding ? ' · Hidden in the moss or water' : ''}`;
   const needle = document.querySelector<HTMLElement>('#needle')!;
   needle.style.transform = `rotate(${-55 + rattle.needle * 110}deg)`; needle.parentElement!.hidden = !state.hum || Math.hypot(state.x / ACOUSTICS.cellSize - roomData.rattle.x, state.y / ACOUSTICS.cellSize - roomData.rattle.y) > 30;
-  document.querySelector('#diagnostics')!.textContent = `${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n96 × 64 authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
+  document.querySelector('#diagnostics')!.textContent = `${monster ? 'Listener ' + monster.snapshot().state.mode + ' · ' : ''}${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n96 × 64 authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
 }
 function suspend() {
   lifecycleEpoch++;
+  clearTimeout(respawnTimer);
   audio.pause();
   active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = 'Resume'; status.textContent = failure ? 'The room stopped. Restart to try again.' : 'Paused. Held controls released.';
 }
@@ -87,7 +108,9 @@ async function frame() {
   inFlight = true; const input = commands; commands = [];
   try {
     if (audio.snapshot().state !== 'running') { suspend(); return; }
-    const samples = await player.advance(ticks, input, earPositions);
+    const encounter = monster ? await advanceEncounter(player, monster, ticks, input, earPositions) : undefined;
+    const samples = encounter?.samples ?? await player.advance(ticks, input, earPositions);
+    caught = encounter?.caught ?? false;
     input.forEach((command, sequence) => { if (inputLog.length < 100000) inputLog.push({ tick: samples.firstStep / 14 | 0, sequence, command }); else replayOverflow = true; });
     rattle.update(samples.pressure, samples.sensorCount, 2);
     if (active) audio.push(samples);
@@ -95,7 +118,8 @@ async function frame() {
     if (active && player.snapshot().pulses.some((pulse) => pulse.kind === 'foot' && pulse.index <= 14)) audio.foley('foot');
     for (const value of samples.pressure) measuredPeak = Math.max(measuredPeak, Math.abs(value));
     draw();
-    if (player.snapshot().completed && !opening) { suspend(); status.textContent = 'You found the way out. Restart to explore again.'; pause.disabled = true; }
+    if (caught && !opening) { catches++; suspend(); status.textContent = 'Caught. Starting again…'; pause.disabled = true; respawnTimer = window.setTimeout(() => { void openRoom(); }, 650); }
+    else if (player.snapshot().completed && !opening) { suspend(); status.textContent = 'You found the way out. Restart to explore again.'; pause.disabled = true; }
   } catch (error) { if (!opening) stopped(error); }
   finally { inFlight = false; if (active) scheduleTick(); }
 }
@@ -119,12 +143,12 @@ async function openRoom() {
     }
     const hash = await hashJson(roomData), config = { width, height, components: 3 as const, halo };
     const room = { carriedStone: true, exit: roomData.exit };
-    entryCheckpoint ??= { version: 1, levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
-    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room });
+    entryCheckpoint ??= { version: encounterEnabled ? 2 : 1, ...(encounterEnabled ? { monster: new MonsterBody(map, encounterData.monster).snapshot() } : {}), levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
+    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room, ...(encounterEnabled ? { monster: encounterData.monster } : {}) });
     solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
     // A fresh canvas also replaces lost graphics contexts and visual history.
     const fresh = field.cloneNode(false) as HTMLCanvasElement; field.replaceWith(fresh); field = fresh;
-    const sensors = earPositions(restored.player.snapshot());
+    const sensors = [...earPositions(restored.player.snapshot()), ...(restored.monster?.ears() ?? [])];
     const adapter = selector.value !== 'webgl2' ? await navigator.gpu?.requestAdapter() : null;
     if (adapter) {
       device = await adapter.requestDevice(); const owner = device;
@@ -136,7 +160,7 @@ async function openRoom() {
       fresh.addEventListener('webglcontextlost', () => { if (field === fresh && !opening) stopped('Graphics context lost.'); });
     }
     await solver.presentOn(field, 960, 640, false, true);
-    player = restored.player; rattle = restored.rattle; ticks = new AcousticTicks(solver, sensors.length);
+    player = restored.player; monster = restored.monster; caught = false; rattle = restored.rattle; ticks = new AcousticTicks(solver, sensors.length);
     failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
     pitch.value = '0.35'; aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
     release(); draw(); run++; restartMs = performance.now() - began;
@@ -220,5 +244,5 @@ window.addEventListener('blur', suspend);
 screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });
 window.addEventListener('pagehide', () => { suspend(); });
-Object.assign(window, { roomPrototype: { snapshot: () => ({ player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
+Object.assign(window, { roomPrototype: { snapshot: () => ({ monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();

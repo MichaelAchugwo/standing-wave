@@ -2,7 +2,7 @@ import { SeededRng } from '../core/rng';
 import { Hearing, type HearingObservation } from './perception';
 import { parseEarFrame, parsePose, parseRouteReply, wrapAngle, type Pose, type RouteRequest } from './contracts';
 import { dataObject } from './contracts';
-import { integerAt, numberAt } from '../core/validation';
+import { booleanAt, integerAt, numberAt } from '../core/validation';
 
 export type MonsterMode = 'sleep' | 'listen' | 'investigate' | 'hunt' | 'search' | 'return';
 interface Memory { x: number; y: number; uncertainty: number; heardStep: number }
@@ -30,21 +30,23 @@ export class BlindMonster {
 
   constructor(home: Pose, seed: number) { this.home = parsePose(home); this.rng = new SeededRng(seed); this.scanSign = this.rng.int(0, 2) ? 1 : -1; }
 
-  update(input: unknown, navigation: unknown = null): MonsterIntent {
+  update(input: unknown, navigation: unknown = null, ownSound = false): MonsterIntent {
+    booleanAt(ownSound, 'ownSound');
     const frame = parseEarFrame(input), reply = navigation === null ? null : parseRouteReply(navigation);
     if (reply && reply.id !== this.requestId) throw new Error('Unexpected route reply.');
     const heard = this.hearing.consume(frame), step = heard.step;
     if (reply) this.waypoint = reply.next ? { ...reply.next } : null;
     let tell: MonsterMode | null = null;
     const enter = (mode: MonsterMode) => { if (this.mode !== mode) { this.mode = mode; this.modeStep = step; this.waypoint = null; this.routeAt = -840; tell = mode; } };
-    if (heard.heard) this.lastHeard = step;
-    if (heard.onset && step - this.lastOnset >= 168) { this.lastOnset = step; this.alert = Math.min(4, this.alert + 1); }
-    if (heard.bearing !== null && step - this.lastHeard < 168) {
+    const eligible = heard.heard && !ownSound;
+    if (eligible) this.lastHeard = step;
+    if (eligible && heard.onset && step - this.lastOnset >= 168) { this.lastOnset = step; this.alert = Math.min(4, this.alert + 1); }
+    if (!ownSound && heard.bearing !== null && step - this.lastHeard < 168) {
       this.memory = { x: frame.pose.x + Math.cos(heard.bearing) * heard.distance, y: frame.pose.y + Math.sin(heard.bearing) * heard.distance, uncertainty: heard.uncertainty, heardStep: step };
     }
-    if (heard.heard && this.mode === 'sleep') enter('listen');
-    if (heard.heard && this.alert >= 3) enter('hunt');
-    else if (heard.heard && (this.mode === 'return' || this.mode === 'search')) enter('listen');
+    if (eligible && this.mode === 'sleep') enter('listen');
+    if (eligible && this.alert >= 3) enter('hunt');
+    else if (eligible && (this.mode === 'return' || this.mode === 'search')) enter('listen');
     if (this.mode === 'listen' && step - this.modeStep >= 336 && this.memory) enter('investigate');
     if ((this.mode === 'hunt' && step - this.lastHeard > 2100) || (this.mode === 'investigate' && step - this.lastHeard > 2520)
       || (this.mode === 'listen' && step - this.lastHeard > 2520)) enter('search');
@@ -53,7 +55,7 @@ export class BlindMonster {
     const moving = this.mode === 'investigate' || this.mode === 'hunt' || this.mode === 'return';
     const target = this.mode === 'return' ? this.home : this.memory;
     let route: RouteRequest | null = null;
-    if (moving && target && step - this.routeAt >= 168) {
+    if (moving && target && (step - this.routeAt >= 168 || (this.waypoint && Math.hypot(this.waypoint.x - frame.pose.x, this.waypoint.y - frame.pose.y) < 0.04))) {
       if (!Number.isSafeInteger(this.requestId + 1)) throw new Error('Route sequence overflow.');
       route = { id: ++this.requestId, from: { x: frame.pose.x, y: frame.pose.y }, to: { x: target.x, y: target.y } }; this.routeAt = step;
     }
@@ -63,7 +65,7 @@ export class BlindMonster {
       const speed = this.mode === 'hunt' ? 2.6 : 1.1;
       if (length > 0.025) { x = dx / length * Math.min(speed, length * 60); y = dy / length * Math.min(speed, length * 60); }
     }
-    const scanning = this.mode === 'listen' || this.mode === 'search';
+    const scanning = (this.mode === 'listen' && step - this.modeStep >= 168) || this.mode === 'search';
     const baseHeading = this.memory ? Math.atan2(this.memory.y - frame.pose.y, this.memory.x - frame.pose.x) : this.home.heading;
     const headHeading = wrapAngle(baseHeading + (scanning ? this.scanSign * (Math.floor((step - this.modeStep) / 252) % 2 ? -0.55 : 0.55) : 0));
     return { mode: this.mode, velocity: { x, y }, headHeading, attack: this.mode === 'hunt' && step - this.modeStep >= 294, tell, route, hearing: heard };
@@ -75,7 +77,7 @@ export class BlindMonster {
 
   static restore(value: unknown): BlindMonster {
     const s = dataObject(value, 'monster', ['version', 'mode', 'modeStep', 'lastHeard', 'lastOnset', 'alert', 'memory', 'home', 'requestId', 'routeAt', 'waypoint', 'scanSign', 'rng', 'hearing']);
-    if (s.version !== 1 || !['sleep', 'listen', 'investigate', 'hunt', 'search', 'return'].includes(String(s.mode))) throw new Error('Invalid monster checkpoint mode/version.');
+    if (s.version !== 1 || typeof s.mode !== 'string' || !['sleep', 'listen', 'investigate', 'hunt', 'search', 'return'].includes(s.mode)) throw new Error('Invalid monster checkpoint mode/version.');
     const home = parsePose(s.home), hearing = Hearing.restore(s.hearing), step = hearing.snapshot().expected - 1;
     const clock = (name: string, min = 0) => {
       const time = integerAt(s[name], `monster.${name}`, min, step);

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "levelId": "listening-encounter",
+  "levelHash": "9ede09d1c0596ba9cec2d2ca500545f1f621225a86e9388e83871414a68247ee",
+  "seed": 1,
+  "durationTicks": 91,
+  "commands": [
+    {
+      "tick": 0,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 0,
+      "sequence": 1,
+      "command": {
+        "kind": "run",
+        "held": true
+      }
+    },
+    {
+      "tick": 0,
+      "sequence": 2,
+      "command": {
+        "kind": "clap"
+      }
+    },
+    {
+      "tick": 90,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 90,
+      "sequence": 1,
+      "command": {
+        "kind": "run",
+        "held": false
+      }
+    },
+    {
+      "tick": 90,
+      "sequence": 2,
+      "command": {
+        "kind": "interact"
+      }
+    }
+  ]
+}

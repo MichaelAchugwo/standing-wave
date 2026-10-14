@@ -2,12 +2,17 @@ import type { MaterialMap } from '../content/schema';
 import { parseMaterialMap } from '../content/schema';
 import { dataObject, type RouteReply, type RouteRequest } from '../monster/contracts';
 import { integerAt, numberAt } from '../core/validation';
+import { circleFits } from '../world/collision';
 
 /** Static geometry only. There is no entity list, player callback or target
  * identifier; destinations originate in the monster's acoustic belief. */
 export class GridRoutes {
   private readonly map: MaterialMap;
-  constructor(map: MaterialMap) { this.map = parseMaterialMap(map); }
+  constructor(map: MaterialMap, radius = 0) {
+    numberAt(radius, 'route.radius', 0);
+    const source = parseMaterialMap(map);
+    this.map = { ...source, walkable: source.walkable.map((open, i) => open && circleFits(source, (i % source.width + 0.5) * source.cellSizeMeters, (Math.floor(i / source.width) + 0.5) * source.cellSizeMeters, radius)) };
+  }
   next(value: RouteRequest): RouteReply {
     const request = dataObject(value, 'routeRequest', ['id', 'from', 'to']);
     const point = (value: unknown) => { const p = dataObject(value, 'point', ['x', 'y']); return { x: numberAt(p.x, 'x'), y: numberAt(p.y, 'y') }; };
@@ -29,7 +34,12 @@ export class GridRoutes {
       }
     }
     if (best === start) return { id, next: null, reached: true };
-    let next = best; while (parent[next] !== start) next = parent[next]!;
+    const path = [best]; while (parent[path[path.length - 1]!] !== start) path.push(parent[path[path.length - 1]!]!);
+    path.reverse(); let next = path[0]!;
+    // Return the end of a straight corridor; one-cell replies would force a
+    // stop at every cell while waiting for the next acoustic tick's reply.
+    const direction = next - start;
+    for (let i = 1; i < path.length && path[i]! - path[i - 1]! === direction; i++) next = path[i]!;
     return { id, next: { x: (next % width + 0.5) * size, y: (Math.floor(next / width) + 0.5) * size }, reached: false };
   }
 }

@@ -62,7 +62,7 @@ describe('blind monster boundary and hearing', () => {
     for (let y = 0; y < 4; y++) { materials[y * width + 2] = 1; walkable[y * width + 2] = false; }
     const routes = new GridRoutes({ width, height, cellSizeMeters: 1, materials, walkable });
     const first = routes.next({ id: 1, from: { x: 1.5, y: 1.5 }, to: { x: 4.5, y: 1.5 } });
-    expect(first.next).toEqual({ x: 1.5, y: 2.5 }); expect(first.reached).toBe(false);
+    expect(first.next).toEqual({ x: 1.5, y: 4.5 }); expect(first.reached).toBe(false);
     walkable.fill(false); expect(routes.next({ id: 1, from: { x: 1.5, y: 1.5 }, to: { x: 4.5, y: 1.5 } })).toEqual(first);
   });
   it('vetoes silent-player contact during world-sound hunts without changing the brain input', () => {

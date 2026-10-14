@@ -13,22 +13,23 @@ const inputs = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z
   .filter((path) => path.startsWith('src/') || path.startsWith('tools/gameplay/')).sort();
 const hash = createHash('sha256');
 for (const path of inputs) hash.update(path).update('\0').update(await readFile(path)).update('\0');
-const trials = [0, 1].map(() => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'tools/gameplay/listening-room.ts'], { encoding: 'utf8', windowsHide: true, timeout: 120000 })) as {
-  completed: boolean; level: string; finalHash: string; seed: number; replayHash: string; huntEntries: number; steps: number; samples: number; sensorPeak: number; ticks: number; commandCount: number; commandsConsumed: number;
-});
-const uncovered = trials.some((run) => run.level !== 'listening-room' || run.steps !== run.ticks * 14 || run.samples !== run.steps * 3 || !Number.isFinite(run.sensorPeak) || run.sensorPeak <= 0 || run.commandsConsumed !== run.commandCount) ? 1 : 0;
+const shippedLevels = ['listening-room', 'listening-encounter'];
+const trials = shippedLevels.flatMap((level) => [0, 1].map(() => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'tools/gameplay/listening-room.ts', ...(level === 'listening-encounter' ? ['--encounter'] : [])], { encoding: 'utf8', windowsHide: true, timeout: 120000 })) as {
+  completed: boolean; level: string; finalHash: string; seed: number; replayHash: string; huntEntries: number; steps: number; samples: number; sensorPeak: number; ticks: number; commandCount: number; commandsConsumed: number; monsterPresent: boolean; catches: number;
+}));
+const uncovered = trials.length !== shippedLevels.length * 2 || shippedLevels.some((level) => trials.filter((run) => run.level === level).length !== 2) || trials.some((run) => !shippedLevels.includes(run.level) || run.monsterPresent !== (run.level === 'listening-encounter') || run.steps !== run.ticks * 14 || run.samples !== run.steps * (run.monsterPresent ? 5 : 3) || !Number.isFinite(run.sensorPeak) || run.sensorPeak <= 0 || run.commandsConsumed !== run.commandCount) ? 1 : 0;
 const evidence = {
   fixtureHash: hash.digest('hex'), seedCorpusHash: createHash('sha256').update(JSON.stringify(trials.map((run) => [run.seed, run.replayHash]))).digest('hex'),
   machine: `${platform()} ${release()} ${arch()}`, browser: 'not-applicable (Node CPU)', backend: 'Float32 CPU reference', adapter: 'not-applicable', rendererKind: 'software' as const, hardwareAccelerated: false,
   durationMs: performance.now() - started, artifacts: [output], chapters: [],
 };
-const incompleteSolutions = trials.filter((run) => !run.completed).length, huntEntries = Math.max(...trials.map((run) => run.huntEntries));
-const hashMismatches = new Set(trials.map((run) => run.finalHash)).size - 1;
+const incompleteSolutions = trials.filter((run) => !run.completed || run.catches > 0).length, huntEntries = Math.max(...trials.map((run) => run.huntEntries));
+const hashMismatches = shippedLevels.reduce((sum, level) => sum + Math.abs(new Set(trials.filter((run) => run.level === level).map((run) => run.finalHash)).size - 1), 0);
 const results: GateResult[] = [
-  { id: 'G1', status: !uncovered && !incompleteSolutions && !huntEntries ? 'passed' : 'failed', ...(!uncovered && !incompleteSolutions && !huntEntries ? {} : { reason: 'Listening Room solution or physical coverage failed; inspect both trials.' }), evidence: { ...evidence, measured: { uncoveredShippedLevels: uncovered, incompleteSolutions, huntEntries } } },
-  { id: 'G4', status: !uncovered && !hashMismatches ? 'passed' : 'failed', ...(!uncovered && !hashMismatches ? {} : { reason: 'Listening Room full-state hashes or physical coverage differ.' }), evidence: { ...evidence, measured: { uncoveredShippedLevels: uncovered, hashMismatches, freshProcesses: 2 } } },
+  { id: 'G1', status: !uncovered && !incompleteSolutions && !huntEntries ? 'passed' : 'failed', ...(!uncovered && !incompleteSolutions && !huntEntries ? {} : { reason: 'Shipped room solution or physical coverage failed; inspect the two trials per room.' }), evidence: { ...evidence, measured: { uncoveredShippedLevels: uncovered, incompleteSolutions, huntEntries } } },
+  { id: 'G4', status: !uncovered && !hashMismatches ? 'passed' : 'failed', ...(!uncovered && !hashMismatches ? {} : { reason: 'Shipped room full-state hashes or physical coverage differ.' }), evidence: { ...evidence, measured: { uncoveredShippedLevels: uncovered, hashMismatches, freshProcesses: 2 } } },
 ];
 await mkdir(dirname(output), { recursive: true });
-await writeFile(output, JSON.stringify({ schemaVersion: 1, scope: 'M3 Listening Room only; no monster/campaign acceptance', recordedAt: new Date().toISOString(), shippedLevels: ['listening-room'], trials, results }, null, 2));
-console.log(JSON.stringify({ output, results, finalHash: trials[0]!.finalHash }, null, 2));
+await writeFile(output, JSON.stringify({ schemaVersion: 1, scope: 'Quiet room and listener test encounter only; no campaign or bot-gate acceptance', recordedAt: new Date().toISOString(), shippedLevels, trials, results }, null, 2));
+console.log(JSON.stringify({ output, results, finalHashes: Object.fromEntries(trials.map((run) => [run.level, run.finalHash])) }, null, 2));
 if (results.some((entry) => entry.status !== 'passed')) process.exitCode = 1;

@@ -4,15 +4,17 @@ import type { MaterialMap } from '../content/schema';
 import { numberAt } from '../core/validation';
 import { PlayerSimulation, type PlayerRoom, type PlayerState } from './player';
 import { Rattle } from './rattle';
+import { MonsterBody, type MonsterBodySnapshot, type MonsterDefinition } from '../world/encounter';
 
-/** In-memory version for the currently implemented world: player/item, field
- * and rattle. Campaign AI/mechanisms must extend this version before use. */
+/** In-memory coherent world snapshots. Version 2 adds the complete current
+ * monster body/listener/voice/route state; future mechanisms must extend it. */
 export interface RoomCheckpoint {
-  version: 1;
+  version: 1 | 2;
   levelHash: string;
   acoustic: AcousticSnapshot;
   player: PlayerState;
   rattleEnergy: number;
+  monster?: MonsterBodySnapshot;
 }
 export interface CheckpointLevel {
   hash: string;
@@ -20,12 +22,14 @@ export interface CheckpointLevel {
   map: MaterialMap;
   floors: Uint8Array;
   room: PlayerRoom;
+  monster?: MonsterDefinition;
 }
 
 /** Validate the whole transaction before exposing any restored world object.
  * Returned objects own their buffers; the retained checkpoint is never mutated. */
 export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: CheckpointLevel) {
-  if (checkpoint.version !== 1 || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
+  if (![1, 2].includes(checkpoint.version) || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
+  if ((checkpoint.version === 2) !== !!level.monster || !!checkpoint.monster !== !!level.monster) throw new Error('Checkpoint encounter type differs from the level.');
   const config = checkpoint.acoustic.config;
   if (config.width !== level.config.width || config.height !== level.config.height || config.components !== level.config.components || (config.halo ?? 0) !== (level.config.halo ?? 0)
     || level.map.width !== config.width || level.map.height !== config.height) throw new Error('Checkpoint physical configuration differs from the level.');
@@ -34,5 +38,7 @@ export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: Checkpo
   const player = PlayerSimulation.restore(checkpoint.player, level.map, level.floors, level.room);
   if (cpu.stepIndex !== player.snapshot().step) throw new Error('Checkpoint field and player clocks disagree.');
   const rattle = new Rattle(); rattle.energy = numberAt(checkpoint.rattleEnergy, 'checkpoint.rattleEnergy', 0);
-  return { acoustic: cpu.snapshot(), player, rattle };
+  const monster = level.monster ? MonsterBody.restore(checkpoint.monster, level.map, level.monster) : undefined;
+  if (monster && monster.snapshot().state.step !== cpu.stepIndex) throw new Error('Checkpoint monster/field clocks disagree.');
+  return { acoustic: cpu.snapshot(), player, rattle, monster };
 }

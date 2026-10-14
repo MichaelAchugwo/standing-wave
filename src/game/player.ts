@@ -3,6 +3,7 @@ import type { SourceIncrement } from '../acoustics/cpu/solver';
 import { toneBurst } from '../acoustics/sources';
 import type { AcousticTicks } from '../acoustics/tick';
 import type { SensorPoint } from '../acoustics/sensors';
+import type { SensorBlock } from '../acoustics/sensors';
 import type { GameCommand } from '../core/commands';
 import { parseCommand } from '../core/commands';
 import { parseMaterialMap } from '../content/schema';
@@ -167,12 +168,17 @@ export class PlayerSimulation {
     }
     return { next, steps, positions };
   }
-  async advance(ticks: AcousticTicks, commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[]) {
+  async advance(ticks: AcousticTicks, commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[], world?: {
+    sources: readonly (readonly SourceIncrement[])[];
+    completed: (samples: SensorBlock, player: Readonly<PlayerState>) => void;
+  }) {
     if (this.pending || ticks.stepIndex !== this.state.step) throw new Error('Player/acoustic tick is busy or misaligned.');
     const prepared = this.prepare(commands, sensorsAt), start = this.state.step;
+    if (world && world.sources.length !== 14) throw new Error('World sources require a complete tick.');
     this.pending = true;
     try {
-      const sensors = await ticks.advance((step) => prepared.steps[step - start]!, sensorsAt ? (step) => prepared.positions[step - start]! : undefined);
+      const sensors = await ticks.advance((step) => [...prepared.steps[step - start]!, ...(world?.sources[step - start] ?? [])], sensorsAt ? (step) => prepared.positions[step - start]! : undefined);
+      world?.completed(sensors, prepared.next);
       this.state = prepared.next;
       return sensors;
     } finally { this.pending = false; }

@@ -16,7 +16,7 @@ export class ListeningMonster {
     if (leftSensor === rightSensor) throw new Error('Monster ears must use distinct sensors.');
     this.brain = new BlindMonster(home, seed);
   }
-  react(input: SensorBlock, ownPose: Pose, routeReply: unknown = null) {
+  react(input: SensorBlock, ownPose: Pose, routeReply: unknown = null, ownSound = false) {
     const expected = this.brain.snapshot().hearing.expected;
     if (input.firstStep !== expected || input.sensorCount <= Math.max(this.leftSensor, this.rightSensor)) throw new Error('Monster sensor clock/layout mismatch.');
     // Validate and own the whole delivered block before mutating either brain
@@ -28,7 +28,7 @@ export class ListeningMonster {
       const index = k * block.sensorCount + sensor;
       return playerOnly ? block.attribution!.pressure[index * 3]! : block.pressure[index]!;
     });
-    const intent = this.brain.update({ firstStep: block.firstStep, pose: ownPose, left: ear(this.leftSensor, false), right: ear(this.rightSensor, false) }, routeReply);
+    const intent = this.brain.update({ firstStep: block.firstStep, pose: ownPose, left: ear(this.leftSensor, false), right: ear(this.rightSensor, false) }, routeReply, ownSound);
     this.capture.observe(intent.hearing, ear(this.leftSensor, true), ear(this.rightSensor, true));
     return intent;
   }

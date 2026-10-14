@@ -6,6 +6,8 @@ Updated 2026-10-14. This is partial M3 development while M2 performance remains 
 
 Run `npm run build`, then `npm run preview`, and open `/room.html` on the printed loopback origin. Nested static hosting works. Enter room initializes the selected backend; Automatic chooses an available WebGPU adapter, otherwise WebGL2. A failed initialization can be retried with an explicitly selected API. The built manifest is required; use the built preview for this page.
 
+The separate [listener encounter](ENCOUNTER.md) is at `/room.html?encounter=1`, also linked before entering the quiet room. It adds a moving acoustic monster, physical moss linings, contact/respawn and a coherent encounter checkpoint. Use WebGL2 on this Windows software host; forced WebGPU canvas currently reproduces a native instance failure in both rooms. Neither prototype is an accepted campaign chapter.
+
 PC controls: WASD/arrows move, Shift sneaks, Space runs, left click the field claps, right click held on the field hums, wheel changes pitch. H is an additional hum alias; Q holds/releases a throw toward the pointer and E interacts. Touch controls provide a direction pad, Sneak, Run, Clap, Hum/pitch slider, hold/drag/release Throw and Pick up / hide / use. Hold movement and Hum together. Sneak takes priority over Run. Pointer release/cancel/lost capture clears that pointer; canceled throws do not launch. Pause, blur and leaving the page clear held input. Resume is explicit and waits for the audio worklet's first render.
 
 ## Implemented pipeline

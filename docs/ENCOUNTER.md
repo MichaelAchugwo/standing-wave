@@ -1,0 +1,41 @@
+# Listener test encounter
+
+Implemented 2026-10-14 after `692c6b0`. Build and preview, then open `/room.html?encounter=1`, or use **Try the listener room** before entering the quiet room. Both rooms share the ordinary PC/touch controls. On this Windows VPS, choose WebGL2; forced software WebGPU canvas presentation is unavailable as described below. This is a small development encounter, not chapter 2 or a completed M4 milestone.
+
+## What is implemented
+
+The monster listens to the real combined field, turns its head, navigates toward uncertain sound memories, emits its own footsteps and state-change sounds, and can catch an audible player during hunt. Its silhouette fades with pressure measured at its ears. Hunt has a visible ring and an actual injected cry before the 0.35-second attack delay ends. Captures schedule a fresh entry checkpoint after 650 ms; pause/blur/hidden state cancels that pending restart. Manual Restart also restores the encounter.
+
+Player and monster sources are submitted together through the unchanged three-class Float32 solver. Each tick contains fourteen 840 Hz updates and five per-substep sensors: player ears, rattle, monster ears. Audio still uses only the player's combined-field ears; no remote monster recording or direct audible cue replaces propagation. The world uses player-attribution samples for the fair-contact veto; the brain never receives those labels or player coordinates.
+
+The body is a 0.42 m collision circle, enclosing the 0.75 m ear spacing. Motion uses fixed substeps with wall sliding. Static routes have body clearance and return straight corridor segments, avoiding a stop at every grid cell. Walk/hunt speeds remain 1.1/2.6 m/s; head speed is limited to 3 rad/s. The player and monster can overlap before authorized capture; collision here means clearance against level geometry, not a finished dynamic-body physics system.
+
+Own sound remains in every field sample. A strict boolean describing the monster's own emitting action, plus its 210-step tail, suppresses escalation and memory updates while it is making noise. The listener still measures that noise and adapts its floor. This provisional refractory period can also hide coincident external sounds; it is not emitter classification or a deletion of inconvenient samples. The flag depends only on the monster's own sound schedule. It is included in the world snapshot via `ownSoundUntil`.
+
+The first integration failed to investigate: immediately turning and answering a clap interrupted the first direction window. The initial listening turn and audible reply now wait 168 steps; the incoming field can first supply an estimate. The behavior change applies everywhere, with no test-room or source-identity branch.
+
+The original quiet room is a closed, lossless stone enclosure. A retained 600-tick contact probe accumulated enough reverberation to mask later claps and never reached hunt. The new encounter's JSON adds physical moss linings to its inner perimeter; stone geometry stays intact. The same full solver models their absorption. No physics constant, resolution, source component, timing or acceptance threshold was reduced. The lined-room ordinary-input probe reaches hunt and catches at tick 204. This one diagnostic is not the required 100-seed reckless-bot corpus.
+
+## Checkpoint and replay evidence
+
+Room checkpoint version 2 includes all five acoustic fields, player/item sources, rattle, monster pose/motor state, pending voice/footstep samples and delays, route reply, hearing windows/cues/noise floor, behavior/tell timers, memories, RNG and fairness receipt. It rejects inconsistent clocks or geometry and restores owned state. Version 1 remains for the quiet room. The CPU split-run test restores at a nonzero point with an active monster sound and compares every subsequent sample and final world state against uninterrupted execution.
+
+Both currently exposed rooms now have ordinary input solution replays. The verifier runs each in two fresh CPU processes, checks exact room coverage and complete input consumption, requires completion with no hunt/capture, and hashes the full state. The encounter completes in 91 ticks / 1,274 physical steps / 6,370 sensor values. Its final hash is `52d2ac1b9a5f2e477dc7c69f954f2221933dad79043a4070777edd80cd6be18b`; the quiet-room hash remains `28872bfe854447da88cb22ce0037f4b42090fe33178313561e1bf4ab0a4aedc6`. These G1/G4 results cover the two prototypes, with no campaign chapters claimed.
+
+## Local checks and limitations
+
+Lint, typecheck, build and **136 unit tests** pass. The full browser suite reports **17 passed, one skipped**. Trusted WebGL2 input verifies listening, movement, coherent pause/restart and noisy contact. Observed automatic respawn was **971 ms**, including a measured 83.1 ms rebuild. This is one local software sample, not a phone/campaign latency guarantee. Audio output was explicitly fake; actual worklet processing runs, but no listening-quality claim is made.
+
+Forced WebGPU canvas presentation produces `mapAsync: A valid external Instance reference no longer exists` on this Windows SwiftShader profile. The test independently reproduces the identical native error in the quiet room before reporting that case skipped, with both errors attached. The exception is restricted to that exact error, Windows and the explicit software profile. Other errors/hardware profiles still fail. Initial failures are retained under `artifacts/perception/encounter-webgpu-*-failed-20261014.json`.
+
+Both offscreen/local numerical GPU checks still pass the original 1,000-step scenes, moving player and 96-tick listener comparison. Their fingerprint is `fb8b3424c06078e54cce19d533e86b5f6168f05f89da009375f7d409c366bbec`. This does not qualify WebGPU canvas presentation or the full moving encounter on real hardware. No phone or Colab session ran; Sauce reconnection remains deferred.
+
+| Ignored evidence | SHA-256 |
+| --- | --- |
+| artifacts/perception/encounter-browser-final-20261014.json | `b082c9cfbdfc511dbca033d5906a70b9cb5a5b613d55d6f663a9fa703ef5a475` |
+| artifacts/perception/encounter-replays-final-20261014.json | `e264932b141be1f8e3845c39f13bd137b003899e3fa8c26d84e4fe4dde0e7186` |
+| artifacts/perception/encounter-gpu-20261014/ledger.json | `702a6775d76e8ee27f9f93552e22565b58cdcfaae61b02c953cfe0f69ba69297` |
+| artifacts/perception/encounter-contact-probe-20261014.json | `7abb5be5cc6b33a50af22968ad08c156ce7c22745e70133db5f05a77c2e00739` |
+| artifacts/perception/encounter-lined-contact-probe-20261014.json | `cf618c3bddecdbff4bd35d2600a2a48930c98a70a0eb3d559f8e36c9bcdaff0f` |
+
+The capture at `docs/shots/listener-encounter-webgl2-20261014.png` was inspected. The creature is visible against the revealed floor and distinct from the player, but its simple ellipse/horns and flat materials are prototype art; this is not the intended finished monastery. Monster footsteps are not yet scaled by floor type. Perception fixtures A1–A4 remain unqualified, the full A5 audit and G2/G3 campaign corpora remain pending, and no clean M4 acceptance is claimed. Next work is to qualify hearing/self-noise and build the first authored chapters with their full replay/bot coverage. Performance targets and physical-phone checks remain open.

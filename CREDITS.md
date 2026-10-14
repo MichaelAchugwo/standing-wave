@@ -4,6 +4,8 @@ All current visual elements are original procedural CSS, Canvas/GPU drawing and 
 
 The seeded RNG implements xoshiro128** 1.1, based on the public-domain reference by David Blackman and Sebastiano Vigna: https://prng.di.unimi.it/xoshiro128starstar.c . The TypeScript implementation is checked against the reference sequence. The repository uses its own deterministic seed mixer, recorded in the implementation.
 
+The listener silhouette is original procedural Canvas drawing. Its footsteps and state-change sounds use original Hann-windowed tone sources injected into the physical field; they are heard through the same player-ear synthesis, with no recorded or downloaded monster audio.
+
 Development tools are pinned in `package-lock.json`: TypeScript, Vite, Vitest, ESLint/typescript-eslint, Playwright, tsx and type definitions. These tools are not runtime CDN dependencies. Their upstream licenses remain in installed package metadata; review licenses when adding dependencies or distributing material from them.
 
 Before introducing any image/audio asset, record its author, source URL or generation provenance, license and modifications here. Accept only original, generated or CC0 media under the project brief. Keep generated captures, confidential evidence, credentials and session data out of Git.
