@@ -151,3 +151,18 @@ Latest full-size results still fail the combined >=60 batches/s and p95 <=16.7 m
 Browser coverage adds GPU total-pressure reveal readback, a delayed-initialization/blur race, portrait/landscape primary control bounds and a recorded ordinary exit. Recording requires `npx playwright install ffmpeg`; the Colab runner now installs it in its disposable environment, but that updated remote workflow is not yet exercised. Initial capture setup failures (invalid Playwright option placement, then missing FFmpeg) are infrastructure failures; the corrected targeted test passed. A video with no audio track is not sound-quality evidence. Final clean cumulative results follow below when available.
 
 The new Sauce pickup/pitch/orientation checks remain unexecuted because the saved credential cannot be decrypted. The user elected to reconnect later. Keep T1/T2 and phone lifecycle/quality gaps explicit; do not promote historical phone results to the changed build.
+
+## Clean cumulative M3 ledger — 2026-10-14
+
+Separate clean checkout `8d5783d761ccc63dcdced8c704584bdbf20fb235`, after `npm ci --no-audit --no-fund`, ran `npm run verify -- --milestone=M3` with `SW_BROWSER_PORT=4177`. Lint, typecheck, 117 unit tests, all 13 browser tests, all six actual CPU physics gates, supplementary cavity, both local GPU parity gates and the ordinary CPU room replay passed. The manifest reports **18 passed, 11 not implemented, zero measured failures in this local run; clean checkout true**.
+
+The command correctly returned **exit 1**: M3 still lacks accepted R3 target-performance and T1 complete-touch evidence. Full release remains incomplete. R3's missing result in this local ledger does not replace or erase the failed physical-phone performance measurements. G1/G4 cover only the Listening Room; the release validator explicitly rejects missing chapters 1–9. This is not a completed M3 milestone.
+
+Evidence directory: `artifacts/clean-m3-8d5783d/artifacts/verification/2026-10-14T13-18-37.294Z`. The software browser was Chrome 155.0.8059.40 with SwiftShader. No real phone or Colab job ran. Original SPEC hash is unchanged. Current gameplay state hash remains `28872bfe854447da88cb22ce0037f4b42090fe33178313561e1bf4ab0a4aedc6` in both fresh processes.
+
+| Evidence file | SHA-256 |
+| --- | --- |
+| report.json | `9419445a33022125889512e7330b7c3ca3aa7b6dae1306a2ddeea59ad789c466` |
+| physics.json | `d6d9c9375cdffae0434dc470e8602734243fae93536bde306d9fbde398abc057` |
+| gameplay.json | `f67eddc054e96966f783fec3b8a5ff9b9264f6f96a020bcbd167f653c32abb1e` |
+| gpu.json | `7e09d1b0bdad8e1c8f0269246db5caa589fa939aa3d408d24c3d5fb11e3335e1` |

@@ -402,3 +402,5 @@ and resolves a supplied bundle path before changing working directories;
 actual adapter metadata, not the label, establishes the device. See the
 [performance record](../../docs/PERFORMANCE_RESULTS.md) for the exact tested source
 and evidence hash.
+
+The October 14 browser suite records a short silent gameplay video. `run-tests.py` now explicitly installs Playwright’s FFmpeg dependency after `npm ci` in the disposable runtime. This runner update has passed Python syntax checking but has not been exercised on a new Colab allocation; no new remote GPU result is implied.
