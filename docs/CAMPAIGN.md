@@ -1,6 +1,6 @@
 # Authored opening halls
 
-Development after `242aeb1`, 2026-10-14. The title screen now has **Enter the monastery**, leading to `/room.html?chapter=1`. Leave through the ordinary exit and select **Enter the next hall** to reach chapter 2. The selected graphics backend follows the link. These are playable opening drafts, not completed M5 acceptance or the finished nine-chapter campaign.
+Development after `242aeb1`, extended after `ee3857c`, 2026-10-14. The title screen has **Enter the monastery**, leading to `/room.html?chapter=1`. Ordinary exits link chapters 1, 2 and now [3: Fallen stones](DECOYS.md), with the selected graphics backend. These are playable opening drafts, not completed M5 acceptance or the finished nine-chapter campaign. The dated two-chapter evidence below remains tied to its original build; current three-chapter/contact evidence is in DECOYS.md and VERIFICATION.md.
 
 ## Content and physical rules
 
@@ -12,9 +12,9 @@ The second hall's bars are solid rods separated by two-cell air gaps: sound trav
 
 Physical moss linings absorb reverberation; the lower quiet route uses the existing moss material and floor gain. These are authored materials, with no detector threshold or source component change. Reachability does not establish sufficient danger: the chapter still needs the 100-seed reckless corpus and frozen/checkpoint coverage.
 
-The entry is the current restart checkpoint, using the existing complete field/player/monster restore. Continuing creates a new document and requires the normal Enter room gesture for audio. Persistent progression, later checkpoints and the eventual Listening Room unlock are not implemented. The second exit explicitly says that the next stairs are unfinished; it does not pretend to complete the game or link to a missing chapter.
+The entry is the current restart checkpoint, using the existing complete field/player/monster restore. Continuing creates a new document and requires the normal Enter room gesture for audio. Persistent progression, later checkpoints and the eventual Listening Room unlock are not implemented. The third exit explicitly says that the next stairs are unfinished; it does not pretend to complete the game or link to a missing chapter.
 
-## Ordinary-input evidence
+## Historical two-chapter ordinary-input evidence
 
 Each chapter has an authored command log bound to its full content hash. `npm run test:gameplay` runs both chapters and both prototypes in two fresh CPU processes each. It requires completion without hunt or capture, complete command consumption, the correct physical step/sensor count and identical full-state hashes. Monster, hearing, source cursors, RNG, navigation and receipts remain included where present. Coverage is exactly `[1, 2]`; M5 requires chapter 3 too, and release requires all nine.
 
@@ -42,4 +42,4 @@ Desktop, portrait and landscape captures under `docs/shots/chapter-2-bars-*.png`
 
 Real-phone testing awaits the user's deferred Sauce reconnection. Audio uses explicit fake output on this host; actual worklet processing runs, but audible quality is unverified. Windows SwiftShader WebGPU canvas presentation retains the separately documented native failure. No new hardware performance, perception/bot qualification, clean M5 ledger or human playtest result is claimed.
 
-Next: chapter 3's stone/decoy lesson with a meaningful field-driven encounter; perception and frozen/reckless qualification; persistent progression/checkpoints; final art/audio and real-phone end-to-end coverage. The campaign and release remain incomplete.
+Current next work: perception and frozen/reckless qualification across the three opening chapters; persistent progression/checkpoints; chapters 4–9; final art/audio and real-phone end-to-end coverage. The campaign and release remain incomplete.

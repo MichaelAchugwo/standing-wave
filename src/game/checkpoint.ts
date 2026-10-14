@@ -5,6 +5,8 @@ import { numberAt } from '../core/validation';
 import { PlayerSimulation, type PlayerRoom, type PlayerState } from './player';
 import { Rattle } from './rattle';
 import { MonsterBody, type MonsterBodySnapshot, type MonsterDefinition } from '../world/encounter';
+import { MONSTER_BODY } from '../world/encounter';
+import { PLAYER } from './player';
 
 /** In-memory coherent world snapshots. Version 2 adds the complete current
  * monster body/listener/voice/route state; future mechanisms must extend it. */
@@ -40,5 +42,9 @@ export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: Checkpo
   const rattle = new Rattle(); rattle.energy = numberAt(checkpoint.rattleEnergy, 'checkpoint.rattleEnergy', 0);
   const monster = level.monster ? MonsterBody.restore(checkpoint.monster, level.map, level.monster) : undefined;
   if (monster && monster.snapshot().state.step !== cpu.stepIndex) throw new Error('Checkpoint monster/field clocks disagree.');
+  if (monster) {
+    const p = player.snapshot(), m = monster.snapshot().state.pose;
+    if (Math.hypot(p.x - m.x, p.y - m.y) < PLAYER.radius + MONSTER_BODY.radius - 1e-9) throw new Error('Checkpoint actors overlap.');
+  }
   return { acoustic: cpu.snapshot(), player, rattle, monster };
 }

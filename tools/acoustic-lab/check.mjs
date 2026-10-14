@@ -29,6 +29,11 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
       && report.monster?.passed === true && report.monster.ticks === 96 && report.monster.steps === 1344 && report.monster.samples === 2688 && report.monster.attributionSamples === 8064
       && report.monster.decisionsAgree === true && report.monster.restoredAgree === true && report.monster.heardTicks > 0 && report.monster.captureTicks > 0
       && Number.isFinite(report.monster.sensorMaxError) && Number.isFinite(report.monster.attributionMaxError)
+      && report.encounter?.passed === true && report.encounter.chapter === 3 && report.encounter.ticks === 289 && report.encounter.steps === 4046
+      && report.encounter.samples === 20230 && report.encounter.attributionSamples === 60690 && report.encounter.completed === true && report.encounter.impacts === 1
+      && report.encounter.decisionsAgree === true && report.encounter.playersAgree === true && report.encounter.captures === 0 && report.encounter.hunts === 0 && report.encounter.sideRoom === true
+      && ['stateMaxRelativeError', 'sensorMaxRelativeError', 'attributionMaxRelativeError'].every((key) => Number.isFinite(report.encounter[key]) && report.encounter[key] <= 0.001)
+      && Number.isFinite(report.encounter.bodyMaxMeters) && report.encounter.bodyMaxMeters <= 1e-6
       && report.browserErrors?.length === 0 && report.errors?.length === 0 && report.gpuProcesses?.after === report.gpuProcesses?.before;
     if (!valid) throw new Error(`Numerical corpus or browser execution failed (exit ${code}).`);
     const adapter = JSON.stringify(report.adapter);
@@ -37,11 +42,11 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
       fixtureHash: report.buildInfo.source.fingerprint, seedCorpusHash: 'not-applicable', machine: `${platform()} ${release()} ${arch()}`,
       browser: report.browser, backend, adapter, rendererKind: software ? 'software' : 'unknown', hardwareAccelerated: false,
       durationMs: performance.now() - started, measured: { steps: 1000, cpuReferencePeak: 1,
-        maxRelativeError: Math.max(...report.scenes.flatMap((scene) => [scene.maxRelativeError, scene.sensorMaxRelativeError, scene.attributionMaxRelativeError])), backend },
+        maxRelativeError: Math.max(...report.scenes.flatMap((scene) => [scene.maxRelativeError, scene.sensorMaxRelativeError, scene.attributionMaxRelativeError]), report.encounter.stateMaxRelativeError, report.encounter.sensorMaxRelativeError, report.encounter.attributionMaxRelativeError), backend },
       artifacts: [path],
     } });
   } catch (error) { results.push({ id: `R${index + 1}`, status: 'failed', reason: String(error) }); }
 }
-await writeFile(output, JSON.stringify({ results, limitation: 'Local numerical parity. WebGPU uses explicit offscreen drawing due to the retained Windows software canvas failure. Does not qualify hardware, phone presentation, gameplay or performance.' }, null, 2));
+await writeFile(output, JSON.stringify({ results, limitation: 'Local numerical parity and chapter 3 solution. WebGPU uses explicit offscreen drawing due to the retained Windows software canvas failure. Does not qualify hardware, phone presentation, the full campaign, audio or performance.' }, null, 2));
 console.log(`GPU parity ledger: ${output}`);
 if (results.some((result) => result.status !== 'passed')) process.exitCode = 1;

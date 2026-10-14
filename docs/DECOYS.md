@@ -1,0 +1,48 @@
+# Fallen stones and physical actor contact
+
+Development after `ee3857c`, 2026-10-14. Chapter 3, **Fallen stones**, follows Behind the bars through the ordinary exit link. It is an authored decoy draft, not completed M5/campaign acceptance. Physics, hearing thresholds and the three-class acoustic field are unchanged.
+
+## Why body contact was needed
+
+The first open-room experiment showed a real flaw: with or without a stone, the player could walk straight through the creature. Hearing responded to the impact, but there was no physical reason to leave the corridor. Actor separation now belongs to the world transaction. At each of the original 840 Hz substeps, the monster's proposed x/y motion clamps against the player's current circle and static geometry; the player then slides against the accepted monster circle and geometry. No body pushes or teleports the other. Both actors' actual paths produce their sources and ear positions for that same substep.
+
+Circle contact uses an analytic axis intersection, with the existing deterministic x-then-y wall slide. Radius remains 0.18 m for the player and 0.42 m for the creature. Capture's geometric test permits a 1e-9 m floating-point contact tolerance; hearing receipt, hunt and the 0.35-second tell remain mandatory. An untouched player is not granted an acoustic receipt by touching a body. Proposed body/player state is committed only after the completed sensor block; a deliberately failed backend test leaves both states unchanged. Checkpoint restoration and authored starts reject overlapping actors. Old overlapping in-memory snapshots are no longer valid; persistent campaign saves are not yet implemented.
+
+The brain still receives only its own pose/action state, total ears and restricted belief-route replies. Player position is used by world collision only. Static pathfinding never receives the player as a target. The allowed-dependency/counterfactual tests remain required. Physical blocking may change the monster's own resulting pose, which is legitimate self-state; it does not add visual or positional player detection.
+
+## The authored lesson
+
+The 128 × 96-cell map has a starting alcove, a narrow passage into the shared corridor, a side chamber and a creature occupying the route to the exit. A physical diagonal opening permits a direct throw from the alcove toward the side chamber. Clearance-aware reachability checks prove that the creature cannot enter the alcove, while both actors can reach the later exit area. Physical moss boundary cells absorb reverberation; the walking floors remain separately authored. Every map cell, actor definition and ordinary solution input is stored in JSON and shared by browser/replay.
+
+The stone travels through ordinary collision geometry and emits one actual landing pulse. There is no attraction script, source-coordinate hint, invisible door or replay-only permission. The solution releases toward (5.5 m, 2 m), waits for investigation, walks through the freed corridor and uses the normal exit. A counterfactual runs exactly the same command log with the two throw commands removed: the player stays blocked and does not finish. With the throw it finishes without a hunt/capture. Both runs preserve at least 0.6 m center separation to numerical precision. This proves this specific route's meaningful decoy effect; it does not prove that every conceivable strategy requires a stone.
+
+An earlier layout required approaching before throwing. Its CPU solution passed, but one desktop browser test waited for the monster to reach y < 3.5 m and failed. The retained trace shows a real heard impact, an updated belief and movement to y = 3.7311 m: the 4.3359 m corridor was already clear by approximately 5 mm. It was not evidence of a missing acoustic response. The browser assertion now measures actual body clearance and still requires an ordinary successful exit. The revised safe starting alcove also supports a direct first throw without mandatory approach footsteps. It keeps the physical source/material rules unchanged.
+
+The trace/report for that failure remain under `artifacts/gameplay/decoy-browser-side-room-assertion-20261014.{json,zip}`. The open-room result after adding solid contact and the first/revised T-hall diagnostic results remain separate. The original pre-contact open-room report was overwritten during exploration; only its console observation is retained, so it is not presented as reproducible raw evidence. No failed attempt is counted as a pass, and no test alone establishes human understanding of the lesson.
+
+## CPU/GPU checks
+
+The final solution is 289 ticks / 4,046 physical substeps, with 20,230 total and 60,690 source-attribution sensor values. `tools/acoustic-lab/encounter.ts` runs independent complete CPU and GPU worlds using the same ordinary log. GPU ears drive the GPU world's brain; CPU data never substitutes for them. Both local APIs complete with one impact, no hunt/capture, matching player/behavior decisions and zero measured difference in body position.
+
+| Local backend | Max total/class sensor error / fixed CPU peak | Max final five-field error / fixed CPU peak |
+| --- | ---: | ---: |
+| WebGPU, software/offscreen | 1.29011e-8 | 6.07763e-8 |
+| WebGL2, software | 1.29011e-8 | 6.07763e-8 |
+
+The fixed corpus CPU pressure peak is 0.0360946953. The existing 0.001 numerical limit is unchanged. The original three 1,000-step scenes, moving-player and 96-tick listener tests remain required and pass alongside this new full encounter check. Fixture fingerprint: `4eda3b642324406a0c8bde484b54ef598408567a541d477dafa2bfbc29b19733`.
+
+| Ignored evidence | SHA-256 |
+| --- | --- |
+| artifacts/gameplay/decoy-gpu-20261014/ledger.json | `64167114a70f77bab15cc8dc44294ae47d8d97815c4e08be7a55314eacc6e03e` |
+| artifacts/gameplay/decoy-gpu-20261014/webgpu-parity.json | `946c464e9101d736280074dd95def74e1345480540d215e4d73b972263307983` |
+| artifacts/gameplay/decoy-gpu-20261014/webgl2-parity.json | `9ab40b3abd46416ba8bdbd02374ffbc6c70fe295d97cff5f3beeddd667047835` |
+
+## Replay, browser and visual checks
+
+The final five-level CPU runner uses two fresh processes per level. All five ordinary routes finish without hunt/capture and produce matching full-state hashes. The original four hashes remain unchanged. Chapter 3's final hash is `cf8a2913a5e250a9604c121a9dcf867825305e7a517a81e9cece1f9151427765`. Report `artifacts/gameplay/three-chapters-final-20261014.json` has SHA-256 `1822eedc5a9edc32ba06bbcceb71e78497eef7b534eb2fb9cd9ef5498aace727`, with fixture hash `8b91c54e67323a665b74128a508fe351e80c9b71b06fa2f5d4d330fe0c1a5903`. The earlier report without `final` belongs to the superseded 401-tick layout.
+
+Strict typecheck, lint, production build and all 143 unit tests across 23 files pass. The full local browser suite reports **19 passed, one known presentation skip**, zero unexpected failures and no retries. Both desktop and touch-only emulated Chrome complete all three halls through ordinary title/exit links, throw the stone, pass the moved creature and restart. Landscape resume, renewed listening and stage/control bounds are checked. Audio uses explicit `SW_AUDIO_OUTPUT=fake`; the real worklet executes, but this cannot establish audible output or quality. Final report `artifacts/gameplay/decoy-browser-final-20261014.json` has SHA-256 `0ff0cd9850c95975d41b39590efd7069a5a0a8780f74765c1df4613afce5b94e`.
+
+Inspected `docs/shots/chapter-3-decoy-desktop.png`, `chapter-3-decoy-portrait.png` and `chapter-3-decoy-landscape.png`. The stage and primary controls fit; portrait stacks controls below the stage, while landscape places them alongside it. The decayed field leaves the hall and creature very faint in the desktop/portrait captures. The landscape clap makes the corridor legible, but this remains simple prototype art and does not establish first-time navigation or accessible contrast. Optional disclosures below the primary controls can require scrolling. Captures remain ignored local evidence.
+
+WebGPU canvas presentation retains its separate Windows native failure; offscreen numerical success does not erase it. No phone or Colab session ran. Further 60 fps optimization and Sauce reconnection remain deferred. Perception qualification, full frozen/reckless corpora, human listening/comprehension, art, progression/checkpoints and chapters 4–9 remain unfinished. This turn does not complete M4/M5 or the game.

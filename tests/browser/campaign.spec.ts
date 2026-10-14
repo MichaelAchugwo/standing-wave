@@ -6,7 +6,7 @@ import { strings } from '../../src/ui/strings';
 for (const phone of [false, true]) test.describe(phone ? 'emulated phone opening' : 'desktop opening', () => {
   if (phone) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-test('ordinary controls complete Arrival and the barred hall through the campaign link', async ({ page }, testInfo) => {
+test('ordinary controls complete all three opening chapters and the stone decoy', async ({ page }, testInfo) => {
   test.setTimeout(90000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -65,12 +65,33 @@ test('ordinary controls complete Arrival and the barred hall through the campaig
   await expect.poll(async () => (await state()).player.completed).toBe(true);
   const completed = await state(); expect(completed.catches).toBe(0); expect(completed.failure).toBeUndefined();
   expect(completed.inputEvents.some((e) => e.trusted && e.pointerType === 'touch' && e.action === 'sneak')).toBe(true);
+  await expect(page.locator('#next-hall')).toBeVisible();
+  await activate('#next-hall'); await expect(page.locator('h1')).toHaveText(strings.chapter3Title);
+  await activate('#start'); await expect.poll(async () => (await state()).active).toBe(true);
+  // The drag uses the actual visible Throw control and its documented gesture;
+  // it never sets the stone, monster belief, completion or source state.
+  const throwing = (await state()).player, button = (await page.locator('#throw').boundingBox())!;
+  const origin = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 3, ...origin }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 3, x: origin.x + (5.5 - throwing.x) * 35, y: origin.y + (2 - throwing.y) * 35 }] });
+  await release();
+  await expect.poll(async () => (await state()).player.impacts).toBe(1);
+  const landed = (await state()).player.stone!;
+  expect(landed.x).toBeCloseTo(5.5, 1); expect(landed.y).toBeCloseTo(2, 1);
+  await expect.poll(async () => throwing.y - (await state()).monster!.state.pose.y).toBeGreaterThan(0.6);
+  await page.screenshot({ path: `docs/shots/chapter-3-decoy-${phone ? 'portrait' : 'desktop'}.png` });
+  await hold('right', false);
+  await expect.poll(async () => (await state()).player.x, { intervals: [20] }).toBeGreaterThan(8.3);
+  await release(); await activate('#interact');
+  await expect.poll(async () => (await state()).player.completed).toBe(true);
+  const decoyDone = await state(); expect(decoyDone.catches).toBe(0); expect(decoyDone.failure).toBeUndefined();
+  expect(decoyDone.player.impacts).toBe(1);
   await expect(page.locator('#status')).toHaveText(strings.openingEnd);
   await expect(page.locator('#next-hall')).toBeHidden();
   await activate('#restart'); await expect.poll(async () => (await state()).active).toBe(true);
-  expect((await state()).player.completed).toBe(false); expect((await state()).chapter).toBe(2);
+  expect((await state()).player.completed).toBe(false); expect((await state()).chapter).toBe(3);
   expect(errors).toEqual([]);
-  await testInfo.attach('campaign-environment', { body: JSON.stringify({ chapters: [1, 2], backend: 'WebGL2', input: phone ? 'trusted emulated Chrome touch only' : 'keyboard and trusted emulated Chrome touch', audioOutput: testInfo.config.metadata.audioOutput }), contentType: 'application/json' });
+  await testInfo.attach('campaign-environment', { body: JSON.stringify({ chapters: [1, 2, 3], backend: 'WebGL2', input: phone ? 'trusted emulated Chrome touch only' : 'keyboard and trusted emulated Chrome touch', audioOutput: testInfo.config.metadata.audioOutput }), contentType: 'application/json' });
   if (phone) {
     await page.setViewportSize({ width: 844, height: 390 });
     if (!(await state()).active) await page.locator('#pause').tap();
@@ -85,7 +106,7 @@ test('ordinary controls complete Arrival and the barred hall through the campaig
       expect(box.x + box.width).toBeLessThanOrEqual(844); expect(box.y + box.height).toBeLessThanOrEqual(390);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: 'docs/shots/chapter-2-bars-landscape.png' });
+    await page.screenshot({ path: 'docs/shots/chapter-3-decoy-landscape.png' });
   }
   await cdp.detach();
 });

@@ -18,13 +18,14 @@ describe('authored campaign opening', () => {
     expect(() => parseChapter(floor)).toThrow(/floor map/);
     const halo = structuredClone(chapter2); halo.level.map.walkable[0] = true;
     expect(() => parseChapter(halo)).toThrow(/halo/);
-    expect(() => loadChapter(3)).toThrow(/not available/);
+    expect(() => loadChapter(4)).toThrow(/not available/);
     expect(loadChapter(1).monster).toBeUndefined();
     expect(loadChapter(1).carriedStone).toBe(false);
   });
 
   it('has a safe barred alcove and a later space reachable by both bodies', () => {
-    const c = loadChapter(2), { width, height, cellSizeMeters: size } = c.map;
+    for (const number of [2, 3]) {
+    const c = loadChapter(number), { width, height, cellSizeMeters: size } = c.map;
     const reachable = (radius: number, from: { x: number; y: number }) => {
       const start = Math.floor(from.y / size) * width + Math.floor(from.x / size), visited = new Set([start]), queue = [start];
       for (let head = 0; head < queue.length; head++) {
@@ -42,8 +43,11 @@ describe('authored campaign opening', () => {
     expect(player.has(exit)).toBe(true); expect(monster.has(exit)).toBe(true);
     expect(monster.has(spawn)).toBe(false);
     // Acoustic gaps are air, though their width prevents either actor passing.
-    expect(c.materials[32 * width + 44]).toBe(0);
-    expect(circleFits(c.map, 44.5 * size, 32.5 * size, PLAYER.radius)).toBe(false);
+    if (number === 2) {
+      expect(c.materials[32 * width + 44]).toBe(0);
+      expect(circleFits(c.map, 44.5 * size, 32.5 * size, PLAYER.radius)).toBe(false);
+    }
+    }
   });
 
   it('the actual field carries a clap through the bars and elicits listening', async () => {

@@ -1,5 +1,6 @@
 import chapter1 from '../content/chapters/chapter-1.json';
 import chapter2 from '../content/chapters/chapter-2.json';
+import chapter3 from '../content/chapters/chapter-3.json';
 import { parseLevel } from '../content/schema';
 import { arrayAt, booleanAt, integerAt, objectAt, UINT32_MAX } from '../core/validation';
 import { ACOUSTICS } from '../acoustics/config';
@@ -8,8 +9,8 @@ import { circleFits } from '../world/collision';
 import { MONSTER_BODY, type MonsterDefinition } from '../world/encounter';
 import { PLAYER } from './player';
 
-const authored = [chapter1, chapter2];
-export const campaignChapters = [1, 2] as const;
+const authored = [chapter1, chapter2, chapter3];
+export const campaignChapters = [1, 2, 3] as const;
 
 /** Campaign and replay share the same explicit cell maps and validated actors. */
 export function parseChapter(value: unknown) {
@@ -31,6 +32,7 @@ export function parseChapter(value: unknown) {
     const m = objectAt(data.monster, 'chapter.monster', ['home', 'seed']);
     monster = { home: parsePose(m.home), seed: integerAt(m.seed, 'monster.seed', 0, UINT32_MAX) };
     if (!circleFits(map, monster.home.x, monster.home.y, MONSTER_BODY.radius)) throw new Error('Chapter monster lacks clearance.');
+    if (Math.hypot(spawn.x - monster.home.x, spawn.y - monster.home.y) < PLAYER.radius + MONSTER_BODY.radius) throw new Error('Chapter actors overlap.');
   }
   if ((level.chapter === 1) === !!monster) throw new Error('Only chapter one is monster-free.');
   const carriedStone = booleanAt(data.carriedStone, 'chapter.carriedStone');

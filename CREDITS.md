@@ -1,6 +1,6 @@
 # Credits and provenance
 
-Arrival and Behind the bars use original authored per-cell geometry/material/floor maps and original short inscription text. No external level, visual or audio asset was used for the opening halls.
+Arrival, Behind the bars and Fallen stones use original authored per-cell geometry/material/floor maps and original short inscription text. No external level, visual or audio asset was used for the opening halls.
 
 All current visual elements are original procedural CSS, Canvas/GPU drawing and an original hand-authored SVG. The current build uses local system fonts and no downloaded imagery, audio, remote fonts or runtime libraries. Room audio is original synthesis: the simulated stereo ear pressure modulates a carrier in the AudioWorklet, with separate short synthesized feedback for the player's own clap and footsteps. No recorded sound asset is used.
 

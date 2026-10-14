@@ -9,6 +9,7 @@ import { parseCommand } from '../core/commands';
 import { parseMaterialMap } from '../content/schema';
 import type { MaterialMap } from '../content/schema';
 import { arrayAt, booleanAt, integerAt, numberAt, objectAt } from '../core/validation';
+import { circleAxis, type CircleBody } from '../world/collision';
 
 export type PlayerCommand = GameCommand;
 // Provisional authoring choices shared by PC, touch and replay. Acoustic
@@ -26,6 +27,10 @@ export interface PlayerState {
 }
 const copy = (state: PlayerState): PlayerState => ({ ...state, stone: state.stone ? { ...state.stone } : null, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
 export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number } }
+export interface PlayerWorldTick {
+  beforeSubstep: (player: { x: number; y: number }) => { sources: readonly SourceIncrement[]; sensors: readonly SensorPoint[]; solid: CircleBody };
+  completed: (samples: SensorBlock, player: Readonly<PlayerState>) => void;
+}
 
 /** First player-to-field integration. It accepts the same normalized commands
  * from every input adapter and commits movement only after all sensors arrive.
@@ -95,7 +100,7 @@ export class PlayerSimulation {
     }
     return true;
   }
-  private prepare(commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[]) {
+  private prepare(commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[], world?: PlayerWorldTick) {
     const next = copy(this.state); let clap = false;
     for (const input of commands) {
       const command = parseCommand(input);
@@ -131,14 +136,17 @@ export class PlayerSimulation {
     const steps: SourceIncrement[][] = [];
     const positions: (readonly SensorPoint[])[] = [];
     for (let substep = 0; substep < ACOUSTICS.substeps; substep++) {
+      const external = world?.beforeSubstep({ x: next.x, y: next.y });
       const speed = next.sneak ? PLAYER.sneak : next.run ? PLAYER.run : PLAYER.walk;
       const dx = next.moveX * speed / ACOUSTICS.sampleRate, dy = next.moveY * speed / ACOUSTICS.sampleRate;
       const oldX = next.x, oldY = next.y;
       if (dx !== 0 || dy !== 0) next.hiding = false;
       // Fixed x-then-y circle collision gives deterministic wall sliding. Maximum
       // substep travel is below a cell, preventing wall tunneling.
-      if (this.fits(next.x + dx, next.y)) next.x += dx;
-      if (this.fits(next.x, next.y + dy)) next.y += dy;
+      const x = circleAxis(next, dx, 'x', PLAYER.radius, external?.solid);
+      if (this.fits(x, next.y)) next.x = x;
+      const y = circleAxis(next, dy, 'y', PLAYER.radius, external?.solid);
+      if (this.fits(next.x, y)) next.y = y;
       next.distance += Math.hypot(next.x - oldX, next.y - oldY);
       const cell = this.cell(next.x, next.y);
       if (next.stone && next.stone.remaining > 0) {
@@ -163,21 +171,17 @@ export class PlayerSimulation {
       const frequency = 6 + next.pitch * 26;
       if (next.humGain > 0) sources.push({ cell, component: 0, value: Math.fround(0.008 * next.humGain * Math.sin(next.phase) * (next.hiding ? 0.25 : 1)) });
       next.phase = (next.phase + 2 * Math.PI * frequency / ACOUSTICS.sampleRate) % (2 * Math.PI);
-      next.step++; steps.push(sources);
-      if (sensorsAt) positions.push(sensorsAt(next).map((p) => ({ x: Math.fround(p.x), y: Math.fround(p.y) })));
+      next.step++; steps.push([...sources, ...(external?.sources ?? [])]);
+      if (sensorsAt) positions.push([...sensorsAt(next), ...(external?.sensors ?? [])].map((p) => ({ x: Math.fround(p.x), y: Math.fround(p.y) })));
     }
     return { next, steps, positions };
   }
-  async advance(ticks: AcousticTicks, commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[], world?: {
-    sources: readonly (readonly SourceIncrement[])[];
-    completed: (samples: SensorBlock, player: Readonly<PlayerState>) => void;
-  }) {
+  async advance(ticks: AcousticTicks, commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[], world?: PlayerWorldTick) {
     if (this.pending || ticks.stepIndex !== this.state.step) throw new Error('Player/acoustic tick is busy or misaligned.');
-    const prepared = this.prepare(commands, sensorsAt), start = this.state.step;
-    if (world && world.sources.length !== 14) throw new Error('World sources require a complete tick.');
+    const prepared = this.prepare(commands, sensorsAt, world), start = this.state.step;
     this.pending = true;
     try {
-      const sensors = await ticks.advance((step) => [...prepared.steps[step - start]!, ...(world?.sources[step - start] ?? [])], sensorsAt ? (step) => prepared.positions[step - start]! : undefined);
+      const sensors = await ticks.advance((step) => prepared.steps[step - start]!, sensorsAt ? (step) => prepared.positions[step - start]! : undefined);
       world?.completed(sensors, prepared.next);
       this.state = prepared.next;
       return sensors;

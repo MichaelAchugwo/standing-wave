@@ -44,7 +44,7 @@ const nextHall = document.querySelector<HTMLAnchorElement>('#next-hall')!;
 const selector = document.querySelector<HTMLSelectElement>('#backend')!, pitch = document.querySelector<HTMLInputElement>('#pitch')!;
 if (['webgl2', 'webgpu'].includes(params.get('backend') ?? '')) selector.value = params.get('backend')!;
 if (chapter) {
-  const copy = chapterNumber === 1 ? [strings.chapter1Title, strings.chapter1Intro, strings.chapter1Note] : [strings.chapter2Title, strings.chapter2Intro, strings.chapter2Note];
+  const copy = { 1: [strings.chapter1Title, strings.chapter1Intro, strings.chapter1Note], 2: [strings.chapter2Title, strings.chapter2Intro, strings.chapter2Note], 3: [strings.chapter3Title, strings.chapter3Intro, strings.chapter3Note] }[chapterNumber as 1 | 2 | 3];
   document.title = `Standing Wave — ${copy[0]}`;
   document.querySelector('h1')!.textContent = copy[0]!;
   document.querySelector('.intro')!.textContent = copy[1]!;
@@ -113,7 +113,7 @@ function draw() {
   }
   document.querySelector('#inventory')!.textContent = caught ? 'Caught. A fresh start is close.' : state.completed ? 'You found the way out.' : `${state.carrying ? 'Stone carried' : state.stone?.remaining ? 'Stone in flight' : state.stone ? 'Stone on the ground' : 'Hands empty'}${state.hiding ? ' · Hidden in the moss or water' : ''}`;
   const needle = document.querySelector<HTMLElement>('#needle')!;
-  needle.style.transform = `rotate(${-55 + rattle.needle * 110}deg)`; needle.parentElement!.hidden = !state.hum || Math.hypot(state.x / ACOUSTICS.cellSize - roomData.rattle.x, state.y / ACOUSTICS.cellSize - roomData.rattle.y) > 30;
+  needle.style.transform = `rotate(${-55 + rattle.needle * 110}deg)`; needle.parentElement!.hidden = !!chapter || !state.hum || Math.hypot(state.x / ACOUSTICS.cellSize - roomData.rattle.x, state.y / ACOUSTICS.cellSize - roomData.rattle.y) > 30;
   document.querySelector('#diagnostics')!.textContent = `${monster ? 'Listener ' + monster.snapshot().state.mode + ' · ' : ''}${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n${width} × ${height} authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
 }
 function suspend() {

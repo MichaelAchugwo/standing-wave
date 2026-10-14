@@ -31,6 +31,6 @@ const results: GateResult[] = [
   { id: 'G4', status: !uncovered && !hashMismatches ? 'passed' : 'failed', ...(!uncovered && !hashMismatches ? {} : { reason: 'Shipped room full-state hashes or physical coverage differ.' }), evidence: { ...evidence, measured: { uncoveredShippedLevels: uncovered, hashMismatches, freshProcesses: 2 } } },
 ];
 await mkdir(dirname(output), { recursive: true });
-await writeFile(output, JSON.stringify({ schemaVersion: 1, scope: 'Two prototypes and authored opening chapters 1-2; no later-chapter or bot-gate acceptance', recordedAt: new Date().toISOString(), shippedLevels, trials, results }, null, 2));
+await writeFile(output, JSON.stringify({ schemaVersion: 1, scope: 'Two prototypes and authored opening chapters 1-3; no later-chapter or bot-gate acceptance', recordedAt: new Date().toISOString(), shippedLevels, trials, results }, null, 2));
 console.log(JSON.stringify({ output, results, finalHashes: Object.fromEntries(trials.map((run) => [run.level, run.finalHash])) }, null, 2));
 if (results.some((entry) => entry.status !== 'passed')) process.exitCode = 1;

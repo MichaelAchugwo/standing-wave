@@ -213,7 +213,7 @@ Exit: a blind acoustic opponent with measured limitations and no privileged trac
 
 ### M5 — Chapters 1–3; second mandatory user checkpoint
 
-October 14 development: [Arrival and Behind the bars](CAMPAIGN.md) are playable drafts using explicit cell maps and the common game/CPU loader. Normal exits connect the first two halls; both have deterministic no-hunt solution logs. The barred alcove has physical body clearance and actual acoustic response. Chapter 3, meaningful danger/decoy qualification, frozen/reckless corpora, first-time comprehension, final presentation and real-phone completion remain pending. These drafts do not promote M5 acceptance boxes or resolve unfinished M4 gates.
+October 14 development: [the three opening halls](CAMPAIGN.md) are playable drafts using explicit cell maps and the common game/CPU loader. Normal exits connect them; each has an ordinary no-hunt solution. [Fallen stones](DECOYS.md) adds physical actor separation and a measured decoy/no-throw counterfactual, plus independent CPU/GPU full-encounter comparisons. Meaningful danger across the frozen/reckless corpora, first-time comprehension, final presentation and real-phone completion remain pending. These drafts do not promote M5 acceptance boxes or resolve unfinished M4 gates.
 
 - [ ] M5.1 Author compact chapter 1 and the immediate safe barred introduction to chapter 2, with quiet movement and an optional usable stone already available; test the full first-minute pitch with a new player.
 - [ ] M5.2 Give chapter 2 a later reachable shared space so reckless play can actually be caught. Teach listening/investigation without forcing hunt in the solution route.

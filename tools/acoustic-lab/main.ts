@@ -8,6 +8,7 @@ import { AcousticTicks } from '../../src/acoustics/tick';
 import { fullKernelSequence } from './kernels';
 import { playerComparison } from './player';
 import { monsterComparison } from './monster';
+import { encounterComparison } from './encounter';
 import { checkReveal } from './reveal-check';
 import './style.css';
 
@@ -87,11 +88,12 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
       try { await solver.presentOn(canvas, 320, 180, offscreen); return solver; } catch (error) { solver.destroy(); throw error; }
     });
     const monster = await monsterComparison(create);
+    const encounter = await encounterComparison(create);
     const gl = backend === 'webgl2' ? canvas.getContext('webgl2') : null;
     const debug = gl?.getExtension('WEBGL_debug_renderer_info');
     return { backend, temporal, partition, regions, scalar, compact, packed: backend === 'webgpu' ? packed : undefined, sparse, vector, lean, workgroupRows: backend === 'webgpu' ? workgroupRows : undefined, presentation: offscreen ? 'offscreen GPU texture, no canvas presentation' : 'canvas', adapter: adapter ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, device: adapter.info.device, description: adapter.info.description }
       : { renderer: gl?.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) as string },
-      userAgent: navigator.userAgent, scenes, player, monster, errors, passed: scenes.every((scene) => scene.passed) && player.passed && monster.passed && errors.length === 0 };
+      userAgent: navigator.userAgent, scenes, player, monster, encounter, errors, passed: scenes.every((scene) => scene.passed) && player.passed && monster.passed && encounter.passed && errors.length === 0 };
   } finally { device?.destroy(); if (backend === 'webgl2') canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); }
 }
 interface LabOptions { backends: ('webgpu' | 'webgl2')[]; components: number[]; kernel: string; warmupSeconds: number; measuredSeconds: number; runs: number; deviceLabel?: string; offscreen?: boolean; quality?: 'desktop' | 'phone' }

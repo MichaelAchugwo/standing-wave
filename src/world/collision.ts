@@ -1,5 +1,20 @@
 import type { MaterialMap } from '../content/schema';
 
+export interface CircleBody { x: number; y: number; radius: number }
+
+/** Clamp one axis to first contact with a circle. Apply x, then y against
+ * the accepted x position, just like static wall sliding. No body pushing. */
+export function circleAxis(position: { x: number; y: number }, delta: number, axis: 'x' | 'y', radius: number, other?: CircleBody): number {
+  const start = position[axis], end = start + delta;
+  if (!other || delta === 0) return end;
+  const cross = axis === 'x' ? 'y' : 'x', offset = position[cross] - other[cross], reach = radius + other.radius;
+  if (Math.abs(offset) >= reach) return end;
+  const span = Math.sqrt(Math.max(0, reach * reach - offset * offset)), low = other[axis] - span, high = other[axis] + span;
+  if (delta > 0 && start <= low + 1e-12 && end > low) return Math.min(end, low);
+  if (delta < 0 && start >= high - 1e-12 && end < high) return Math.max(end, high);
+  return end;
+}
+
 /** Circle against solid/nonwalkable cell rectangles, used by routing and motion. */
 export function circleFits(map: MaterialMap, x: number, y: number, radius: number): boolean {
   const { width, height, cellSizeMeters: size, walkable, materials } = map;

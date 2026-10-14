@@ -23,6 +23,13 @@ async function fixture() {
 }
 
 describe('physical encounter', () => {
+  it('does not commit either body when a prepared acoustic transaction fails', async () => {
+    const f = await fixture(), player = f.player.snapshot(), monster = f.monster.snapshot();
+    const failed = new AcousticTicks({ stepIndex: 0, async advance() { throw new Error('Deliberate backend failure.'); } }, 5);
+    await expect(advanceEncounter(f.player, f.monster, failed, [{ kind: 'move', x: 1, y: 0 }, { kind: 'clap' }], roomSensors)).rejects.toThrow(/backend failure/);
+    expect(f.player.snapshot()).toEqual(player); expect(f.monster.snapshot()).toEqual(monster);
+    expect(f.player.inFlight).toBe(false);
+  });
   it('hears ordinary claps, emits its own field sounds and moves without entering walls', async () => {
     const f = await fixture(), start = f.monster.snapshot().state.pose;
     let moved = 0, sourcePeak = 0, listens = 0;
@@ -55,6 +62,9 @@ describe('physical encounter', () => {
     const invalid = structuredClone(checkpoint); invalid.monster!.state.step += 14;
     expect(() => restoreRoomCheckpoint(invalid, f.level)).toThrow();
     delete invalid.monster; expect(() => restoreRoomCheckpoint(invalid, f.level)).toThrow();
+    const overlap = structuredClone(checkpoint);
+    overlap.player.x = overlap.monster!.state.pose.x; overlap.player.y = overlap.monster!.state.pose.y;
+    expect(() => restoreRoomCheckpoint(overlap, f.level)).toThrow(/overlap/);
   });
   it('a stationary silent player cannot grant a capture receipt', async () => {
     const f = await fixture();

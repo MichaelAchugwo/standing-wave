@@ -12,7 +12,7 @@ The **full physical solver** and moving-player/ear comparison pass on both real 
 
 ## Project documents
 
-The [authored opening](docs/CAMPAIGN.md) now starts from the title screen: Arrival leads to Behind the bars, with a physical safe alcove and a shared-space route. Both chapters and both earlier prototypes have deterministic ordinary-input solutions. The [listener test encounter](docs/ENCOUNTER.md) remains at `/room.html?encounter=1`. Perception qualification, later chapters, full campaign fairness and real-phone acceptance remain unfinished. The Windows software WebGPU presentation limitation is retained separately from numerical parity.
+The [authored opening](docs/CAMPAIGN.md) starts from the title screen: Arrival leads to Behind the bars and [Fallen stones](docs/DECOYS.md). The third hall uses a physical stone decoy to free a passage; actors can no longer walk through each other. All three chapters and both prototypes have ordinary-input solutions. The [listener test encounter](docs/ENCOUNTER.md) remains at `/room.html?encounter=1`. Perception qualification, later chapters, full campaign fairness and real-phone acceptance remain unfinished. The Windows software WebGPU presentation limitation is retained separately from numerical parity.
 
 - [Specification](docs/SPEC.md): the original brief, preserved verbatim.
 - [Implementation plan](docs/PLAN.md): milestone tasks, architecture, acceptance gates and review checkpoints.
@@ -30,6 +30,7 @@ The [authored opening](docs/CAMPAIGN.md) now starts from the title screen: Arriv
 - [Monster development](docs/MONSTER.md): isolated acoustic hearing/behavior, fairness contract, physical diagnostics and integration gaps.
 - [Playable encounter](docs/ENCOUNTER.md): ordinary gameplay, integrated checkpoint/replay evidence, respawn and current limitations.
 - [Campaign opening](docs/CAMPAIGN.md): authored maps, normal progression, input replays and remaining chapter/platform work.
+- [Decoy chapter](docs/DECOYS.md): physical actor contact, the stone/no-throw comparison and full CPU/GPU encounter checks.
 - [Physics reference](docs/PHYSICS.md): update order, materials, absorbing halo, conservation and measurement definitions.
 - [Solver optimization](docs/SOLVER_OPTIMIZATION.md): preserving the physical update while investigating layout and pass cost on both phones.
 - [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.

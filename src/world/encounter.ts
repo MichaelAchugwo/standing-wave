@@ -10,7 +10,7 @@ import { GridRoutes } from '../navigation/grid';
 import { dataObject, parsePose, parseRouteReply, wrapAngle, type Pose, type RouteReply } from '../monster/contracts';
 import type { MonsterMode } from '../monster/behavior';
 import { ListeningMonster } from './listening-monster';
-import { circleFits } from './collision';
+import { circleFits, circleAxis } from './collision';
 
 export const MONSTER_BODY = Object.freeze({ radius: 0.42, stride: 0.8, headSpeed: 3, selfNoiseTail: 210 });
 const voices = {
@@ -48,13 +48,17 @@ export class MonsterBody {
     return [{ x: (pose.x + dx) / ACOUSTICS.cellSize, y: (pose.y + dy) / ACOUSTICS.cellSize }, { x: (pose.x - dx) / ACOUSTICS.cellSize, y: (pose.y - dy) / ACOUSTICS.cellSize }];
   }
   prepare() {
-    const next = copy(this.state), sources: SourceIncrement[][] = [], positions: SensorPoint[][] = [], start = this.state.step;
+    const next = copy(this.state), start = this.state.step;
     const cellAt = (x: number, y: number) => Math.floor(y / ACOUSTICS.cellSize) * this.map.width + Math.floor(x / ACOUSTICS.cellSize);
-    for (let substep = 0; substep < 14; substep++) {
+    return { step: (player: { x: number; y: number }) => {
+      if (next.step >= start + 14) throw new Error('Too many encounter substeps.');
+      const solid = { ...player, radius: PLAYER.radius };
       const previous = { ...next.pose };
       const dx = next.velocity.x / 840, dy = next.velocity.y / 840;
-      if (circleFits(this.map, next.pose.x + dx, next.pose.y, MONSTER_BODY.radius)) next.pose.x += dx;
-      if (circleFits(this.map, next.pose.x, next.pose.y + dy, MONSTER_BODY.radius)) next.pose.y += dy;
+      const x = circleAxis(next.pose, dx, 'x', MONSTER_BODY.radius, solid);
+      if (circleFits(this.map, x, next.pose.y, MONSTER_BODY.radius)) next.pose.x = x;
+      const y = circleAxis(next.pose, dy, 'y', MONSTER_BODY.radius, solid);
+      if (circleFits(this.map, next.pose.x, y, MONSTER_BODY.radius)) next.pose.y = y;
       next.pose.heading = wrapAngle(next.pose.heading + Math.max(-MONSTER_BODY.headSpeed / 840, Math.min(MONSTER_BODY.headSpeed / 840, wrapAngle(next.headTarget - next.pose.heading))));
       next.distance += Math.hypot(next.pose.x - previous.x, next.pose.y - previous.y);
       const cell = cellAt(next.pose.x, next.pose.y);
@@ -66,10 +70,10 @@ export class MonsterBody {
       }
       if (row.length) next.ownSoundUntil = next.step + MONSTER_BODY.selfNoiseTail;
       next.pulses = next.pulses.filter((pulse) => pulse.index < voices[pulse.kind].length);
-      next.step++; sources.push(row); positions.push(this.ears(next.pose));
-    }
-    return { sources, positions, finish: (block: SensorBlock) => {
-      if (this.state.step !== start || block.firstStep !== start + 1) throw new Error('Stale encounter transaction.');
+      next.step++;
+      return { sources: row, sensors: this.ears(next.pose), solid: { x: next.pose.x, y: next.pose.y, radius: MONSTER_BODY.radius } };
+    }, finish: (block: SensorBlock) => {
+      if (this.state.step !== start || next.step !== start + 14 || block.firstStep !== start + 1) throw new Error('Stale encounter transaction.');
       // Prepare every fallible result before replacing committed state.
       const listener = ListeningMonster.restore(this.listener.snapshot());
       const intent = listener.react(block, next.pose, next.reply, next.step <= next.ownSoundUntil);
@@ -82,7 +86,7 @@ export class MonsterBody {
     } };
   }
   catches(player: { x: number; y: number }) {
-    const contact = Math.hypot(player.x - this.state.pose.x, player.y - this.state.pose.y) <= PLAYER.radius + MONSTER_BODY.radius;
+    const contact = Math.hypot(player.x - this.state.pose.x, player.y - this.state.pose.y) <= PLAYER.radius + MONSTER_BODY.radius + 1e-9;
     return this.listener.canCapture(contact);
   }
   static restore(value: unknown, map: MaterialMap, definition: MonsterDefinition): MonsterBody {
@@ -116,9 +120,9 @@ export class MonsterBody {
 /** One physical tick with both actors' sources and five moving sensors. */
 export async function advanceEncounter(player: PlayerSimulation, monster: MonsterBody, ticks: AcousticTicks, commands: readonly PlayerCommand[], playerSensors: (position: { x: number; y: number }) => readonly SensorPoint[]) {
   if (monster.snapshot().state.step !== ticks.stepIndex) throw new Error('Encounter clocks disagree.');
-  const planned = monster.prepare(); let substep = 0, caught = false;
-  const samples = await player.advance(ticks, commands, (position) => [...playerSensors(position), ...planned.positions[substep++]!], {
-    sources: planned.sources, completed: (block, position) => { planned.finish(block); caught = monster.catches(position); },
+  const planned = monster.prepare(); let caught = false;
+  const samples = await player.advance(ticks, commands, playerSensors, {
+    beforeSubstep: (position) => planned.step(position), completed: (block, position) => { planned.finish(block); caught = monster.catches(position); },
   });
   return { samples, caught };
 }

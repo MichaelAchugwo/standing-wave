@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "levelId": "chapter-3",
+  "levelHash": "d94a460ef00df0288233781a3f6c5f6381492126907356a13e83922436332f34",
+  "seed": 1,
+  "durationTicks": 289,
+  "commands": [
+    {
+      "tick": 5,
+      "sequence": 0,
+      "command": {
+        "kind": "throw",
+        "phase": "hold",
+        "aim": {
+          "x": 5.5,
+          "y": 2
+        }
+      }
+    },
+    {
+      "tick": 5,
+      "sequence": 1,
+      "command": {
+        "kind": "throw",
+        "phase": "release",
+        "aim": {
+          "x": 5.5,
+          "y": 2
+        }
+      }
+    },
+    {
+      "tick": 155,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 155,
+      "sequence": 1,
+      "command": {
+        "kind": "sneak",
+        "held": false
+      }
+    },
+    {
+      "tick": 288,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 288,
+      "sequence": 1,
+      "command": {
+        "kind": "interact"
+      }
+    }
+  ]
+}
