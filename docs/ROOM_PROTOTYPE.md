@@ -1,6 +1,6 @@
 # Listening Room development prototype
 
-Updated 2026-10-12. This is partial M3 development while M2 performance remains open. It is not the completed Listening Room or a release acceptance result.
+Updated 2026-10-14. This is partial M3 development while M2 performance remains open. It is not the completed Listening Room or a release acceptance result.
 
 ## Run
 
@@ -20,7 +20,7 @@ The room is 96 × 64 authored cells including an eight-cell halo, at the common 
 
 ## Verification scope
 
-Nine player unit tests cover replay, normalized motion, wall collision, floor/speed source gains, sneak priority, delayed/failed sensor transactions, actual CPU field attribution, throw/cancel/pickup, hiding, ordinary exit and the field-only rattle. Four audio/sensor tests cover DSP and moving-coordinate validation. The browser integration test also exercises audio, hiding and throwing; intermediate revisions passed locally, but the final full rerun is blocked by Chrome startup before application execution. Software Chrome and emulated touch do not establish real-phone acceptance.
+Nine player unit tests cover replay, normalized motion, wall collision, floor/speed source gains, sneak priority, delayed/failed sensor transactions, actual CPU field attribution, throw/cancel/pickup, hiding, ordinary exit and the field-only rattle. Four audio/sensor tests cover DSP and moving-coordinate validation. The browser integration test also exercises audio, hiding and throwing; the current local checks pass in Chrome 155 / SwiftShader, including initialization interrupted by blur and primary controls fitting 390 × 695 portrait and 844 × 390 landscape viewports. Software Chrome and emulated touch do not establish real-phone acceptance.
 
 The additional GPU comparison drives the same ordinary player implementation on CPU and GPU for 56 ticks / 784 substeps / 2,352 sensor samples. It checks identical player states, exact sensor intervals, all five final acoustic fields and sensor errors against a fixed corpus-wide CPU peak. The original three 1,000-step parity scenes remain required. Local WebGPU/WebGL2 observed zero error; all three physical phone/backend combinations passed the 0.1% criterion. See FULL_SOLVER_OPTIMIZATION.md for timing and report checksums.
 
@@ -49,3 +49,9 @@ Ignored reports under `artifacts/room/`:
 | android-current-controls-20261012.json | Final pass | `d3733442b3a054cb09ea01158e4a38368af5626cb23c5124e42f10c3e6fe9e33` |
 
 All five sessions confirmed cleanup. The final bounded inventory found **35 matching full/room solver jobs, zero active** among the latest 100 RDC results. Saved inventory: `artifacts/sauce/player-room-final-inventory-20261012.json`. Credentials, provider identifiers and raw reports remain outside Git.
+
+## Local replay and review artifacts — 2026-10-14
+
+`npm run test:gameplay` runs the ordinary hash-bound solution through `PlayerSimulation`, `AcousticTicks`, shared moving-ear geometry and the actual CPU reference in two fresh Node processes. It supplies sandbox-scoped G1/G4 evidence, with empty campaign coverage. The room replay includes 91 ticks and 1,274 physical steps; expected current final hash is `28872bfe854447da88cb22ce0037f4b42090fe33178313561e1bf4ab0a4aedc6`. Consult the generated JSON rather than treating this documented value as an assertion. Captures and precise coverage are listed in [AUDIO_GAMEPLAY.md](AUDIO_GAMEPLAY.md).
+
+Post-start layout hides setup controls and uses a separate landscape control column on short viewports. Safe-area padding and 44 px primary targets are locally checked. Initialization cannot resume itself after a blur while graphics load; physical orientation triggers a pause. Current phone pickup, simultaneous pitch adjustment and orientation captures await Sauce reconnection. No phone screenshot or physical lock test was produced this turn.

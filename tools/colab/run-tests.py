@@ -297,6 +297,8 @@ def main():
                 raise RuntimeError(name + " version does not match the checked-in toolchain requirement.")
         require_success(run_command("npm-ci", ["npm", "ci", "--no-audit", "--no-fund"], source, environment,
                                     args.install_timeout, evidence), "Locked dependency installation")
+        require_success(run_command("playwright-ffmpeg", ["npx", "--no-install", "playwright", "install", "ffmpeg"],
+                                    source, environment, args.install_timeout, evidence), "Gameplay capture dependency")
         summary["m0"] = run_suite("M0", source, environment, args, evidence, command_prefix)
         summary["release"] = run_suite("release", source, environment, args, evidence, command_prefix)
         require_success(run_command("final-status", git + ["status", "--porcelain"], source, environment, 20, evidence), "Final status")

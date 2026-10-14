@@ -10,7 +10,9 @@ Build a small, delightful acoustic toy on a proven simulation, then a fair oppon
 
 Critical path:
 
-**Contract definitions → M0 tooling → early solver performance preflight → M1 CPU physics → M2 complete GPU backends and performance → M3 Listening Room → user review → M4 monster → M5 chapters 1–3 → user review → M6 chapters 4–9 → M7 release → optional M8.**
+**Contract definitions → M0 tooling → early solver performance preflight → M1 CPU physics → M2 complete GPU backends and performance → M3 Listening Room/review bundle → M4 monster → M5 chapters 1–3/review bundle → M6 chapters 4–9 → M7 release → optional M8.**
+
+October 14 amendment: continue development with performance failures explicitly retained; further 60 fps optimization is deferred for now. The user authorized continuation across the earlier review stops. Deliver review bundles without inventing review approval. Phone retesting is pending the user’s later Sauce reconnect; local development continues.
 
 The first technical stop conditions are:
 
@@ -191,7 +193,7 @@ Exit: honest parity evidence for each available backend and measured PC/phone fe
 - [ ] M3.6 Make the Listening Room a complete toy on both PC and phone with a normal exit endpoint and a solution replay; implement a hidden, text-audited lab view with a touch-accessible development entry. Run equivalent normalized commands from both input adapters through the ordinary replay path.
 - [ ] M3.7 Play in real desktop browsers, iOS Safari and Android Chrome; inspect portrait/landscape screenshots, listen to captures, test multi-touch, rotation, focus and storage failures, and run verification. Finish the room using touch alone. Record representative PC and phone screen/audio captures under ignored `docs/shots/`; report missing real-device evidence separately from emulation.
 - [ ] M3.8 Deliver the playable PC/phone static build, launch instructions, captures, gate report and a candid assessment against all six section 5 rules. Report touch completeness, real-device evidence and unresolved phone performance limits explicitly. Mark monster-related judgments as not yet demonstrable.
-- [ ] M3.9 **STOP. Wait for the user's go-ahead or notes. Do not begin M4.**
+- [x] M3.9 Continuation authorized by the October 14 instruction; the M3 review bundle and unfinished checks remain required. No human playtest approval is inferred.
 
 Exit: clapping in an empty room is already satisfying, the full toy is playable with PC controls and touch alone, and the review bundle is honest about desktop and phone evidence. Reviewer approval is distinct from automated success.
 
@@ -216,7 +218,7 @@ Exit: a blind acoustic opponent with measured limitations and no privileged trac
 - [ ] M5.5 Freeze generic reckless navigation, the 100-seed corpus and trial durations. Require at least 90 catches in each eligible chapter, with chapter 1 explicitly excluded.
 - [ ] M5.6 Pass solution/no-hunt, frozen, full-state CPU determinism and zero-console-error campaign runs. Run outcome checks on both GPU paths where available, and complete all three chapters with touch alone on the selected phone platforms.
 - [ ] M5.7 Inspect representative PC and portrait/landscape phone screenshots and capture the opening and a decoy encounter. Verify respawn and checkpoint timing; document first-time comprehension evidence separately from bots, including usability with touch controls.
-- [ ] M5.8 Deliver the PC/phone build, replays, evidence and self-review, with missing real-device checks explicit. **STOP for the user's review before M6.**
+- [ ] M5.8 Deliver the PC/phone build, replays, evidence and self-review, with missing real-device checks explicit. Continue under the October 14 authorization while retaining the review bundle and all outstanding checks.
 
 Exit: the complete loop is convincing and fair across three real chapters, with no replay-only privileges.
 
@@ -322,10 +324,14 @@ Use chapters 2–9 for most of the 60–90 minute length; the brief's first-minu
 
 ## 9. Session and handoff procedure
 
-At session start or after a context reset, read SPEC, REQUIREMENTS, PLAN, DECISIONS and PROGRESS. Inspect Git status before edits. Apply the recorded user amendments when they supersede the preserved original brief. Resume the next unchecked task whose prerequisites are met; do not bypass review stops or unresolved contracts.
+At session start or after a context reset, read SPEC, REQUIREMENTS, PLAN, DECISIONS and PROGRESS. Inspect Git status before edits. Apply the recorded user amendments when they supersede the preserved original brief. Resume the next unchecked task whose prerequisites are met; apply the October 14 continuation authorization without bypassing unresolved technical contracts or fabricating human review.
 
 For each task: implement a vertical slice, run relevant checks, record limitations, stage explicit paths and commit. Before a milestone report, run the full applicable verifier from a clean checkout with `npm ci`, record the exact revision and results, then commit the evidence update. Run any required follow-up validation if the report edit changes executable inputs.
 
 At each milestone report state what the player can do, the measured gate results and environment gaps, local capture paths, known issues and next work. Inspect captures rather than merely producing them. Automated replays prove repeatability; only fresh-player testing can support the claims about comprehension and campaign length.
 
 Preserve source provenance in CREDITS. Keep generated media and large test output out of Git under the user's standing agreement. The requested captures remain local under `docs/shots/`, or in explicitly authorized artifact storage. The private GitHub remote is [MichaelAchugwo/standing-wave](https://github.com/MichaelAchugwo/standing-wave). No game hosting destination is configured.
+
+## Current M3 work — 2026-10-14
+
+Total-field reveal cancellation is corrected on both GPU APIs and tested by actual render-target readback. Startup/resume now respects suspension while asynchronous graphics/audio work is pending. Compact portrait/landscape controls and 44 px targets pass local viewport checks. The actual CPU Listening Room replay completes in 91 ticks and matches full-state hashes across fresh processes; G1/G4 now enter the cumulative ledger for this sandbox only. A silent local gameplay capture reaches the normal exit. Full M3 checkboxes remain open for audio quality, complete adapter replay equivalence, recovery and real-phone lifecycle/layout evidence. The expanded phone pickup/pitch/orientation/capture harness is implemented but unexecuted because the local credential cannot be decrypted.

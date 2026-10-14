@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 /** WebDriver clicks may be provider atoms; report their trust separately.
  * Concurrent input requires actual trusted W3C touch events. */
-export async function checkRoom(command, execute, evidence, platform) {
+export async function checkRoom(command, execute, evidence, platform, capture) {
   const snapshot = () => execute(() => window.roomPrototype.snapshot());
   const wait = async (predicate, label) => {
     const deadline = Date.now() + 20000;
@@ -49,7 +49,8 @@ export async function checkRoom(command, execute, evidence, platform) {
         }
       }
       await command('POST', '/actions', { actions: points.map((point, index) => ({ type: 'pointer', id: `room-extra-${index}`, parameters: { pointerType: 'touch' }, actions: [
-        { type: 'pointerMove', duration: 0, origin: 'viewport', ...point }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration }, { type: 'pointerUp', button: 0 },
+        { type: 'pointerMove', duration: 0, origin: 'viewport', ...point }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 100 },
+        ...(controls[index].dx ? [{ type: 'pointerMove', duration, origin: 'viewport', x: point.x + controls[index].dx, y: point.y }] : [{ type: 'pause', duration }]), { type: 'pointerUp', button: 0 },
       ] })) });
     } finally { try { await command('DELETE', '/actions'); } finally { if (context) await command('POST', '/context', { name: context }); } }
   };
@@ -122,10 +123,36 @@ export async function checkRoom(command, execute, evidence, platform) {
   }
   await wait((s) => !s.player.hum && s.player.humGain === 0 && s.player.moveX === 0 && s.player.moveY === 0, 'release');
   evidence.checks.push({ name: 'release-clears-held-controls', passed: true });
+  await click('#interact'); await wait((s) => s.player.carrying && !s.player.stone, 'recover thrown stone');
+  evidence.checks.push({ name: 'touch-pickup', passed: true });
+  const pitchBefore = (await snapshot()).player.pitch;
+  await execute(() => { window.__roomPitch = []; window.__roomPitchTimer = window.setInterval(() => { if (window.__roomPitch.length < 100) window.__roomPitch.push(window.roomPrototype.snapshot()); }, 50); });
+  try { await touchHold([{ selector: '[data-held="hum"]', label: 'Hum' }, { selector: '#pitch', label: 'Deep or sharp', dx: 32 }], 700); }
+  finally { await execute(() => window.clearInterval(window.__roomPitchTimer)); }
+  const pitchObservations = await execute(() => window.__roomPitch); evidence.pitchObservations = pitchObservations;
+  if (!pitchObservations.some((s) => s.player.hum && s.player.pitch > pitchBefore && s.inputEvents.some((e) => e.action === 'pitch' && e.trusted))) throw new Error('Trusted pitch adjustment while humming was not observed.');
+  evidence.checks.push({ name: 'concurrent-hum-pitch', passed: true });
   await click('#pause'); const paused = await wait((s) => !s.active && !s.inFlight, 'pause');
   await sleep(500); if ((await snapshot()).player.step !== paused.player.step) throw new Error('Player advanced while paused.');
   evidence.checks.push({ name: 'coherent-pause', passed: true });
   await wait((s) => s.audio.state === 'suspended', 'audio pause');
+  evidence.layouts = [];
+  const originalOrientation = await command('GET', '/orientation');
+  try {
+    for (const orientation of ['PORTRAIT', 'LANDSCAPE']) {
+      await command('POST', '/orientation', { orientation }); await sleep(750);
+      const layout = await execute(() => {
+        window.scrollTo(0, 0);
+        return { width: window.innerWidth, height: window.innerHeight, scrollWidth: document.documentElement.scrollWidth,
+          controls: [...document.querySelectorAll('.controls button, #pitch')].map((element) => { const r = element.getBoundingClientRect(); return { label: element.getAttribute('aria-label') ?? element.textContent, x: r.x, y: r.y, width: r.width, height: r.height }; }) };
+      });
+      evidence.layouts.push({ orientation, ...layout });
+      if ((orientation === 'LANDSCAPE') !== (layout.width > layout.height)) throw new Error('Requested phone orientation did not reach the web viewport.');
+      if (layout.scrollWidth > layout.width || layout.controls.some((r) => r.width < 44 || r.height < 44 || r.x < 0 || r.y < 0 || r.x + r.width > layout.width + 1 || r.y + r.height > layout.height + 1)) throw new Error('Room controls do not fit the physical viewport.');
+      if (capture) await capture(orientation.toLowerCase());
+    }
+    evidence.checks.push({ name: 'physical-orientation-layout', passed: true });
+  } finally { await command('POST', '/orientation', { orientation: originalOrientation }); }
   await click('#pause'); await wait((s) => s.active && s.player.step > paused.player.step, 'resume');
   evidence.checks.push({ name: 'resume', passed: true });
   await wait((s) => s.audio.state === 'running', 'gesture audio resume');

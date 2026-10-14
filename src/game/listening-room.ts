@@ -3,6 +3,10 @@ import { ACOUSTICS } from '../acoustics/config';
 import { parseMaterialMap } from '../content/schema';
 
 export const roomData = authored;
+export const roomSensors = (p: { x: number; y: number }) => [
+  { x: (p.x - 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize },
+  { x: (p.x + 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, authored.rattle,
+];
 export function listeningRoom() {
   const { width, height, halo } = authored, cells = width * height;
   const materials = new Uint8Array(cells), floors = new Uint8Array(cells), walkable = Array<boolean>(cells).fill(false);

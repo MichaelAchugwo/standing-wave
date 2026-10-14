@@ -258,6 +258,15 @@ test('full benchmark works under nested hosting and exports completed evidence',
   await testInfo.attach('full-benchmark', { body: JSON.stringify(report), contentType: 'application/json' });
 });
 
+test('dark reveal respects total-field cancellation and preserves attribution and decay', async ({ page }, testInfo) => {
+  await page.goto('/nested/standing-wave/bench.html');
+  for (const backend of ['webgpu', 'webgl2']) {
+    const result = await page.evaluate((backend) => (window as unknown as { acousticLab: { checkReveal(backend: string): Promise<{ passed: boolean }> } }).acousticLab.checkReveal(backend), backend);
+    await testInfo.attach(`reveal-${backend}`, { body: JSON.stringify(result), contentType: 'application/json' });
+    expect(result.passed).toBe(true);
+  }
+});
+
 test('room prototype integrates keyboard and concurrent touch without background catch-up', async ({ page }, testInfo) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -267,6 +276,18 @@ test('room prototype integrates keyboard and concurrent touch without background
   await expect(page.locator('#status')).toContainText('Room running');
   const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { player: { x: number; y: number; step: number; hum: boolean; humGain: number; run: boolean; sneak: boolean; pitch: number; carrying: boolean; impacts: number; hiding: boolean }; audio: { state: string; stats?: { nonzero: number; peak: number } }; active: boolean; inFlight: boolean; failure?: string; measuredPeak: number } } }).roomPrototype.snapshot());
   const initial = await state();
+  for (const viewport of [{ width: 390, height: 695 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => scrollTo(0, 0));
+    const layout = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      controls: [...document.querySelectorAll('.controls button, #pitch')].map((element) => { const r = element.getBoundingClientRect(); return { width: r.width, height: r.height, bottom: r.bottom, right: r.right, top: r.top }; }),
+    }));
+    expect(layout.overflow).toBe(false);
+    expect(layout.controls.every((r) => r.width >= 44 && r.height >= 44 && r.top >= 0 && r.bottom <= viewport.height && r.right <= viewport.width)).toBe(true);
+    await page.screenshot({ path: `docs/shots/room-${viewport.width > viewport.height ? 'landscape' : 'portrait'}-20261014.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   expect(initial.audio.state).toBe('running');
   expect(await page.locator('body').innerText()).not.toMatch(/\b(waves?|frequenc(?:y|ies)|Hz|resonances?|diffraction|interference|band[ -]gaps?|decibels?)\b/i);
   await page.keyboard.press('e'); await expect.poll(async () => (await state()).player.hiding).toBe(true);
@@ -319,4 +340,22 @@ test('room prototype integrates keyboard and concurrent touch without background
   await page.screenshot({ path: 'artifacts/room-prototype-phone.png', fullPage: true });
   await testInfo.attach('room-prototype', { body: JSON.stringify(await state()), contentType: 'application/json' });
   await cdp.detach();
+});
+
+test('room initialization cannot reactivate after focus is lost while graphics load', async ({ page }) => {
+  let continueBuild!: () => void, sawBuild!: () => void;
+  const pending = new Promise<void>((resolve) => { continueBuild = resolve; });
+  const requested = new Promise<void>((resolve) => { sawBuild = resolve; });
+  await page.route('**/build-info.json', async (route) => { sawBuild(); await pending; await route.continue(); });
+  await page.goto('/nested/standing-wave/room.html');
+  await page.locator('#backend').selectOption('webgl2');
+  await page.locator('#start').click(); await requested;
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  continueBuild();
+  await expect(page.locator('#pause')).toBeEnabled();
+  await expect(page.locator('#status')).toContainText('Paused');
+  const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { active: boolean; player: { step: number }; audio: { state: string } } } }).roomPrototype.snapshot());
+  await expect.poll(async () => (await state()).audio.state).toBe('suspended');
+  await page.waitForTimeout(200); expect((await state()).player.step).toBe(0); expect((await state()).active).toBe(false);
+  await page.locator('#pause').click(); await expect.poll(async () => (await state()).player.step).toBeGreaterThan(0);
 });

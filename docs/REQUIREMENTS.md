@@ -2,6 +2,14 @@
 
 The original `SPEC.md` remains byte-for-byte intact for provenance. Direct user instructions below override the conflicting original clauses. Read this file with SPEC, PLAN, DECISIONS and PROGRESS when continuing work.
 
+## 2026-10-14 — Continue to completion; defer further performance optimization
+
+The user directed: “keep going till done. if 60fps is not attainable you can stop trying for now.” Continue the complete PC/phone game, including the monster, nine chapters, tests and documentation. The repeated failed full-solver measurements justify setting further 60 fps optimization aside for now. Preserve the physical simulation and the measured failures; do not lower thresholds, mark R3/T2 passed, or claim that impossibility has been proved. This deferral is not permission to cut gameplay or phone functionality.
+
+Treat the instruction to keep going as standing authorization to continue development across the earlier M3/M5 review stops. Still prepare playable milestone builds, captures and candid reviews. Do not invent human playtest feedback or mark incomplete milestones complete merely to advance. The full-release ledger must continue to expose outstanding performance and other evidence requirements.
+
+Real-phone testing on this host currently requires reconnecting Sauce Labs: the saved DPAPI credential cannot be decrypted. The user chose to reconnect later. Continue independent development/local tests and retain pending phone checks explicitly; do not reuse older results as evidence for changed code.
+
 ## 2026-10-11 — Full PC and phone support
 
 The user clarified: “the game is supposed to be both pc and phone, phone must work fully.” They selected “Current midrange phones on Android Chrome and iPhone Safari” as the minimum mobile performance class.

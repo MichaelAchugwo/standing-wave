@@ -167,6 +167,13 @@ try {
 } catch (error) {
   results.push({ id: 'P5', status: 'failed', reason: `CPU physics execution/evidence failed: ${String(error)}` });
 }
+const gameplayPath = `${runDirectory}/gameplay.json`;
+const gameplayExitCode = await run('gameplay', ['run', 'test:gameplay', '--', `--out=${gameplayPath}`]);
+try {
+  const gameplay = JSON.parse(await readFile(gameplayPath, 'utf8')) as { results: GateResult[] };
+  if (gameplayExitCode !== 0 || gameplay.results.length !== 2 || new Set(gameplay.results.map((entry) => entry.id)).size !== 2 || gameplay.results.some((entry) => !['G1', 'G4'].includes(entry.id))) throw new Error('Incomplete gameplay replay evidence.');
+  results.push(...gameplay.results);
+} catch (error) { for (const id of ['G1', 'G4']) results.push({ id, status: 'failed', reason: `Gameplay replay failed: ${String(error)}` }); }
 const acousticBuildExitCode = await run('acoustic-build', ['run', 'acoustic:build']);
 const gpuPath = `${runDirectory}/gpu.json`;
 const gpuExitCode = acousticBuildExitCode === 0 ? await run('gpu', ['run', 'test:gpu', '--', `--out=${gpuPath}`]) : 1;

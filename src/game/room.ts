@@ -8,7 +8,7 @@ import { PlayerSimulation, PLAYER } from './player';
 import type { PlayerCommand } from './player';
 import './room.css';
 import { FieldAudio } from '../audio/output';
-import { listeningRoom, roomData } from './listening-room';
+import { listeningRoom, roomData, roomSensors as earPositions } from './listening-room';
 import { Rattle } from './rattle';
 import { hashJson } from '../core/hash';
 import { parseReplay } from '../core/replay';
@@ -31,6 +31,7 @@ for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
 }
 let solver: WebGlAcoustics | WebGpuAcoustics | undefined, device: GPUDevice | undefined, ticks: AcousticTicks | undefined;
 let active = false, inFlight = false, failure: string | undefined, selected = '', frameId = 0;
+let lifecycleEpoch = 0;
 let nextTickAt = 0;
 function scheduleTick(reset = false) {
   const now = performance.now();
@@ -41,7 +42,6 @@ function scheduleTick(reset = false) {
 let commands: PlayerCommand[] = [], measuredPeak = 0;
 let buildInfo: unknown;
 const audio = new FieldAudio();
-const earPositions = (p: { x: number; y: number }) => [{ x: (p.x - 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, { x: (p.x + 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, roomData.rattle];
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
 let throwPointer: { id: number; x: number; y: number } | undefined;
 const inputLog: { tick: number; sequence: number; command: PlayerCommand }[] = [];
@@ -74,6 +74,7 @@ function draw() {
   document.querySelector('#diagnostics')!.textContent = `${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n96 × 64 authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
 }
 function suspend() {
+  lifecycleEpoch++;
   audio.pause();
   active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = 'Resume'; status.textContent = failure ?? 'Paused. Held controls released.';
 }
@@ -95,6 +96,7 @@ async function frame() {
   finally { inFlight = false; if (active) scheduleTick(); }
 }
 start.addEventListener('click', (event) => { record(event, 'start'); void (async () => {
+  const epoch = ++lifecycleEpoch;
   start.disabled = true; selector.disabled = true; status.textContent = 'Preparing room…';
   try {
     const audioReady = audio.start(player.snapshot().step + 1);
@@ -108,16 +110,20 @@ start.addEventListener('click', (event) => { record(event, 'start'); void (async
     if (adapter) { device = await adapter.requestDevice(); solver = await WebGpuAcoustics.create(device, initial.snapshot(), sensors); selected = 'WebGPU'; }
     else { if (selector.value === 'webgpu') throw new Error('WebGPU adapter unavailable.'); solver = new WebGlAcoustics(field, initial.snapshot(), sensors); selected = 'WebGL2'; }
     await solver.presentOn(field, 960, 640, false, true); ticks = new AcousticTicks(solver, sensors.length);
-    release(); active = true; pause.disabled = false; status.textContent = 'Room running. Headphones recommended.';
+    document.body.dataset.started = 'true';
+    pause.disabled = false;
+    if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
+    release(); active = true; status.textContent = 'Room running. Headphones recommended.';
     scheduleTick(true);
   } catch (error) { await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; status.textContent = String(error); start.disabled = false; selector.disabled = false; }
 })(); });
 pause.addEventListener('click', (event) => { record(event, 'pause');
   if (active) suspend();
   else if (ticks && !failure && !inFlight && document.visibilityState === 'visible') {
+    const epoch = ++lifecycleEpoch;
     pause.disabled = true;
     void audio.start(player.snapshot().step + 1).then(() => {
-      if (document.visibilityState !== 'visible') { suspend(); return; }
+      if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
       ticks!.resume(); release(); active = true; pause.textContent = 'Pause'; status.textContent = 'Room running. Headphones recommended.'; scheduleTick(true);
     }).catch((error: unknown) => { failure = String(error); suspend(); }).finally(() => { pause.disabled = false; });
   }
@@ -128,7 +134,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, (event) => { if (pointers.delete((event as PointerEvent).pointerId)) { record(event, button.dataset.held!); controls(); } });
 }
 document.querySelector('#clap')!.addEventListener('click', (event) => { record(event, 'clap'); if (active) commands.push({ kind: 'clap' }); });
-pitch.addEventListener('input', controls);
+pitch.addEventListener('input', (event) => { record(event, 'pitch'); controls(); });
 document.querySelector('#interact')!.addEventListener('click', (event) => { record(event, 'interact'); if (active) commands.push({ kind: 'interact' }); });
 const throwButton = document.querySelector<HTMLButtonElement>('#throw')!;
 throwButton.addEventListener('pointerdown', (event) => {
@@ -173,8 +179,9 @@ window.addEventListener('keydown', (event) => {
   if (keyActions[event.code]) { event.preventDefault(); keys.add(event.code); controls(); }
 });
 window.addEventListener('keyup', (event) => { if (keys.delete(event.code)) { event.preventDefault(); if (event.code === 'KeyQ' && active) commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); controls(); } });
-window.addEventListener('blur', () => { if (ticks) suspend(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && ticks) suspend(); });
+window.addEventListener('blur', suspend);
+screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });
 window.addEventListener('pagehide', () => { suspend(); });
 Object.assign(window, { roomPrototype: { snapshot: () => ({ player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, failure, selected, measuredPeak, inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();

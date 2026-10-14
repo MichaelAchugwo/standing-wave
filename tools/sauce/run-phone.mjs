@@ -223,7 +223,12 @@ try {
   if (!page?.secureContext || page.origin !== new URL(benchmarkUrl).origin || !page.hasBenchmark || page.visibility !== 'visible') throw new Error('The trusted HTTPS benchmark is not ready, visible, or in a secure context.');
   if (workload === 'room') {
     finalReport.phase = 'checking-room'; finalReport.room = { passed: false };
-    try { await checkRoom(command, execute, finalReport.room, platform); }
+    try { await checkRoom(command, execute, finalReport.room, platform, async (label) => {
+      const path = output.replace(/\.json$/, '') + `-${label}.png`;
+      const bytes = Buffer.from(await command('GET', '/screenshot'), 'base64');
+      await mkdir(dirname(path), { recursive: true }); await writeFile(path, bytes);
+      (finalReport.room.captures ??= []).push({ label, path, sha256: createHash('sha256').update(bytes).digest('hex') });
+    }); }
     finally { finalReport.buildMatches = manifestsMatch(finalReport.room.buildInfo, expected); }
     if (!finalReport.buildMatches) throw new Error('Room build identity mismatch.');
     finalReport.status = 'completed'; exitCode = 0;

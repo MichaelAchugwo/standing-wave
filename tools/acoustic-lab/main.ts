@@ -7,6 +7,7 @@ import type { AcousticBatchTiming } from '../../src/acoustics/gpu/timing';
 import { AcousticTicks } from '../../src/acoustics/tick';
 import { fullKernelSequence } from './kernels';
 import { playerComparison } from './player';
+import { checkReveal } from './reveal-check';
 import './style.css';
 
 export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal = false, offscreen = false, partition = false, regions = false, workgroupRows: 1 | 2 | 4 = 4, scalar = false, compact = false, packed = false, sparse = false, vector = false, lean = false) {
@@ -177,4 +178,4 @@ export async function runFullSolver(options: LabOptions) {
     return lastReport;
   } finally { running = false; document.removeEventListener('visibilitychange', hidden); }
 }
-Object.assign(window, { acousticLab: { parity, runFullSolver }, runPreflight: runFullSolver, preflightReport: () => lastReport });
+Object.assign(window, { acousticLab: { parity, runFullSolver, checkReveal }, runPreflight: runFullSolver, preflightReport: () => lastReport });

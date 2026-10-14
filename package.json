@@ -21,6 +21,7 @@
     "bench:run": "node tools/perf-preflight/run.mjs",
     "verify": "tsx tools/verify.ts",
     "test:physics": "tsx tools/physics/run.ts",
+    "test:gameplay": "tsx tools/gameplay/run.ts",
     "acoustic:build": "node tools/build.mjs --config tools/acoustic-lab/vite.config.ts",
     "room:build": "node tools/build.mjs --config tools/acoustic-lab/room.config.ts",
     "test:gpu": "node tools/acoustic-lab/check.mjs"

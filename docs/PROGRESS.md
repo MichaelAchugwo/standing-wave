@@ -342,3 +342,15 @@ Development validation: lint, typecheck, 117 unit tests and production build pas
 All new phone attempts confirmed cleanup, including the failed audio run. Final bounded inventory found 43 matching full/room jobs, zero active. The local preview serves the updated room at `http://127.0.0.1:4173/room.html`. Evidence and credentials stay outside Git.
 
 M2/M3 remain open. Next work: eliminate audio stalls/underruns with measured latency, review the audible mappings and overlap, exercise physical pickup/aim/cancel/pitch and lock/orientation, inspect updated phone layouts, and profile sensor/upload/readback overhead without changing solver physics. Full-size 60 fps, representative hardware and sustained thermal acceptance remain unresolved. The M3 review checkpoint still precedes monster/campaign development.
+
+## 2026-10-14 — Reveal correctness, lifecycle, layout and CPU room replay
+
+The user authorized continued full development while setting further 60 fps optimization aside for now. REQUIREMENTS records this deferral and continuation through earlier review stops without weakening acceptance or claiming human approval. No physics, gameplay scope or performance threshold was reduced.
+
+Fixed reveal brightness to use total signed pressure before source-class hue. Both GPU shaders pass actual render-target cases for cancellation, positive controls, addition and decay. Fixed asynchronous initialization/resume so suspension invalidates pending work, with a delayed-manifest/blur regression check. Added compact portrait/landscape controls, safe-area padding and primary target/bounds checks; local screenshots were inspected.
+
+Added the ordinary CPU acoustic backend and a two-fresh-process Listening Room replay. It consumes the authored solution through the real player/tick/field/rattle pipeline, completes the exit and matches all relevant state hashes. G1/G4 now report sandbox evidence in cumulative verification; campaign and monster remain unimplemented. A short ordinary-input gameplay recording and screenshots are saved under ignored `docs/shots/`; the recording has no audio.
+
+Local Chrome 155 launches normally again with the sandbox retained. 117 unit tests passed, as did the twelve browser checks before capture; after installing missing Playwright FFmpeg, the targeted exit/capture check passed. The complete clean rerun will be recorded separately. Initial capture configuration/dependency failures remain distinguished from application failures. A lint-only import correction followed the check; final lint/typecheck/replay will be rerun.
+
+Expanded the physical phone helper for pickup, simultaneous hum/pitch and native orientations with screenshots, but testing stopped before allocation: Windows could not decrypt the saved Sauce credential. The user chose to reconnect later. No new phone result, active-session audit or cleanup was invented. M2 performance, M3 audio/complete controls/recovery, monster and campaign remain open; independent development continues.

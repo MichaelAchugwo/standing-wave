@@ -86,7 +86,7 @@ Performance fixtures declare domain, source schedule, sensor count, attribution,
 
 ## Clean-checkout milestone evidence
 
-Commit the completed task with explicit staged paths. In a separate clean checkout, run `npm ci`, then the intended verification command. Preserve the report and browser artifacts locally and commit a concise progress summary naming the exact revision, scope, command, results and unavailable evidence. A full-release check remains unsuccessful during early milestones by design; report that fact alongside any successful scoped result. Do not advance past M3 or M5 without the user's required review.
+Commit the completed task with explicit staged paths. In a separate clean checkout, run `npm ci`, then the intended verification command. Preserve the report and browser artifacts locally and commit a concise progress summary naming the exact revision, scope, command, results and unavailable evidence. A full-release check remains unsuccessful during early milestones by design; report that fact alongside any successful scoped result. The October 14 user instruction authorizes development past M3/M5 review stops; review bundles and honest reporting of missing human evidence are still required.
 
 ## Remote Colab evidence
 
@@ -143,3 +143,11 @@ The subsequent development revision passes lint, typecheck, 109 unit tests and t
 `/room.html` is a small authored prototype, separate from the full-size benchmark. Its local browser test covers nested hosting, keyboard/mouse, concurrent emulated touch, cancellation and pause/resume. Physical input checks require actual trusted simultaneous touch plus movement/hum and separately inspect click trust. Initial iPhone automation failures are retained; native accessibility targeting corrected the driver's coordinate errors. Exact attempts and checksums are in [ROOM_PROTOTYPE.md](ROOM_PROTOTYPE.md). No phone lock, orientation, audio or full-game gate is promoted by these checks.
 
 Latest full-size results still fail the combined >=60 batches/s and p95 <=16.7 ms target. Vector packing experiments are opt-in and slower in Android comparisons. Raw reports remain ignored and independently fingerprinted; clean evidence above does not apply retroactively to dirty-tree development runs.
+
+## October 14 local verification additions
+
+`npm run test:gameplay` now generates actual CPU sandbox G1/G4 evidence from two fresh processes. It checks ordinary completion, every recorded command consumed, fourteen acoustic steps per tick, three substep sensors, positive finite field response and matching full-state hashes. The cumulative verifier imports an exact unique G1/G4 inventory. Campaign coverage is empty by design and cannot satisfy later chapter coverage. No monster/bot gate is implemented by this runner.
+
+Browser coverage adds GPU total-pressure reveal readback, a delayed-initialization/blur race, portrait/landscape primary control bounds and a recorded ordinary exit. Recording requires `npx playwright install ffmpeg`; the Colab runner now installs it in its disposable environment, but that updated remote workflow is not yet exercised. Initial capture setup failures (invalid Playwright option placement, then missing FFmpeg) are infrastructure failures; the corrected targeted test passed. A video with no audio track is not sound-quality evidence. Final clean cumulative results follow below when available.
+
+The new Sauce pickup/pitch/orientation checks remain unexecuted because the saved credential cannot be decrypted. The user elected to reconnect later. Keep T1/T2 and phone lifecycle/quality gaps explicit; do not promote historical phone results to the changed build.
