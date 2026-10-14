@@ -14,7 +14,7 @@ root.innerHTML = `<main class="threshold">
     <p class="chapter" id="chapter"></p><h1 id="title"></h1>
     <p class="tagline" id="tagline"></p><p class="introduction" id="introduction"></p>
     <div class="entry"><button id="check" type="button"></button>
-      <p id="status" role="status" aria-live="polite"></p><p id="help"></p>
+      <p id="status" role="status" aria-live="polite"></p><p id="help"></p><a id="begin" href="./room.html?chapter=1" hidden></a>
     </div>
   </section>
   <footer><span id="footer"></span><span id="development"></span></footer>
@@ -31,6 +31,7 @@ for (const key of ['eyebrow', 'chapter', 'title', 'tagline', 'introduction', 'fo
   label(key, strings[key]);
 }
 const button = label('check', strings.check) as HTMLButtonElement;
+const begin = label('begin', strings.begin) as HTMLAnchorElement;
 const requested = new URLSearchParams(location.search).get('backend');
 const backend: BackendPreference = requested === 'webgpu' || requested === 'webgl2' || requested === 'none' ? requested : 'auto';
 
@@ -45,6 +46,8 @@ async function check(): Promise<void> {
     const selected = report.attempts.find((attempt) => attempt.backend === report.backend && attempt.available);
     label('status', report.available ? (selected?.software === true ? strings.software : strings.ready) : strings.unsupported);
     label('help', report.available ? strings.readyHelp : strings.unsupportedHelp);
+    begin.hidden = !report.available;
+    begin.href = `./room.html?chapter=1${backend === 'webgl2' || backend === 'webgpu' ? '&backend=' + backend : ''}`;
     document.documentElement.dataset.state = report.available ? 'ready' : 'unsupported';
   } catch {
     label('status', strings.unsupported);

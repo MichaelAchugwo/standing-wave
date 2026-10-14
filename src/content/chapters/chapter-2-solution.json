@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "levelId": "chapter-2",
+  "levelHash": "1488eea9ea884f34e6c2929b45ee690a9c0825e1027dd197247f072a848b2ea9",
+  "seed": 1,
+  "durationTicks": 889,
+  "commands": [
+    {
+      "tick": 0,
+      "sequence": 0,
+      "command": {
+        "kind": "clap"
+      }
+    },
+    {
+      "tick": 80,
+      "sequence": 0,
+      "command": {
+        "kind": "sneak",
+        "held": true
+      }
+    },
+    {
+      "tick": 80,
+      "sequence": 1,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "tick": 311,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 888,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 888,
+      "sequence": 1,
+      "command": {
+        "kind": "interact"
+      }
+    }
+  ]
+}

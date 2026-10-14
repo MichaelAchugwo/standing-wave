@@ -12,7 +12,7 @@ The **full physical solver** and moving-player/ear comparison pass on both real 
 
 ## Project documents
 
-The [listener test encounter](docs/ENCOUNTER.md) is now playable at `/room.html?encounter=1`: it listens, moves, makes field-generated sounds, catches noisy contact and respawns. Both prototype rooms have deterministic solution replays. Local checks pass 136 unit tests and 17 browser cases; one WebGPU software-presentation case is explicitly skipped after reproducing its native error in the quiet room. Perception qualification, chapters and real-phone acceptance remain unfinished. See [monster evidence and gaps](docs/MONSTER.md).
+The [authored opening](docs/CAMPAIGN.md) now starts from the title screen: Arrival leads to Behind the bars, with a physical safe alcove and a shared-space route. Both chapters and both earlier prototypes have deterministic ordinary-input solutions. The [listener test encounter](docs/ENCOUNTER.md) remains at `/room.html?encounter=1`. Perception qualification, later chapters, full campaign fairness and real-phone acceptance remain unfinished. The Windows software WebGPU presentation limitation is retained separately from numerical parity.
 
 - [Specification](docs/SPEC.md): the original brief, preserved verbatim.
 - [Implementation plan](docs/PLAN.md): milestone tasks, architecture, acceptance gates and review checkpoints.
@@ -29,6 +29,7 @@ The [listener test encounter](docs/ENCOUNTER.md) is now playable at `/room.html?
 - [Audio and gameplay](docs/AUDIO_GAMEPLAY.md): moving ears, DSP, input/exit evidence, audio failures and remaining coverage.
 - [Monster development](docs/MONSTER.md): isolated acoustic hearing/behavior, fairness contract, physical diagnostics and integration gaps.
 - [Playable encounter](docs/ENCOUNTER.md): ordinary gameplay, integrated checkpoint/replay evidence, respawn and current limitations.
+- [Campaign opening](docs/CAMPAIGN.md): authored maps, normal progression, input replays and remaining chapter/platform work.
 - [Physics reference](docs/PHYSICS.md): update order, materials, absorbing halo, conservation and measurement definitions.
 - [Solver optimization](docs/SOLVER_OPTIMIZATION.md): preserving the physical update while investigating layout and pass cost on both phones.
 - [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.
@@ -42,7 +43,7 @@ npm ci
 npm run dev
 ```
 
-Open the loopback URL printed by Vite. The current screen checks this device; it does not start a game. `?backend=webgpu`, `?backend=webgl2` and `?backend=none` force diagnostic paths. Ordinary browsing uses automatic selection.
+Open the loopback URL printed by Vite, then choose **Enter the monastery**. `?backend=webgpu`, `?backend=webgl2` and `?backend=none` force diagnostic paths; an available selected graphics backend follows the campaign link. Ordinary browsing uses automatic selection. On this Windows VPS use WebGL2 for canvas presentation. Run `npm run build` and `npm run preview` for gameplay with its required build manifest.
 
 ```sh
 npm run verify -- --milestone=M0

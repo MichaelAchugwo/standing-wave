@@ -4,6 +4,7 @@
 <p class="intro">Clap to see. Leave a sound behind. Find the way out. Headphones recommended. <a id="room-link" href="./room.html?encounter=1">Try the listener room</a></p>
 <div class="toolbar"><label>Graphics <select id="backend"><option value="auto">Automatic</option><option value="webgl2">WebGL2</option><option value="webgpu">WebGPU</option></select></label><button id="start">Enter room</button><button id="pause" disabled>Pause</button><button id="restart" disabled>Restart</button></div>
 <p id="status" role="status">Ready.</p>
+<a id="next-hall" hidden></a><p id="story"></p>
 <p id="inventory" role="status">Stone carried</p><div id="rattle" aria-label="Nearby rattle" hidden><span id="needle"></span></div>
 <div class="play-area"><div id="stage"><canvas id="field" aria-label="The room"></canvas><canvas id="surfaces" aria-hidden="true"></canvas><canvas id="actors" aria-label="Player and carried things"></canvas></div>
 <div class="controls" aria-label="Room controls">

@@ -1,5 +1,7 @@
 # Credits and provenance
 
+Arrival and Behind the bars use original authored per-cell geometry/material/floor maps and original short inscription text. No external level, visual or audio asset was used for the opening halls.
+
 All current visual elements are original procedural CSS, Canvas/GPU drawing and an original hand-authored SVG. The current build uses local system fonts and no downloaded imagery, audio, remote fonts or runtime libraries. Room audio is original synthesis: the simulated stereo ear pressure modulates a carrier in the AudioWorklet, with separate short synthesized feedback for the player's own clap and footsteps. No recorded sound asset is used.
 
 The seeded RNG implements xoshiro128** 1.1, based on the public-domain reference by David Blackman and Sebastiano Vigna: https://prng.di.unimi.it/xoshiro128starstar.c . The TypeScript implementation is checked against the reference sequence. The repository uses its own deterministic seed mixer, recorded in the implementation.
