@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "levelId": "bell-room",
+  "levelHash": "af23d781d8032a809e7134f297d72825e281882d39f8bff910bb611a56d5dcb0",
+  "seed": 1,
+  "durationTicks": 480,
+  "commands": [
+    {
+      "tick": 0,
+      "sequence": 0,
+      "command": {
+        "kind": "hum",
+        "held": true,
+        "pitch": 0.04
+      }
+    },
+    {
+      "tick": 360,
+      "sequence": 0,
+      "command": {
+        "kind": "hum",
+        "held": false,
+        "pitch": 0.04
+      }
+    },
+    {
+      "tick": 360,
+      "sequence": 1,
+      "command": {
+        "kind": "move",
+        "x": -1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 410,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 410,
+      "sequence": 1,
+      "command": {
+        "kind": "interact"
+      }
+    }
+  ]
+}

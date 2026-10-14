@@ -8,18 +8,22 @@ import { MonsterBody, type MonsterBodySnapshot, type MonsterDefinition } from '.
 import { MONSTER_BODY } from '../world/encounter';
 import { PLAYER } from './player';
 import { GlassMechanisms, type GlassDefinition, type GlassSnapshot } from '../world/glass';
+import { SoundDoors, type SoundDoorDefinition, type SoundDoorSnapshot } from '../world/sound-doors';
+import { mechanismMap } from '../world/room-tick';
 
 /** In-memory coherent world snapshots. Version 2 adds the complete current
  * monster body/listener/voice/route state. Version 3 binds glass exposure and
- * opened geometry to every actor and the complete acoustic state. */
+ * opened geometry to every actor and the complete acoustic state. Version 4
+ * adds latched doors and their live cavity energy meters. */
 export interface RoomCheckpoint {
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   levelHash: string;
   acoustic: AcousticSnapshot;
   player: PlayerState;
   rattleEnergy: number;
   monster?: MonsterBodySnapshot;
   glass?: GlassSnapshot;
+  doors?: SoundDoorSnapshot;
 }
 export interface CheckpointLevel {
   hash: string;
@@ -29,19 +33,22 @@ export interface CheckpointLevel {
   room: PlayerRoom;
   monster?: MonsterDefinition;
   glass?: readonly GlassDefinition[];
+  doors?: readonly SoundDoorDefinition[];
 }
 
 /** Validate the whole transaction before exposing any restored world object.
  * Returned objects own their buffers; the retained checkpoint is never mutated. */
 export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: CheckpointLevel) {
-  if (![1, 2, 3].includes(checkpoint.version) || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
-  if ((checkpoint.version !== 3 && (checkpoint.version === 2) !== !!level.monster) || !!checkpoint.monster !== !!level.monster) throw new Error('Checkpoint encounter type differs from the level.');
-  if ((checkpoint.version === 3) !== !!level.glass?.length || !!checkpoint.glass !== !!level.glass?.length) throw new Error('Checkpoint mechanisms differ from the level.');
+  if (![1, 2, 3, 4].includes(checkpoint.version) || !/^[0-9a-f]{64}$/.test(checkpoint.levelHash) || checkpoint.levelHash !== level.hash) throw new Error('Checkpoint belongs to different level content.');
+  if ((checkpoint.version < 3 && (checkpoint.version === 2) !== !!level.monster) || !!checkpoint.monster !== !!level.monster) throw new Error('Checkpoint encounter type differs from the level.');
+  if ((checkpoint.version === 4) !== !!level.doors?.length || !!checkpoint.doors !== !!level.doors?.length
+    || (checkpoint.version < 4 && (checkpoint.version === 3) !== !!level.glass?.length) || !!checkpoint.glass !== !!level.glass?.length) throw new Error('Checkpoint mechanisms differ from the level.');
   const config = checkpoint.acoustic.config;
   if (config.width !== level.config.width || config.height !== level.config.height || config.components !== level.config.components || (config.halo ?? 0) !== (level.config.halo ?? 0)
     || level.map.width !== config.width || level.map.height !== config.height) throw new Error('Checkpoint physical configuration differs from the level.');
   const glass = level.glass?.length ? GlassMechanisms.restore(checkpoint.glass, level.glass, level.map, config.halo ?? 0, checkpoint.acoustic.step) : undefined;
-  const map = glass?.collisionMap() ?? parseMaterialMap(level.map);
+  const doors = level.doors?.length ? SoundDoors.restore(checkpoint.doors, level.doors, level.map, config.halo ?? 0, checkpoint.acoustic.step) : undefined;
+  const map = mechanismMap(glass, doors) ?? parseMaterialMap(level.map);
   if (checkpoint.acoustic.materials.length !== map.materials.length || checkpoint.acoustic.materials.some((id, i) => id !== map.materials[i])) throw new Error('Checkpoint collision and acoustic geometry disagree.');
   const cpu = CpuAcoustics.restore(checkpoint.acoustic);
   const player = PlayerSimulation.restore(checkpoint.player, map, level.floors, level.room);
@@ -53,5 +60,5 @@ export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: Checkpo
     const p = player.snapshot(), m = monster.snapshot().state.pose;
     if (Math.hypot(p.x - m.x, p.y - m.y) < PLAYER.radius + MONSTER_BODY.radius - 1e-9) throw new Error('Checkpoint actors overlap.');
   }
-  return { acoustic: cpu.snapshot(), player, rattle, monster, glass, map };
+  return { acoustic: cpu.snapshot(), player, rattle, monster, glass, doors, map };
 }

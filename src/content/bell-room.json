@@ -1,0 +1,13 @@
+{
+  "id": "bell-room",
+  "width": 88,
+  "height": 64,
+  "halo": 8,
+  "spawn": { "x": 2.9296875, "y": 2.3828125 },
+  "exit": { "x": 1.4453125, "y": 2.3828125, "radius": 0.3 },
+  "rattle": { "x": 69, "y": 30 },
+  "cavity": { "left": 40, "right": 71, "top": 20, "bottom": 41, "mouthY": 30 },
+  "divider": { "left": 24, "right": 26 },
+  "door": { "id": "bell-door", "top": 25, "bottom": 36, "thresholdRms": 0.0035, "averagingSteps": 168, "requiredSteps": 168 },
+  "worldSources": []
+}

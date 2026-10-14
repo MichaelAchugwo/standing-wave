@@ -20,6 +20,8 @@ Presentation preferences: [comfort and sound settings](SETTINGS.md) now persist 
 
 Mechanisms: [pressure-driven glass and live barrier geometry](GLASS.md) preserve the active field across CPU/GPU material edits. The quiet room and listener encounter now use a shared actor/mechanism tick, an authored upper window, surface redraw and version-3 world checkpoints. Ordinary CPU routes distinguish sustained humming from the matched no-hum control, and existing exit solutions still complete. Browser/GPU evidence is recorded with its exact scope in GLASS. Campaign glass, bells, doors and additional chapters remain unfinished.
 
+Bell development: the separate [Bell Room](BELLS.md) adds a passive externally driven cavity and a total-pressure-operated latched door. The ordinary CPU solution opens/crosses/exits; silent and detuned controls remain blocked, and version-4 restoration reproduces all samples/state. Door/glass geometry composition preserves both openings. This prototype does not finish chapter 7, the placeable hand bell, or the remaining campaign. Current validation and prior failed placements are recorded in BELLS.
+
 The first technical stop conditions are:
 
 1. Before freezing the M1 state layout, measure the proposed maximum-grid bare solver with one and three source components on both GPU paths. Separate SwiftShader diagnostics, Colab hardware coverage, and representative PC/phone measurements. Investigate an over-budget bare solver immediately; a missing target leaves feasibility unresolved. See [PERFORMANCE_PREFLIGHT.md](PERFORMANCE_PREFLIGHT.md).
