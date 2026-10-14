@@ -1,6 +1,6 @@
 # Authored opening halls
 
-Development after `242aeb1`, extended after `ee3857c`, 2026-10-14. The title screen has **Enter the monastery**, leading to `/room.html?chapter=1`. Ordinary exits link chapters 1, 2 and now [3: Fallen stones](DECOYS.md), with the selected graphics backend. These are playable opening drafts, not completed M5 acceptance or the finished nine-chapter campaign. The dated two-chapter evidence below remains tied to its original build; current three-chapter/contact evidence is in DECOYS.md and VERIFICATION.md.
+Development after `242aeb1`, extended after `ee3857c` and `d11c997`, 2026-10-14. The title screen has **Enter the monastery**, leading to `/room.html?chapter=1`. Ordinary exits link chapters 1, 2 and now [3: Fallen stones](DECOYS.md), with the selected graphics backend. These are playable opening drafts, not completed M5 acceptance or the finished nine-chapter campaign. The dated two-chapter evidence below remains tied to its original build. [BOT_TESTING.md](BOT_TESTING.md) records the later Chapter 2 route revision, danger measurements and fairness challenges; DECOYS.md records the preceding three-chapter/contact evidence.
 
 ## Content and physical rules
 
@@ -10,7 +10,7 @@ Both levels contain explicit per-cell material, walkability and floor maps in `s
 
 The second hall's bars are solid rods separated by two-cell air gaps: sound travels through the field, while the 0.36 m player body cannot fit through the 0.15625 m openings. A ten-cell passage out of the alcove admits the player but excludes the 0.84 m monster. A clearance-aware reachability test proves that the monster cannot enter the starting alcove and both actors can reach the later exit area. A separate real CPU clap test makes the creature listen through the bars. There is no scripted alert or player-position hint.
 
-Physical moss linings absorb reverberation; the lower quiet route uses the existing moss material and floor gain. These are authored materials, with no detector threshold or source component change. Reachability does not establish sufficient danger: the chapter still needs the 100-seed reckless corpus and frozen/checkpoint coverage.
+Physical moss linings absorb reverberation; the lower quiet route uses the existing moss material and floor gain. These are authored materials, with no detector threshold or source component change. The later Chapter 2 revision turns this route through a narrower shared hall to an upper exit, leaving room to sneak along its right side. A physical wall guides the turn for touch controls. The original quick lower bypass failed all 100 reckless trials; measured results and the replacement route's checks are in BOT_TESTING.md. Reachability and a passing ordinary solution alone do not establish sufficient danger or full fairness coverage.
 
 The entry is the current restart checkpoint, using the existing complete field/player/monster restore. Continuing creates a new document and requires the normal Enter room gesture for audio. Persistent progression, later checkpoints and the eventual Listening Room unlock are not implemented. The third exit explicitly says that the next stairs are unfinished; it does not pretend to complete the game or link to a missing chapter.
 

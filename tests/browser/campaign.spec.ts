@@ -57,10 +57,16 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await expect.poll(async () => (await state()).player.y, { timeout: 20000, intervals: [20] }).toBeGreaterThan(5.02);
   await release();
   await hold('right');
-  await expect.poll(async () => (await state()).player.x, { timeout: 25000, intervals: [20] }).toBeGreaterThan(8.25);
+  await expect.poll(async () => (await state()).player.x, { timeout: 25000, intervals: [20] }).toBeGreaterThan(5.05);
+  await release();
+  await hold('up');
+  await expect.poll(async () => (await state()).player.y, { timeout: 25000, intervals: [20] }).toBeLessThan(1.30);
+  await release();
+  await hold('left');
+  await expect.poll(async () => (await state()).player.x, { intervals: [20] }).toBeLessThan(4.65);
   await release();
   const atExit = (await state()).player;
-  expect(Math.hypot(atExit.x - 8.4765625, atExit.y - 5.0390625)).toBeLessThanOrEqual(0.45);
+  expect(Math.hypot(atExit.x - 4.4140625, atExit.y - 1.2890625)).toBeLessThanOrEqual(0.45);
   await activate('#interact');
   await expect.poll(async () => (await state()).player.completed).toBe(true);
   const completed = await state(); expect(completed.catches).toBe(0); expect(completed.failure).toBeUndefined();

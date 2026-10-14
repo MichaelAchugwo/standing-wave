@@ -2,6 +2,8 @@
 
 Development after `ee3857c`, 2026-10-14. Chapter 3, **Fallen stones**, follows Behind the bars through the ordinary exit link. It is an authored decoy draft, not completed M5/campaign acceptance. Physics, hearing thresholds and the three-class acoustic field are unchanged.
 
+The measurements below describe that revision. Later [danger/fairness work](BOT_TESTING.md) revises Chapter 2's route and rechecks progression. Chapter 3's content and successful solution are unchanged; use the later record for current Chapter 2 hashes and catch measurements.
+
 ## Why body contact was needed
 
 The first open-room experiment showed a real flaw: with or without a stone, the player could walk straight through the creature. Hearing responded to the impact, but there was no physical reason to leave the corridor. Actor separation now belongs to the world transaction. At each of the original 840 Hz substeps, the monster's proposed x/y motion clamps against the player's current circle and static geometry; the player then slides against the accepted monster circle and geometry. No body pushes or teleports the other. Both actors' actual paths produce their sources and ear positions for that same substep.
