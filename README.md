@@ -4,7 +4,7 @@ A browser stealth game where sound briefly reveals a dark, drowned monastery—a
 
 ## Status
 
-Three opening chapters are playable, with a blind listening creature, physical stone distractions and field-derived stereo audio. The Listening Room also exposes all seven input groups, throwing/pickup, hiding and a pressure-driven rattle. The revised second hall preserves a quiet route while making reckless noise dangerous. Current development checks pass 147 unit tests, 19 browser tests (one known software WebGPU canvas skip), and matching ordinary-input CPU replays for all five exposed levels. [Danger/fairness diagnostics](docs/BOT_TESTING.md) retain the original failed hall, fixed bot policy and current evidence. Real-phone validation of these changes remains pending.
+Three opening chapters are playable, with a blind listening creature, physical stone distractions and field-derived stereo audio. The Listening Room also exposes all seven input groups, throwing/pickup, hiding, a pressure-driven rattle and a physical dripping pipe. Current development checks pass 152 unit tests, 19 browser tests (one known software WebGPU canvas skip) and both local numerical GPU suites. [Ambient development](docs/AMBIENT.md) covers repeating sources, exact restored timing and the contact-rounding correction. [Danger/fairness diagnostics](docs/BOT_TESTING.md) retain the original failed hall, fixed bot policy and dated evidence. Real-phone validation of these changes remains pending.
 
 The CPU reference previously passed all six physics gates from a clean M1 checkout. The latest clean cumulative ledger remains the earlier 117-unit/13-browser/18-gate result, separate from subsequent development checks; M3 and release acceptance remain incomplete. Perception qualification, audio polish, full lifecycle/fairness coverage and chapters 4–9 still need work. Further 60 fps optimization is deferred under the October 14 user instruction; failed performance gates remain visible. Full PC and phone gameplay is required; current midrange Android Chrome and iPhone Safari are the mobile baseline.
 
@@ -34,6 +34,7 @@ The [authored opening](docs/CAMPAIGN.md) starts from the title screen: Arrival l
 - [Campaign opening](docs/CAMPAIGN.md): authored maps, normal progression, input replays and remaining chapter/platform work.
 - [Decoy chapter](docs/DECOYS.md): physical actor contact, the stone/no-throw comparison and full CPU/GPU encounter checks.
 - [Danger and fairness diagnostics](docs/BOT_TESTING.md): fixed reckless seeds, silent-player challenges, the revised shared hall and retained failures.
+- [Physical ambience](docs/AMBIENT.md): authored drips, provisional machinery, phase restoration and numerical/browser evidence.
 - [Physics reference](docs/PHYSICS.md): update order, materials, absorbing halo, conservation and measurement definitions.
 - [Solver optimization](docs/SOLVER_OPTIMIZATION.md): preserving the physical update while investigating layout and pass cost on both phones.
 - [Real device testing](docs/REAL_DEVICE_TESTING.md): Android/iPhone testing routes, free cloud trials, secure origins and remaining coverage.

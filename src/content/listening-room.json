@@ -6,6 +6,7 @@
   "spawn": { "x": 1.5, "y": 2.5 },
   "exit": { "x": 6.3, "y": 2.5, "radius": 0.45 },
   "rattle": { "x": 76, "y": 32 },
+  "worldSources": [{ "id": "dripping-pipe", "kind": "drip", "cell": 1564, "firstStep": 0, "periodSteps": 1260, "durationSteps": 126, "frequency": 24, "amplitude": 0.012 }],
   "walls": [[53, 8, 3, 17], [53, 37, 3, 19], [70, 20, 15, 1], [70, 43, 15, 1], [84, 20, 1, 24], [70, 20, 1, 9], [70, 36, 1, 8]],
   "floors": [[9, 9, 26, 46, 2], [16, 28, 9, 10, 3], [67, 9, 20, 46, 5]]
 }

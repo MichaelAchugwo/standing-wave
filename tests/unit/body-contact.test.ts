@@ -1,6 +1,19 @@
 import { expect, it } from 'vitest';
 import { circleAxis } from '../../src/world/collision';
 
+it('does not deepen checkpoint-tolerated overlap and still permits retreat', () => {
+  const other = { x: 1, y: 1, radius: 0.42 };
+  for (const axis of ['x', 'y'] as const) for (const side of [-1, 1]) {
+    for (const offset of [0, 0.3, 0.5999]) {
+      const cross = axis === 'x' ? 'y' : 'x';
+      const reach = 0.6 - 5e-10;
+      const p = { ...other, [axis]: 1 + side * Math.sqrt(reach * reach - offset * offset), [cross]: 1 + offset };
+      expect(circleAxis(p, -side * 0.01, axis, 0.18, other)).toBe(p[axis]);
+      expect(circleAxis(p, side * 0.01, axis, 0.18, other)).toBe(p[axis] + side * 0.01);
+    }
+  }
+});
+
 it('clamps attempted crossings at contact and allows tangential sliding and retreat', () => {
   const other = { x: 1, y: 0, radius: 0.42 }, p = { x: 0, y: 0 };
   p.x = circleAxis(p, 3, 'x', 0.18, other);

@@ -1,6 +1,7 @@
 import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
 import { CpuAcousticBackend } from '../../src/acoustics/cpu/backend';
 import { AcousticTicks } from '../../src/acoustics/tick';
+import { AmbientBackend } from '../../src/world/ambient';
 import { PlayerSimulation } from '../../src/game/player';
 import { Rattle } from '../../src/game/rattle';
 import { listeningRoom, roomData as quietData, roomSensors as quietEars } from '../../src/game/listening-room';
@@ -23,12 +24,12 @@ const content = chapter?.content ?? roomData, ears = chapter?.sensors ?? quietEa
 const solution = chapter ? JSON.parse(await readFile(`src/content/chapters/chapter-${chapter.level.chapter}-solution.json`, 'utf8')) as unknown : encounter ? encounterSolution : quietSolution;
 const replay = parseReplay(solution);
 assertReplayMatchesLevel(replay, roomData.id, await hashJson(content));
-const { width, height, halo, materials, floors, map } = chapter ?? (encounter ? encounterRoom() : listeningRoom());
+const { width, height, halo, materials, floors, map, ambient } = chapter ?? (encounter ? encounterRoom() : listeningRoom());
 const solver = new CpuAcoustics({ width, height, halo, components: 3, debug: false }, materials);
 const player = new PlayerSimulation(map, roomData.spawn, floors, { carriedStone: chapter?.carriedStone ?? true, exit: roomData.exit });
 const definition = chapter?.monster ?? (encounter ? encounterData.monster : undefined);
 const monster = definition ? new MonsterBody(map, definition) : undefined;
-const ticks = new AcousticTicks(new CpuAcousticBackend(solver, [...ears(player.snapshot()), ...(monster?.ears() ?? [])]), monster ? 5 : 3), rattle = new Rattle();
+const ticks = new AcousticTicks(new AmbientBackend(new CpuAcousticBackend(solver, [...ears(player.snapshot()), ...(monster?.ears() ?? [])]), ambient), monster ? 5 : 3), rattle = new Rattle();
 let commandCursor = 0, samples = 0, sensorPeak = 0, huntEntries = 0, catches = 0, wasHunting = false;
 for (let tick = 0; tick < replay.durationTicks; tick++) {
   const inputs = [];

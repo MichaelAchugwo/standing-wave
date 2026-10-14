@@ -11,6 +11,7 @@ import { monsterComparison } from './monster';
 import { encounterComparison } from './encounter';
 import { checkReveal } from './reveal-check';
 import './style.css';
+import { AmbientBackend, AmbientSources } from '../../src/world/ambient';
 
 export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal = false, offscreen = false, partition = false, regions = false, workgroupRows: 1 | 2 | 4 = 4, scalar = false, compact = false, packed = false, sparse = false, vector = false, lean = false) {
   const adapter = backend === 'webgpu' ? await navigator.gpu?.requestAdapter() : undefined;
@@ -31,6 +32,10 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
       const ids = new Uint8Array(config.width * config.height);
       if (variant === 'materials-halo') for (let y = 6; y < 26; y++) for (let x = 18; x < 36; x++) ids[y * config.width + x] = 1 + Math.floor((x - 18) / 3);
       const cpu = new CpuAcoustics(config, ids);
+      const ambient = new AmbientSources([
+        { id: 'drip', kind: 'drip', cell: 10 * config.width + 10, firstStep: 17, periodSteps: 280, durationSteps: 70, frequency: 24, amplitude: 0.003 },
+        { id: 'machine', kind: 'machine', cell: 11 * config.width + 10, firstStep: 0, amplitude: 0.003, seed: 1234 },
+      ], { ...config, materials: ids });
       let seed = 0x2795bced;
       const random = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 0x1_0000_0000 - 0.5; };
       const pressure = Float32Array.from(cpu.state.p, () => 0.04 * random()); pressure[10 * config.width + 10] = 1;
@@ -54,10 +59,10 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
               { cell: sourceCell, component: t % 3, value: Math.fround(0.002 * Math.cos(t * 0.17)) },
               ...(t % 17 < 10 ? [{ cell: config.width + 1, component: 2, value: Math.fround(0.001 * Math.sin(t * 0.07)) }] : []),
             ];
-            steps.push(sources); cpu.advance(sources);
+            steps.push(sources); cpu.advance([...sources, ...ambient.at(t)]);
             for (const sensor of sensors) { expected.push(cpu.sample(sensor.x, sensor.y)); for (let c = 0; c < 3; c++) expectedAttribution.push(cpu.sample(sensor.x, sensor.y, c)); }
           }
-          const block = await gpu.advance(steps);
+          const block = await new AmbientBackend(gpu, ambient).advance(steps);
           if (block.attribution?.components !== 3 || block.attribution.pressure.length !== expectedAttribution.length) throw new Error('Missing physical attribution samples.');
           block.attribution.pressure.forEach((value, i) => { attributionError = Math.max(attributionError, Math.abs(value - expectedAttribution[i]!)); });
           if (!gpu.lastTiming || Object.values(gpu.lastTiming).some((value) => value !== null && (!Number.isFinite(value) || value < 0))) throw new Error('Invalid host batch timing.');
@@ -79,7 +84,7 @@ export async function parity(backend: 'webgpu' | 'webgl2' = 'webgpu', temporal =
             }
           }
         }
-        scenes.push({ variant, steps: cpu.stepIndex, cpuReferencePeak: 1, maxRelativeError: maxError, sensorMaxRelativeError: sensorError, attributionMaxRelativeError: attributionError,
+        scenes.push({ variant, worldSources: ['drip', 'machine'], steps: cpu.stepIndex, cpuReferencePeak: 1, maxRelativeError: maxError, sensorMaxRelativeError: sensorError, attributionMaxRelativeError: attributionError,
           location, samples, durationMs: performance.now() - started, passed: maxError <= 0.001 && sensorError <= 0.001 && attributionError <= 0.001 });
       } finally { gpu.destroy(); }
     }

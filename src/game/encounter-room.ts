@@ -1,6 +1,7 @@
 import authored from '../content/encounter-room.json';
 import { listeningRoom } from './listening-room';
 import { parseMaterialMap } from '../content/schema';
+import { AmbientSources } from '../world/ambient';
 
 /** Physical moss linings, authored as data. Closed, perfectly rigid toy walls
  * retain repeated impulses indefinitely; this room includes passive absorption. */
@@ -14,5 +15,5 @@ export function encounterRoom() {
       if (room.materials[cell] !== 1) { room.materials[cell] = material; room.floors[cell] = material; }
     }
   }
-  return { ...room, map: parseMaterialMap({ ...room.map, materials: [...room.materials] }) };
+  return { ...room, ambient: new AmbientSources(authored.worldSources, room), map: parseMaterialMap({ ...room.map, materials: [...room.materials] }) };
 }

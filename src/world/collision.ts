@@ -10,8 +10,10 @@ export function circleAxis(position: { x: number; y: number }, delta: number, ax
   const cross = axis === 'x' ? 'y' : 'x', offset = position[cross] - other[cross], reach = radius + other.radius;
   if (Math.abs(offset) >= reach) return end;
   const span = Math.sqrt(Math.max(0, reach * reach - offset * offset)), low = other[axis] - span, high = other[axis] + span;
-  if (delta > 0 && start <= low + 1e-12 && end > low) return Math.min(end, low);
-  if (delta < 0 && start >= high - 1e-12 && end < high) return Math.max(end, high);
+  // A restored tangent can be a few ulps inside the circle. Block further
+  // inward motion without projecting backwards; outward motion remains free.
+  if (delta > 0 && start < other[axis] && end > low) return Math.max(start, Math.min(end, low));
+  if (delta < 0 && start > other[axis] && end < high) return Math.min(start, Math.max(end, high));
   return end;
 }
 

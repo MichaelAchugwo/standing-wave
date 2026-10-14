@@ -5,6 +5,7 @@ import { hashJson } from '../../src/core/hash';
 import { CpuAcoustics, type AcousticSnapshot } from '../../src/acoustics/cpu/solver';
 import { CpuAcousticBackend } from '../../src/acoustics/cpu/backend';
 import { AcousticTicks, type TickBackend } from '../../src/acoustics/tick';
+import { AmbientBackend } from '../../src/world/ambient';
 import type { SensorPoint } from '../../src/acoustics/sensors';
 import { PlayerSimulation } from '../../src/game/player';
 import { MonsterBody, advanceEncounter } from '../../src/world/encounter';
@@ -18,7 +19,7 @@ export async function encounterComparison(create: (snapshot: AcousticSnapshot, s
   const player = () => new PlayerSimulation(c.map, c.roomData.spawn, c.floors, { carriedStone: c.carriedStone, exit: c.roomData.exit });
   const a = player(), b = player(), ma = new MonsterBody(c.map, c.monster!), mb = new MonsterBody(c.map, c.monster!);
   const sensors = [...c.sensors(a.snapshot()), ...ma.ears()], gpu = await create(cpu.snapshot(), sensors);
-  const cpuTicks = new AcousticTicks(new CpuAcousticBackend(cpu, sensors), 5), gpuTicks = new AcousticTicks(gpu, 5);
+  const cpuTicks = new AcousticTicks(new AmbientBackend(new CpuAcousticBackend(cpu, sensors), c.ambient), 5), gpuTicks = new AcousticTicks(new AmbientBackend(gpu, c.ambient), 5);
   let cursor = 0, samples = 0, cpuPeak = 0, sensorError = 0, attributionError = 0, stateError = 0, bodyError = 0;
   let decisionsAgree = true, playersAgree = true, captures = 0, hunts = 0, sideRoom = false;
   try {

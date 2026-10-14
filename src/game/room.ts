@@ -3,6 +3,7 @@ import { CpuAcoustics } from '../acoustics/cpu/solver';
 import { WebGlAcoustics } from '../acoustics/gpu/webgl';
 import { WebGpuAcoustics } from '../acoustics/gpu/webgpu';
 import { AcousticTicks } from '../acoustics/tick';
+import { AmbientBackend } from '../world/ambient';
 import { normalizeMovement } from '../core/commands';
 import { PlayerSimulation, PLAYER } from './player';
 import type { PlayerCommand } from './player';
@@ -74,6 +75,7 @@ function scheduleTick(reset = false) {
   frameId = window.setTimeout(() => { framePromise = frame(); }, Math.max(0, nextTickAt - now));
 }
 let commands: PlayerCommand[] = [], measuredPeak = 0;
+const measuredClassPeaks = [0, 0, 0];
 let buildInfo: unknown;
 const audio = new FieldAudio();
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
@@ -136,6 +138,7 @@ async function frame() {
     if (active && input.some((command) => command.kind === 'clap')) audio.foley('clap');
     if (active && player.snapshot().pulses.some((pulse) => pulse.kind === 'foot' && pulse.index <= 14)) audio.foley('foot');
     for (const value of samples.pressure) measuredPeak = Math.max(measuredPeak, Math.abs(value));
+    samples.attribution?.pressure.forEach((value, i) => { measuredClassPeaks[i % 3] = Math.max(measuredClassPeaks[i % 3]!, Math.abs(value)); });
     draw();
     if (caught && !opening) { catches++; suspend(); status.textContent = 'Caught. Starting again…'; pause.disabled = true; respawnTimer = window.setTimeout(() => { void openRoom(); }, 650); }
     else if (player.snapshot().completed && !opening) {
@@ -185,8 +188,9 @@ async function openRoom() {
       fresh.addEventListener('webglcontextlost', () => { if (field === fresh && !opening) stopped('Graphics context lost.'); });
     }
     await solver.presentOn(field, width * 10, height * 10, false, true);
-    player = restored.player; monster = restored.monster; caught = false; rattle = restored.rattle; ticks = new AcousticTicks(solver, sensors.length);
+    player = restored.player; monster = restored.monster; caught = false; rattle = restored.rattle; ticks = new AcousticTicks(new AmbientBackend(solver, world.ambient), sensors.length);
     failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
+    measuredClassPeaks.fill(0);
     pitch.value = '0.35'; aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
     release(); draw(); run++; restartMs = performance.now() - began;
     document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
@@ -271,5 +275,5 @@ window.addEventListener('blur', suspend);
 screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });
 window.addEventListener('pagehide', () => { suspend(); });
-Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
+Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();

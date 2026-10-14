@@ -7,6 +7,7 @@ import { PLAYER, PlayerSimulation } from '../../src/game/player';
 import { MonsterBody, MONSTER_BODY, advanceEncounter } from '../../src/world/encounter';
 import { circleFits } from '../../src/world/collision';
 import { hashJson } from '../../src/core/hash';
+import { AmbientBackend } from '../../src/world/ambient';
 import { BOT_PROTOCOL, botCorpus, RecklessBot } from './bots';
 
 const [chapterArg, indexArg, mode] = process.argv.slice(2), chapter = Number(chapterArg), index = Number(indexArg);
@@ -33,7 +34,7 @@ const backend: TickBackend = { get stepIndex() { return native.stepIndex; }, adv
     return mode === 'frozen-world' && value !== undefined ? [...sources, { cell: sourceCell, component: 2, value }] : sources;
   }), positions);
 } };
-const ticks = new AcousticTicks(backend, 5), bot = new RecklessBot(c.map, spawn, c.roomData.exit, trial.routeSeed);
+const ticks = new AcousticTicks(new AmbientBackend(backend, c.ambient), 5), bot = new RecklessBot(c.map, spawn, c.roomData.exit, trial.routeSeed);
 const commandsLog = [], trace = []; let catchTick: number | null = null, completionTick: number | null = null, huntTicks = 0, contactTicks = 0, playerEarPeak = 0, playerDisplacement = 0, receiptTicks = 0;
 const started = performance.now();
 for (let tick = 0; tick < BOT_PROTOCOL.timeoutTicks; tick++) {

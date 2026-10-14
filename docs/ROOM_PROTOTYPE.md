@@ -4,6 +4,8 @@ Updated 2026-10-14. This is partial M3 development while M2 performance remains 
 
 The title screen now starts the separate [authored opening halls](CAMPAIGN.md). They share this runtime, with level-specific cell maps, aspect ratio, sensors, actors, input logs and entry checkpoints. `/room.html` retains the original sandbox; it is not silently relabeled chapter 1.
 
+The sandbox now includes an authored dripping pipe, heard and revealed through the physical world-sound field. Its repeat phase follows the solver clock across pause and restore. [Ambient implementation and checks](AMBIENT.md) describe the scheduler and provisional machinery source; the encounter and current campaign halls retain empty ambient schedules.
+
 ## Run
 
 Run `npm run build`, then `npm run preview`, and open `/room.html` on the printed loopback origin. Nested static hosting works. Enter room initializes the selected backend; Automatic chooses an available WebGPU adapter, otherwise WebGL2. A failed initialization can be retried with an explicitly selected API. The built manifest is required; use the built preview for this page.

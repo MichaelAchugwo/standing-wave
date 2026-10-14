@@ -24,6 +24,7 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
     const expectedScenes = ['rigid', 'materials-halo', 'periodic'];
     const valid = code === 0 && report.passed === true && report.backend === backend && report.scenes?.length === 3
       && expectedScenes.every((name) => report.scenes.some((scene) => scene.variant === name && scene.steps === 1000 && scene.samples === 3000
+        && JSON.stringify(scene.worldSources) === JSON.stringify(['drip', 'machine'])
         && scene.cpuReferencePeak === 1 && scene.passed && Number.isFinite(scene.maxRelativeError) && Number.isFinite(scene.sensorMaxRelativeError) && Number.isFinite(scene.attributionMaxRelativeError) && scene.attributionMaxRelativeError <= 0.001))
       && report.player?.passed === true && report.player.ticks === 56 && report.player.steps === 784 && report.player.samples === 2352
       && report.monster?.passed === true && report.monster.ticks === 96 && report.monster.steps === 1344 && report.monster.samples === 2688 && report.monster.attributionSamples === 8064

@@ -21,6 +21,11 @@ describe('authored campaign opening', () => {
     expect(() => loadChapter(4)).toThrow(/not available/);
     expect(loadChapter(1).monster).toBeUndefined();
     expect(loadChapter(1).carriedStone).toBe(false);
+    const pipe = { id: 'pipe', kind: 'drip', cell: chapter2.level.spawn.y * chapter2.level.map.width + chapter2.level.spawn.x,
+      firstStep: 0, periodSteps: 1260, durationSteps: 126, frequency: 24, amplitude: 0.012 };
+    expect(parseChapter({ ...chapter2, worldSources: [pipe] }).ambient.at(20)).toHaveLength(1);
+    expect(loadChapter(2).ambient.at(20)).toEqual([]);
+    expect(() => parseChapter({ ...chapter2, worldSources: [{ ...pipe, cell: 0 }] })).toThrow(/halo/);
   });
 
   it('has a safe barred alcove and a later space reachable by both bodies', () => {

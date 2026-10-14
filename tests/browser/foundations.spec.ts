@@ -280,6 +280,11 @@ test('room prototype integrates keyboard and concurrent touch without background
   await expect(page.locator('#status')).toContainText('Room running');
   const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { player: { x: number; y: number; step: number; hum: boolean; humGain: number; run: boolean; sneak: boolean; pitch: number; carrying: boolean; impacts: number; hiding: boolean }; audio: { state: string; stats?: { nonzero: number; peak: number } }; active: boolean; inFlight: boolean; failure?: string; measuredPeak: number } } }).roomPrototype.snapshot());
   const initial = await state();
+  // The authored pipe reaches both the field readback and worklet without input.
+  await expect.poll(async () => (await state()).measuredPeak).toBeGreaterThan(0);
+  await expect.poll(async () => (await state()).audio.stats?.nonzero ?? 0).toBeGreaterThan(0);
+  expect((await state()).player.x).toBe(initial.player.x);
+  expect((await state()).player.y).toBe(initial.player.y);
   for (const viewport of [{ width: 390, height: 695 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => scrollTo(0, 0));
@@ -369,20 +374,22 @@ test('room restart clears a live run and recovers a genuinely lost graphics cont
   await page.goto('/nested/standing-wave/room.html');
   await page.locator('#backend').selectOption('webgl2'); await page.locator('#start').click();
   await expect(page.locator('#status')).toContainText('Room running');
-  const snapshot = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { player: { x: number; y: number; step: number; hum: boolean; carrying: boolean; throwHeld: boolean; impacts: number }; active: boolean; inFlight: boolean; opening: boolean; run: number; restartMs: number; failure?: string; measuredPeak: number; audio: { stats?: { nonzero: number } } } } }).roomPrototype.snapshot());
+  const snapshot = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { player: { x: number; y: number; step: number; hum: boolean; carrying: boolean; throwHeld: boolean; impacts: number }; active: boolean; inFlight: boolean; opening: boolean; run: number; restartMs: number; failure?: string; measuredPeak: number; measuredClassPeaks: number[]; audio: { stats?: { nonzero: number } } } } }).roomPrototype.snapshot());
   const initial = await snapshot();
   await page.locator('#clap').click(); await page.keyboard.down('h'); await page.keyboard.down('q'); await page.keyboard.down('d');
   await expect.poll(async () => (await snapshot()).player.x).toBeGreaterThan(initial.player.x + 0.2);
-  await expect.poll(async () => (await snapshot()).measuredPeak).toBeGreaterThan(0);
+  await expect.poll(async () => (await snapshot()).measuredClassPeaks[0]).toBeGreaterThan(0);
   await page.locator('#restart').click();
   await expect.poll(async () => (await snapshot()).run).toBe(2);
   await page.keyboard.up('h'); await page.keyboard.up('q'); await page.keyboard.up('d');
-  await expect.poll(async () => (await snapshot()).audio.stats?.nonzero).toBe(0);
+  await expect.poll(async () => (await snapshot()).audio.stats?.nonzero ?? 0).toBeGreaterThan(0);
   const reset = await snapshot();
   expect(reset.active).toBe(true); expect(reset.failure).toBeUndefined();
   expect(reset.player.x).toBe(initial.player.x); expect(reset.player.y).toBe(initial.player.y);
   expect(reset.player.hum).toBe(false); expect(reset.player.throwHeld).toBe(false); expect(reset.player.carrying).toBe(true); expect(reset.player.impacts).toBe(0);
-  expect(reset.measuredPeak).toBe(0); expect(reset.restartMs).toBeLessThan(2000);
+  expect(reset.measuredClassPeaks[0]).toBe(0); expect(reset.measuredClassPeaks[1]).toBe(0);
+  expect(reset.measuredClassPeaks[2]).toBeGreaterThan(0); expect(reset.restartMs).toBeLessThan(2000);
+  await page.screenshot({ path: 'docs/shots/room-ambient-20261014.png', fullPage: true });
   const replay = await page.evaluate(() => (window as unknown as { roomPrototype: { replay(): Promise<{ commands: { tick: number; command: { kind: string } }[] }> } }).roomPrototype.replay());
   expect(replay.commands[0]!.tick).toBe(0); expect(replay.commands.some((entry) => entry.command.kind === 'clap')).toBe(false);
   await page.evaluate(() => {
@@ -395,7 +402,7 @@ test('room restart clears a live run and recovers a genuinely lost graphics cont
   await page.locator('#restart').click(); await expect.poll(async () => (await snapshot()).run).toBe(3);
   await expect(page.locator('#status')).toContainText('Room running');
   expect((await snapshot()).failure).toBeUndefined();
-  await page.locator('#clap').click(); await expect.poll(async () => (await snapshot()).measuredPeak).toBeGreaterThan(0);
+  await page.locator('#clap').click(); await expect.poll(async () => (await snapshot()).measuredClassPeaks[0]).toBeGreaterThan(0);
   await testInfo.attach('room-restart', { body: JSON.stringify({ reset, recovered: await snapshot(), scope: 'Chrome SwiftShader WebGL2; actual context loss and room-entry restore; no phone or campaign respawn claim' }), contentType: 'application/json' });
 });
 

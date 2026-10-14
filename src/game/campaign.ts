@@ -8,13 +8,15 @@ import { parsePose } from '../monster/contracts';
 import { circleFits } from '../world/collision';
 import { MONSTER_BODY, type MonsterDefinition } from '../world/encounter';
 import { PLAYER } from './player';
+import { AmbientSources } from '../world/ambient';
 
 const authored = [chapter1, chapter2, chapter3];
 export const campaignChapters = [1, 2, 3] as const;
 
 /** Campaign and replay share the same explicit cell maps and validated actors. */
 export function parseChapter(value: unknown) {
-  const data = objectAt(value, 'chapter', ['level', 'halo', 'floors', 'carriedStone', 'monster']);
+  const hasAmbient = value !== null && typeof value === 'object' && Object.hasOwn(value, 'worldSources');
+  const data = objectAt(value, 'chapter', ['level', 'halo', 'floors', 'carriedStone', 'monster', ...(hasAmbient ? ['worldSources'] : [])]);
   const level = parseLevel(data.level), { width, height } = level.map;
   if (typeof level.chapter !== 'number' || level.map.cellSizeMeters !== ACOUSTICS.cellSize || width > 704 || height > 576) throw new Error('Invalid campaign grid.');
   const halo = integerAt(data.halo, 'chapter.halo', 1, Math.floor(Math.min(width, height) / 2) - 1);
@@ -41,7 +43,8 @@ export function parseChapter(value: unknown) {
     { x: (p.x - 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize },
     { x: (p.x + 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, roomData.rattle,
   ];
-  return { content: value, level, roomData, width, height, halo, materials, floors, map, monster, carriedStone, sensors };
+  const ambient = new AmbientSources(hasAmbient ? data.worldSources : [], { width, height, halo, materials });
+  return { content: value, level, roomData, width, height, halo, materials, floors, map, monster, carriedStone, sensors, ambient };
 }
 
 export function loadChapter(number: number) {

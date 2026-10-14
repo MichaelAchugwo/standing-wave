@@ -137,6 +137,8 @@ The parity suite now checks every attributed sample in its original 1,000-step s
 
 ### Independent complete decoy worlds — 2026-10-14
 
+Subsequent source checks: the original three 1,000-step numerical scenes now include repeating drips and continuous machinery. CPU injection and the GPU ambient wrapper independently receive the same schedule, including the midpoint restore. All total/class sensors and fields pass locally on WebGPU/WebGL2; exact evidence and unchanged physical constraints are recorded in [AMBIENT.md](AMBIENT.md). This is software numerical evidence, not masking or target performance acceptance.
+
 Development after `ee3857c` extends parity with the complete Chapter 3 solution: player motion, physical actor contact, stone flight/impact, moving monster sources/ears, perception and ordinary exit. Each backend's own samples drive its own brain and movement. All 4,046 substeps, 20,230 total and 60,690 attributed sensor values are compared, along with final five-field state. Both local software APIs complete with one impact, no hunts/captures, matching decisions and zero body-position difference. Maximum sensor/class error is 1.29011e-8 of the fixed CPU peak; maximum final-field error is 6.07763e-8. The 0.001 limit remains unchanged.
 
 The original scenes and player/listener comparisons still pass. WebGPU uses offscreen rendering because the separate Windows canvas failure persists. This adds full encounter numerical evidence, not real-phone presentation, subjective audio, full campaign acceptance or performance. [Reports, fingerprints and caveats](DECOYS.md).
