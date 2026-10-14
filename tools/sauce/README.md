@@ -1,5 +1,24 @@
 # Sauce Labs real-phone testing
 
+## Quick connect on this PC
+
+Double-click **Standing Wave - Connect Sauce Labs** on the desktop. Click **Open Sauce account settings**, copy the username and access key from **Account > User Settings**, paste them into the window and click **Connect**. Europe (`eu-central-1`) is already selected for this account. The key is masked and cleared from the textbox when the check starts. Wait for the green **Connected** message, then tell Codex **Connected**. Closing without connecting leaves the existing account files alone.
+
+To recreate the shortcut and open the window:
+
+```powershell
+pwsh -NoProfile -File tools/sauce/install-connect-shortcut.ps1 -Open
+```
+
+The shortcut contains only the PowerShell executable and script path. It opens a native Windows form without a console, keeps the account check off the UI thread, disables repeat submissions while pending, and permits retry after a sanitized failure. The window was checked at this PC's 540-pixel desktop width; all controls fit. The old terminal helper remains available and now also defaults to Europe.
+
+The shared helper `account.psm1` makes a read-only inventory request with a 45-second timeout and no redirects. It validates the account before saving, confirms a fresh Windows DPAPI encryption/decryption round trip, then replaces the private credential/profile files. It never tries to decrypt the old broken credential during setup. It does not allocate a phone or tunnel. Failed authentication/network requests leave the old files untouched. A later Windows save failure reports failure and requires retry; the two files are not a cross-file atomic transaction.
+
+Offline verification: `pwsh -NoProfile -File tools/sauce/account.tests.ps1` uses synthetic credentials and mocked HTTP in a disposable OS temporary directory. It checks input/region validation, the exact request contract, real DPAPI round trip, encrypted-at-rest output, sanitized request failures, old-file preservation, save failures and temporary-file cleanup. `pwsh -NoProfile -STA -File tools/sauce/connect-window.ps1 -CheckLayout` checks a blank form, all control bounds, masked/cleared key input, blank-input rejection and asynchronous recovery from an invalid synthetic username. Neither test reads the saved real credential or contacts Sauce. Only this blank test form is captured for layout inspection; the real input window is not captured.
+
+Official guidance checked October 14: [API authentication](https://docs.saucelabs.com/dev/api/) and [username/access-key settings](https://docs.saucelabs.com/dev/test-configuration-options/index.html). The local UI is ready; authenticated reconnection and new phone runs still depend on the user entering their account details.
+
+
 The default automated workflow transfers the verified standalone benchmark directly to a physical phone's browser through authenticated WebDriver. It does not publish a website or deploy the repository. An optional private Sauce Connect tunnel supports manual browser testing, subject to Sauce's account-level public-device permission and waiver. Benchmark definitions, durations and interpretation are in [PERFORMANCE_PREFLIGHT.md](../../docs/PERFORMANCE_PREFLIGHT.md). Device selection and provider limitations are in [REAL_DEVICE_TESTING.md](../../docs/REAL_DEVICE_TESTING.md).
 
 For automated testing, complete account connection, build the benchmark, then use the automated helper below. Sauce Connect, the certificate, hosts entry and local server are **optional**, required only for `--delivery=tunnel` or manual tunnel testing. Direct delivery was first verified locally in a real HTTPS context with SwiftShader; actual phone outcomes are recorded separately.
@@ -114,7 +133,7 @@ The certificate is supplied to Sauce Connect's `--cacert-file`, which adds trust
 & .\tools\sauce\connect-account.ps1
 ```
 
-Find the username and access key in Sauce's account settings. Enter the key only into the hidden prompt. Choose the region shown by the dashboard; this account uses **`eu-central-1`**, even though the helper's blank-input default is `us-west-1`. The helper sends an authenticated GET to the inventory endpoint before saving. It does not create a phone session.
+Find the username and access key in Sauce's account settings. Enter the key only into the hidden prompt. Choose the region shown by the dashboard; this account uses **`eu-central-1`**, which is now the default in both helpers. The helper sends an authenticated GET to the inventory endpoint before saving. It does not create a phone session.
 
 The API region is `eu-central-1`; Sauce Connect's corresponding CLI region is `eu-central`. The tunnel helper performs this conversion. API and WebDriver traffic must use the same account region. See [data-center endpoints](https://docs.saucelabs.com/basics/data-center-endpoints/).
 
@@ -276,4 +295,4 @@ Additional controlled candidates: `--kernel=lean-sweep --backends=webgl2` runs f
 
 Room checks now additionally pick up the landed stone, drag pitch while holding Hum, change native portrait/landscape orientation, check primary target sizes/bounds and capture screenshots. The runner stores screenshots beside the JSON with SHA-256 references and restores the original orientation. These new Appium paths have not yet executed on a phone and may need provider-specific correction.
 
-The latest attempt stopped before allocating a device: `Import-Clixml` raised a DPAPI cryptographic error for the saved credential. The user chose to reconnect later; independent local work continues. When ready, run `pwsh -NoProfile -File "D:\Standing Wave\tools\sauce\connect-account.ps1"`, enter the account details only in that terminal and select `eu-central-1`. Rebuild with `npm run room:build` before retesting. Do not put the access key in chat, Git or diagnostic output. October 12 results do not validate changed code. No new phone session was allocated by this failed attempt.
+The latest attempt stopped before allocating a device: `Import-Clixml` raised a DPAPI cryptographic error for the saved credential. The user chose to reconnect later; independent local work continues. When ready, use the desktop **Standing Wave - Connect Sauce Labs** shortcut; its masked-key window defaults to `eu-central-1`. The terminal fallback remains `pwsh -NoProfile -File "D:\Standing Wave\tools\sauce\connect-account.ps1"`. Rebuild with `npm run room:build` before retesting. Do not put the access key in chat, Git or diagnostic output. October 12 results do not validate changed code. No new phone session was allocated by this failed attempt.
