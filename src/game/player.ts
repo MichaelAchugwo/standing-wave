@@ -7,6 +7,7 @@ import type { GameCommand } from '../core/commands';
 import { parseCommand } from '../core/commands';
 import { parseMaterialMap } from '../content/schema';
 import type { MaterialMap } from '../content/schema';
+import { arrayAt, booleanAt, integerAt, numberAt, objectAt } from '../core/validation';
 
 export type PlayerCommand = GameCommand;
 // Provisional authoring choices shared by PC, touch and replay. Acoustic
@@ -15,7 +16,7 @@ export const PLAYER = Object.freeze({ radius: 0.18, walk: 1.8, sneak: 0.65, run:
 const pulses = { clap: toneBurst(30, 0.12, 0.12), foot: toneBurst(9, 0.18, 0.018), impact: toneBurst(18, 0.3, 0.12) };
 const floorGain = [1, 1, 2, 0.5, 0.65, 1.7, 1.2];
 interface Pulse { kind: keyof typeof pulses; cell: number; index: number; gain: number }
-interface PlayerState {
+export interface PlayerState {
   step: number; x: number; y: number; moveX: number; moveY: number;
   sneak: boolean; run: boolean; hum: boolean; pitch: number; phase: number;
   humGain: number; distance: number; pulses: Pulse[];
@@ -33,7 +34,7 @@ export class PlayerSimulation {
   private readonly floors: Uint8Array;
   private state: PlayerState;
   private pending = false;
-  constructor(map: MaterialMap, spawn: { x: number; y: number }, floors = new Uint8Array(map.width * map.height), private readonly room: PlayerRoom = {}) {
+  constructor(map: MaterialMap, spawn: { x: number; y: number }, floors: Uint8Array = new Uint8Array(map.width * map.height), private readonly room: PlayerRoom = {}) {
     this.map = parseMaterialMap(map);
     if (map.cellSizeMeters !== ACOUSTICS.cellSize || floors.length !== map.width * map.height || floors.some((id) => id >= floorGain.length)) throw new Error('Invalid player floor/grid configuration.');
     this.floors = floors.slice();
@@ -41,6 +42,42 @@ export class PlayerSimulation {
     this.state = { step: 0, x: spawn.x, y: spawn.y, moveX: 0, moveY: 0, sneak: false, run: false, hum: false, pitch: 0, phase: 0, humGain: 0, distance: 0, pulses: [], hiding: false, carrying: room.carriedStone ?? false, throwHeld: false, impacts: 0, completed: false, stone: null };
   }
   snapshot() { return copy(this.state); }
+  get inFlight() { return this.pending; }
+  /** Restore the complete physical player state, including active sources and
+   * item flight. UI cancellation is a separate ordinary command after restore. */
+  static restore(value: unknown, map: MaterialMap, floors: Uint8Array, room: PlayerRoom = {}) {
+    const s = objectAt(value, 'player', ['step', 'x', 'y', 'moveX', 'moveY', 'sneak', 'run', 'hum', 'pitch', 'phase', 'humGain', 'distance', 'pulses', 'hiding', 'carrying', 'throwHeld', 'impacts', 'completed', 'stone']);
+    const scalar = (key: string, min = -Infinity, max = Infinity) => numberAt(s[key], `player.${key}`, min, max);
+    const flag = (key: string) => booleanAt(s[key], `player.${key}`);
+    const movement = parseCommand({ kind: 'move', x: s.moveX, y: s.moveY });
+    if (movement.kind !== 'move') throw new Error('Invalid checkpoint movement.');
+    const player = new PlayerSimulation(map, { x: scalar('x'), y: scalar('y') }, floors, room);
+    const step = integerAt(s.step, 'player.step');
+    if (step % ACOUSTICS.substeps) throw new Error('Player checkpoint must be at a completed tick.');
+    const state: PlayerState = { step, x: scalar('x'), y: scalar('y'), moveX: movement.x, moveY: movement.y,
+      sneak: flag('sneak'), run: flag('run'), hum: flag('hum'), pitch: scalar('pitch', 0, 1), phase: scalar('phase', 0, 2 * Math.PI),
+      humGain: scalar('humGain', 0, 1), distance: scalar('distance', 0, PLAYER.stride), hiding: flag('hiding'), carrying: flag('carrying'),
+      throwHeld: flag('throwHeld'), impacts: integerAt(s.impacts, 'player.impacts'), completed: flag('completed'), stone: null,
+      pulses: arrayAt(s.pulses, 'player.pulses').map((value, index) => {
+        const p = objectAt(value, `player.pulses[${index}]`, ['kind', 'cell', 'index', 'gain']);
+        if (p.kind !== 'clap' && p.kind !== 'foot' && p.kind !== 'impact') throw new Error('Unknown checkpoint source.');
+        const cell = integerAt(p.cell, 'pulse.cell', 0, map.width * map.height - 1);
+        if (map.materials[cell] === 1) throw new Error('Checkpoint source inside stone.');
+        return { kind: p.kind, cell, index: integerAt(p.index, 'pulse.index', 0, pulses[p.kind].length - 1), gain: numberAt(p.gain, 'pulse.gain', 0) };
+      }),
+    };
+    if (s.stone !== null) {
+      const stone = objectAt(s.stone, 'player.stone', ['x', 'y', 'vx', 'vy', 'remaining']);
+      const x = numberAt(stone.x, 'stone.x', 0, map.width * ACOUSTICS.cellSize), y = numberAt(stone.y, 'stone.y', 0, map.height * ACOUSTICS.cellSize);
+      const cell = player.cell(x, y);
+      if (x >= map.width * ACOUSTICS.cellSize || y >= map.height * ACOUSTICS.cellSize || !map.walkable[cell] || map.materials[cell] === 1) throw new Error('Checkpoint item outside playable geometry.');
+      state.stone = { x, y, vx: numberAt(stone.vx, 'stone.vx', -6, 6), vy: numberAt(stone.vy, 'stone.vy', -6, 6), remaining: numberAt(stone.remaining, 'stone.remaining', 0, 3.5 / 6) };
+      if (Math.hypot(state.stone.vx, state.stone.vy) > 6 + 1e-12 || state.carrying) throw new Error('Invalid checkpoint item state.');
+    }
+    if (state.throwHeld && !state.carrying) throw new Error('Cannot restore a held throw without an item.');
+    player.state = state;
+    return player;
+  }
   private cell(x: number, y: number) { return Math.floor(y / ACOUSTICS.cellSize) * this.map.width + Math.floor(x / ACOUSTICS.cellSize); }
   private fits(x: number, y: number) {
     const size = ACOUSTICS.cellSize, radius = PLAYER.radius, { width, height, walkable, materials } = this.map;

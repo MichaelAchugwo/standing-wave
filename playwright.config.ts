@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 const profile = process.env.SW_BROWSER_PROFILE ?? 'swiftshader';
 const testPort = Number(process.env.SW_BROWSER_PORT ?? 4173);
+const audioOutput = process.env.SW_AUDIO_OUTPUT ?? 'default';
+if (audioOutput !== 'default' && audioOutput !== 'fake') throw new Error('SW_AUDIO_OUTPUT must be default or fake.');
 if (profile !== 'swiftshader' && profile !== 'colab-hardware' && profile !== 'colab-swiftshader') {
   throw new Error('SW_BROWSER_PROFILE must be swiftshader, colab-hardware or colab-swiftshader.');
 }
@@ -19,6 +21,7 @@ if (isolatedColabNoSandbox && !colabProfile) {
 }
 
 export default defineConfig({
+  metadata: { audioOutput },
   testDir: './tests/browser',
   timeout: 30_000,
   expect: { timeout: 15_000 },
@@ -38,9 +41,9 @@ export default defineConfig({
       chromiumSandbox: !isolatedColabNoSandbox,
       // Playwright's ANGLE override conflicts with WebGPU SwiftShader on Windows.
       ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
-      args: colabHardware
+      args: [...(colabHardware
         ? ['--enable-gpu', '--enable-unsafe-webgpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface']
-        : ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'],
+        : ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader']), ...(audioOutput === 'fake' ? ['--disable-audio-output'] : [])],
     },
   },
   projects: [{ name: `chrome-${profile}` }],

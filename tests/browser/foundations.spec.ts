@@ -63,7 +63,11 @@ const test = base.extend<{ audit: void }, { gpuReadiness: GpuReadiness | undefin
     page.on('requestfailed', (request) => { failedRequests.push(request.url()); });
     page.on('response', (response) => { if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`); });
     await use();
-    await testInfo.attach('browser-audit', { body: JSON.stringify({ consoleErrors, crossOriginRequests, failedRequests, browser: page.context().browser()?.version() }), contentType: 'application/json' });
+    if (testInfo.status !== testInfo.expectedStatus && !page.isClosed()) {
+      const room = await page.evaluate(() => (window as unknown as { roomPrototype?: { snapshot(): unknown } }).roomPrototype?.snapshot()).catch(() => undefined);
+      if (room) await testInfo.attach('room-failure-state', { body: JSON.stringify(room), contentType: 'application/json' });
+    }
+    await testInfo.attach('browser-audit', { body: JSON.stringify({ consoleErrors, crossOriginRequests, failedRequests, browser: page.context().browser()?.version(), audioOutput: testInfo.config.metadata.audioOutput }), contentType: 'application/json' });
     if (gpuReadiness) {
       const after = await gpuDiagnostics(gpuReadiness.session, gpuReadiness.before.browser);
       await testInfo.attach('gpu-startup', { body: JSON.stringify({ before: gpuReadiness.before, after }), contentType: 'application/json' });
@@ -358,4 +362,66 @@ test('room initialization cannot reactivate after focus is lost while graphics l
   await expect.poll(async () => (await state()).audio.state).toBe('suspended');
   await page.waitForTimeout(200); expect((await state()).player.step).toBe(0); expect((await state()).active).toBe(false);
   await page.locator('#pause').click(); await expect.poll(async () => (await state()).player.step).toBeGreaterThan(0);
+});
+
+
+test('room restart clears a live run and recovers a genuinely lost graphics context', async ({ page }, testInfo) => {
+  await page.goto('/nested/standing-wave/room.html');
+  await page.locator('#backend').selectOption('webgl2'); await page.locator('#start').click();
+  await expect(page.locator('#status')).toContainText('Room running');
+  const snapshot = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { player: { x: number; y: number; step: number; hum: boolean; carrying: boolean; throwHeld: boolean; impacts: number }; active: boolean; inFlight: boolean; opening: boolean; run: number; restartMs: number; failure?: string; measuredPeak: number; audio: { stats?: { nonzero: number } } } } }).roomPrototype.snapshot());
+  const initial = await snapshot();
+  await page.locator('#clap').click(); await page.keyboard.down('h'); await page.keyboard.down('q'); await page.keyboard.down('d');
+  await expect.poll(async () => (await snapshot()).player.x).toBeGreaterThan(initial.player.x + 0.2);
+  await expect.poll(async () => (await snapshot()).measuredPeak).toBeGreaterThan(0);
+  await page.locator('#restart').click();
+  await expect.poll(async () => (await snapshot()).run).toBe(2);
+  await page.keyboard.up('h'); await page.keyboard.up('q'); await page.keyboard.up('d');
+  await expect.poll(async () => (await snapshot()).audio.stats?.nonzero).toBe(0);
+  const reset = await snapshot();
+  expect(reset.active).toBe(true); expect(reset.failure).toBeUndefined();
+  expect(reset.player.x).toBe(initial.player.x); expect(reset.player.y).toBe(initial.player.y);
+  expect(reset.player.hum).toBe(false); expect(reset.player.throwHeld).toBe(false); expect(reset.player.carrying).toBe(true); expect(reset.player.impacts).toBe(0);
+  expect(reset.measuredPeak).toBe(0); expect(reset.restartMs).toBeLessThan(2000);
+  const replay = await page.evaluate(() => (window as unknown as { roomPrototype: { replay(): Promise<{ commands: { tick: number; command: { kind: string } }[] }> } }).roomPrototype.replay());
+  expect(replay.commands[0]!.tick).toBe(0); expect(replay.commands.some((entry) => entry.command.kind === 'clap')).toBe(false);
+  await page.evaluate(() => {
+    const gl = document.querySelector<HTMLCanvasElement>('#field')!.getContext('webgl2')!;
+    const extension = gl.getExtension('WEBGL_lose_context'); if (!extension) throw new Error('Missing context-loss test extension.'); extension.loseContext();
+  });
+  await expect(page.locator('#status')).toContainText('The room stopped');
+  await expect.poll(async () => (await snapshot()).inFlight).toBe(false);
+  expect((await snapshot()).failure).toBeTruthy(); await expect(page.locator('#restart')).toBeEnabled();
+  await page.locator('#restart').click(); await expect.poll(async () => (await snapshot()).run).toBe(3);
+  await expect(page.locator('#status')).toContainText('Room running');
+  expect((await snapshot()).failure).toBeUndefined();
+  await page.locator('#clap').click(); await expect.poll(async () => (await snapshot()).measuredPeak).toBeGreaterThan(0);
+  await testInfo.attach('room-restart', { body: JSON.stringify({ reset, recovered: await snapshot(), scope: 'Chrome SwiftShader WebGL2; actual context loss and room-entry restore; no phone or campaign respawn claim' }), contentType: 'application/json' });
+});
+
+
+test('a late audio resume cannot overwrite a restarted room', async ({ page }) => {
+  await page.goto('/nested/standing-wave/room.html');
+  await page.locator('#backend').selectOption('webgl2'); await page.locator('#start').click();
+  await expect(page.locator('#status')).toContainText('Room running'); await page.locator('#pause').click();
+  await page.evaluate(() => {
+    const original = AudioContext.prototype.resume;
+    let next = true;
+    AudioContext.prototype.resume = function () {
+      const resumed = original.call(this);
+      if (!next) return resumed;
+      next = false;
+      return resumed.then(() => new Promise<void>((resolve) => { Object.assign(window, { finishOldResume: resolve }); }));
+    };
+  });
+  await page.locator('#pause').click();
+  await page.waitForFunction(() => 'finishOldResume' in window);
+  await page.locator('#restart').click(); await expect(page.locator('#status')).toContainText('Room running');
+  await page.evaluate(() => (window as unknown as { finishOldResume(): void }).finishOldResume());
+  // Retire the old processor's bounded readiness timeout too, if it was replaced
+  // before its first render acknowledgment. It must not fail the new run.
+  await page.waitForTimeout(5200);
+  const state = await page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { run: number; active: boolean; failure?: string } } }).roomPrototype.snapshot());
+  expect(state.run).toBe(2); expect(state.active).toBe(true); expect(state.failure).toBeUndefined();
+  await expect(page.locator('#pause')).toBeEnabled();
 });

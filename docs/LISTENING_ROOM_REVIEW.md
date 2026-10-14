@@ -4,7 +4,7 @@ This is a playable development review, not M3 acceptance or a finished game. The
 
 ## Play and inspect
 
-Run `npm ci`, `npm run build`, then `npm run preview`; open `/room.html` on the printed origin. Enter enables audio from the user gesture. Clap, hold Hum and move the Deep / sharp slider, throw and recover the stone, hide in moss/water, then use the arrow at the right of the room to leave. PC and touch controls are described in [ROOM_PROTOTYPE.md](ROOM_PROTOTYPE.md).
+Run `npm ci`, `npm run build`, then `npm run preview`; open `/room.html` on the printed origin. Enter enables audio from the user gesture. Clap, hold Hum and move the Deep / sharp slider, throw and recover the stone, hide in moss/water, then use the arrow at the right of the room to leave. Restart returns to the entry without reloading. PC and touch controls are described in [ROOM_PROTOTYPE.md](ROOM_PROTOTYPE.md).
 
 Local artifacts under ignored `docs/shots/` include `room-clap-20261014.png`, portrait/landscape layout screenshots and `listening-room-20261014.webm`. The screenshots were inspected; the video test reaches the ordinary exit through normal controls. The video is silent. These captures use desktop Chrome / SwiftShader and cannot establish phone performance, mobile audio quality or human satisfaction.
 
@@ -16,7 +16,7 @@ Local artifacts under ignored `docs/shots/` include `room-clap-20261014.png`, po
 | Teach by doing | The room is safe and lets actions change the shared field immediately. Its introductory instruction and controls reference are prototype scaffolding; discovery without explanation has not been playtested. |
 | One new idea per chapter | No campaign exists yet. This sandbox offers several controls for development and does not satisfy the chapter teaching sequence. |
 | Readable sounds and danger | Attribution hues and persistent reveal exist; cancellation now uses total pressure correctly. A clap image was inspected, but thin fronts, material art, thumb occlusion and mixed-source readability need further work. There is no monster or danger tell to assess. |
-| Fast, fair failure | No enemy, damage, respawn or checkpoints exist. The unheard-player fairness contract in D09 remains unresolved; normal exit completion does not establish this rule. |
+| Fast, fair failure | Entry restart and an in-memory checkpoint foundation exist; no enemy, damage, campaign respawn or placed checkpoints exist. The unheard-player fairness contract in D09 remains unresolved; normal exit completion does not establish this rule. |
 | Enjoyable before challenge | Clap, hum, moving ears, thrown impacts and a rattle response are implemented. Automated field/audio output is not a verdict on enjoyment. Audible mapping, overlap, latency and remaining underruns need listening review. |
 
 ## Evidence and limitations

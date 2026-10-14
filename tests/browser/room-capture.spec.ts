@@ -20,7 +20,7 @@ test('ordinary room exit and short gameplay capture', async ({ page, baseURL }, 
   await page.keyboard.up('d'); await page.keyboard.up('Space'); await page.keyboard.press('e');
   await expect(page.locator('#status')).toContainText('You found the way out');
   await page.waitForTimeout(500);
-  await testInfo.attach('browser-audit', { body: JSON.stringify({ consoleErrors, crossOriginRequests, failedRequests, browser: page.context().browser()?.version() }), contentType: 'application/json' });
+  await testInfo.attach('browser-audit', { body: JSON.stringify({ consoleErrors, crossOriginRequests, failedRequests, browser: page.context().browser()?.version(), audioOutput: testInfo.config.metadata.audioOutput }), contentType: 'application/json' });
   expect(consoleErrors).toEqual([]); expect(crossOriginRequests).toEqual([]); expect(failedRequests).toEqual([]);
   const video = page.video()!; await page.close();
   await video.saveAs('docs/shots/listening-room-20261014.webm');

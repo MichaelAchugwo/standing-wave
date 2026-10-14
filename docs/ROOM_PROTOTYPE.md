@@ -28,7 +28,7 @@ The earlier physical UI checks and their failures are recorded below. Current te
 
 ## Unfinished
 
-The stone, hiding, initial dark reveal, needle and normal exit are implemented, with a hash-bound ordinary input solution replay. Monster/campaign, later items/mechanisms, checkpoint restore, automatic graphics recovery, finished thin-front art and audio quality remain unfinished. The phone pitch slider exists but simultaneous pitch adjustment, aimed dragging/cancellation and pickup still need explicit physical-device coverage. Full-size 60 fps, thermal stability, representative current-midrange coverage and Iris Xe performance remain unproven. M2 and M3 stay open.
+The stone, hiding, initial dark reveal, needle and normal exit are implemented, with a hash-bound ordinary input solution replay. Monster/campaign, later items/mechanisms, campaign checkpoint placement/persistence, automatic graphics recovery, finished thin-front art and audio quality remain unfinished. The phone pitch slider exists but simultaneous pitch adjustment, aimed dragging/cancellation and pickup still need explicit physical-device coverage. Full-size 60 fps, thermal stability, representative current-midrange coverage and Iris Xe performance remain unproven. M2 and M3 stay open.
 
 ## Physical input attempts
 
@@ -55,3 +55,12 @@ All five sessions confirmed cleanup. The final bounded inventory found **35 matc
 `npm run test:gameplay` runs the ordinary hash-bound solution through `PlayerSimulation`, `AcousticTicks`, shared moving-ear geometry and the actual CPU reference in two fresh Node processes. It supplies sandbox-scoped G1/G4 evidence, with empty campaign coverage. The room replay includes 91 ticks and 1,274 physical steps; expected current final hash is `28872bfe854447da88cb22ce0037f4b42090fe33178313561e1bf4ab0a4aedc6`. Consult the generated JSON rather than treating this documented value as an assertion. Captures and precise coverage are listed in [AUDIO_GAMEPLAY.md](AUDIO_GAMEPLAY.md).
 
 Post-start layout hides setup controls and uses a separate landscape control column on short viewports. Safe-area padding and 44 px primary targets are locally checked. Initialization cannot resume itself after a blur while graphics load; physical orientation triggers a pause. Current phone pickup, simultaneous pitch adjustment and orientation captures await Sauce reconnection. No phone screenshot or physical lock test was produced this turn.
+
+
+## Restart and checkpoint foundation — 2026-10-14
+
+Restart is now available during play, after the exit and after a graphics failure. It returns to the room entry without reloading the page, clearing the old physical field, player/item/rattle state, decaying light, held controls, audio processor and replay. An outstanding old tick must finish before the new world replaces it. The local test uses actual `WEBGL_lose_context`, restores through the visible button and verifies a fresh clap reaches the field.
+
+The checkpoint restore API also supports validated nonzero state for the implemented room world. A CPU test restores after seven ticks with active sources and a stone in flight, then compares every sensor block and all final state with uninterrupted play. Additional corruption/ownership tests reject bad content hashes, geometry, clocks, fields and item state. This is an in-memory foundation; the room currently restores only its entry, and campaign save/checkpoint placement is unfinished.
+
+Local default audio output has become unavailable: even the prior clean build reports a running context whose clock stays at zero. Automated tests can explicitly use Chromium's fake output with `$env:SW_AUDIO_OUTPUT='fake'`; reports label that setting. Actual digital processing remains checked, but speaker output and latency are unverified. Normal app audio routing is unchanged. See [D26](DECISIONS.md#d26--coherent-room-restart-and-checkpoint-state) for evidence and limits.

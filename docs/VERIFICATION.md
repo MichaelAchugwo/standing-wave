@@ -166,3 +166,16 @@ Evidence directory: `artifacts/clean-m3-8d5783d/artifacts/verification/2026-10-1
 | physics.json | `d6d9c9375cdffae0434dc470e8602734243fae93536bde306d9fbde398abc057` |
 | gameplay.json | `f67eddc054e96966f783fec3b8a5ff9b9264f6f96a020bcbd167f653c32abb1e` |
 | gpu.json | `7e09d1b0bdad8e1c8f0269246db5caa589fa939aa3d408d24c3d5fb11e3335e1` |
+
+## Restart/checkpoint development evidence — 2026-10-14
+
+After `41b6d3c`, lint/typecheck/build, 119 unit tests, the full 15-case browser suite and the ordinary CPU room solution pass. The new CPU checkpoint test compares every restored sensor sample and all final fields/game state against uninterrupted execution, starting with a moving item and active sources. The browser test invokes actual `WEBGL_lose_context`, restores through the visible Restart button and validates a fresh clap. A second test delays a real audio resume completion across Restart; its original stale-session suspension failure was fixed without removing the test. Ordinary completion and existing layout/reveal tests remain required.
+
+Browser configuration explicitly used `SW_BROWSER_PORT=4177` and `SW_AUDIO_OUTPUT=fake`. Chromium's fake output device replaces only the host sink; actual worklet processing/acknowledgments/digital output are still required. Config metadata and every browser-audit attachment record `audioOutput`; cumulative gate evidence includes that label when run. Default output is unchanged unless the environment is explicitly selected. It cannot supply audible quality, hardware latency or real-phone evidence. The unchanged old build also failed on the default Remote Audio path with a stalled context clock. Preserve that failure separately from the successful fake-output run.
+
+| Ignored local evidence | SHA-256 |
+| --- | --- |
+| artifacts/room/restart-browser-final-20261014.json | `bb298d4c06c28af1e87d761868cc4e73bce6b317bf394abf44f2c688b6638c81` |
+| artifacts/room/restart-cpu-replay-20261014.json | `59261dcb6e0592e8f28686278f0fa047b7e4cb6071aa6670b44871948509c2bb` |
+
+The local restart sample was 79.7 ms; context-loss recovery was 60 ms. Both are bounded functional samples on software Chrome, not sustained performance/phone respawn acceptance. The old full-state replay hash remains `28872bfe854447da88cb22ce0037f4b42090fe33178313561e1bf4ab0a4aedc6`. No new phone/Colab allocation or clean cumulative milestone run is claimed. The previous 18-gate clean result is tied to `8d5783d`; M3 and the full release remain incomplete.

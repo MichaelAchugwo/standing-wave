@@ -45,8 +45,9 @@ export class FieldAudio {
       this.node = node;
       const ready = new Promise<void>((resolve, reject) => {
         const timeout = window.setTimeout(() => reject(new Error('Audio rendering did not resume.')), 5000);
-        node.onprocessorerror = () => { this.failure = 'Audio processor failed.'; clearTimeout(timeout); reject(new Error(this.failure)); };
+        node.onprocessorerror = () => { if (this.node !== node) return; this.failure = 'Audio processor failed.'; clearTimeout(timeout); reject(new Error(this.failure)); };
         node.port.onmessage = ({ data }) => {
+          if (this.node !== node) return;
           if (data.error) { this.failure = data.error; clearTimeout(timeout); reject(new Error(this.failure)); }
           else if (data.ready) { clearTimeout(timeout); resolve(); }
           else this.stats = data;
@@ -56,6 +57,7 @@ export class FieldAudio {
       node.connect(this.master); this.master.connect(context.destination);
       node.port.postMessage({ kind: 'reset', firstStep });
       await Promise.all([resumed, ready]);
+      if (this.node === node) this.failure = undefined;
     })();
     return this.starting!;
   }
@@ -77,6 +79,6 @@ export class FieldAudio {
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
   }
   pause() { if (this.context) void this.context.suspend().catch((error: unknown) => { this.failure = String(error); }); }
-  snapshot() { return { state: this.context?.state ?? 'uninitialized', sampleRate: this.context?.sampleRate, sent: this.sent, stats: this.stats, failure: this.failure }; }
+  snapshot() { return { state: this.context?.state ?? 'uninitialized', sampleRate: this.context?.sampleRate, currentTime: this.context?.currentTime, sent: this.sent, stats: this.stats, failure: this.failure }; }
   async destroy() { await this.context?.close(); this.node = undefined; this.context = undefined; this.starting = undefined; this.moduleReady = undefined; this.failure = undefined; }
 }

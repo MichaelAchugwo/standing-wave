@@ -10,13 +10,15 @@ import './room.css';
 import { FieldAudio } from '../audio/output';
 import { listeningRoom, roomData, roomSensors as earPositions } from './listening-room';
 import { Rattle } from './rattle';
+import { restoreRoomCheckpoint, type RoomCheckpoint } from './checkpoint';
 import { hashJson } from '../core/hash';
 import { parseReplay } from '../core/replay';
 
 const { width, height, halo, materials, floors, map } = listeningRoom();
-const player = new PlayerSimulation(map, roomData.spawn, floors, { carriedStone: true, exit: roomData.exit });
-const rattle = new Rattle();
+let player = new PlayerSimulation(map, roomData.spawn, floors, { carriedStone: true, exit: roomData.exit });
+let rattle = new Rattle();
 const status = document.querySelector<HTMLParagraphElement>('#status')!, start = document.querySelector<HTMLButtonElement>('#start')!, pause = document.querySelector<HTMLButtonElement>('#pause')!;
+const restart = document.querySelector<HTMLButtonElement>('#restart')!;
 const selector = document.querySelector<HTMLSelectElement>('#backend')!, pitch = document.querySelector<HTMLInputElement>('#pitch')!;
 let field = document.querySelector<HTMLCanvasElement>('#field')!;
 const actors = document.querySelector<HTMLCanvasElement>('#actors')!; actors.width = 960; actors.height = 640;
@@ -31,13 +33,15 @@ for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
 }
 let solver: WebGlAcoustics | WebGpuAcoustics | undefined, device: GPUDevice | undefined, ticks: AcousticTicks | undefined;
 let active = false, inFlight = false, failure: string | undefined, selected = '', frameId = 0;
-let lifecycleEpoch = 0;
+let lifecycleEpoch = 0, opening = false, run = 0, restartMs: number | undefined;
+let framePromise: Promise<void> | undefined, entryCheckpoint: RoomCheckpoint | undefined;
+let failureAudio: ReturnType<FieldAudio['snapshot']> | undefined;
 let nextTickAt = 0;
 function scheduleTick(reset = false) {
   const now = performance.now();
   if (reset) nextTickAt = now;
   else nextTickAt = Math.max(nextTickAt + 1000 / 60, now - 1000 / 60);
-  frameId = window.setTimeout(() => { void frame(); }, Math.max(0, nextTickAt - now));
+  frameId = window.setTimeout(() => { framePromise = frame(); }, Math.max(0, nextTickAt - now));
 }
 let commands: PlayerCommand[] = [], measuredPeak = 0;
 let buildInfo: unknown;
@@ -76,7 +80,7 @@ function draw() {
 function suspend() {
   lifecycleEpoch++;
   audio.pause();
-  active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = 'Resume'; status.textContent = failure ?? 'Paused. Held controls released.';
+  active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = 'Resume'; status.textContent = failure ? 'The room stopped. Restart to try again.' : 'Paused. Held controls released.';
 }
 async function frame() {
   if (!active || inFlight || !ticks) return;
@@ -91,41 +95,74 @@ async function frame() {
     if (active && player.snapshot().pulses.some((pulse) => pulse.kind === 'foot' && pulse.index <= 14)) audio.foley('foot');
     for (const value of samples.pressure) measuredPeak = Math.max(measuredPeak, Math.abs(value));
     draw();
-    if (player.snapshot().completed) { suspend(); status.textContent = 'You found the way out. Refresh to explore again.'; pause.disabled = true; }
-  } catch (error) { failure = String(error); suspend(); pause.disabled = true; }
+    if (player.snapshot().completed && !opening) { suspend(); status.textContent = 'You found the way out. Restart to explore again.'; pause.disabled = true; }
+  } catch (error) { if (!opening) stopped(error); }
   finally { inFlight = false; if (active) scheduleTick(); }
 }
-start.addEventListener('click', (event) => { record(event, 'start'); void (async () => {
-  const epoch = ++lifecycleEpoch;
-  start.disabled = true; selector.disabled = true; status.textContent = 'Preparing room…';
+function stopped(error: unknown) {
+  failure = String(error); failureAudio = audio.snapshot(); suspend(); pause.disabled = true; restart.disabled = !entryCheckpoint;
+}
+async function openRoom() {
+  if (opening) return;
+  opening = true;
+  const began = performance.now(), previousFrame = framePromise;
+  suspend(); const epoch = ++lifecycleEpoch;
+  start.disabled = true; selector.disabled = true; pause.disabled = true; restart.disabled = true;
+  status.textContent = 'Preparing room…';
   try {
-    const audioReady = audio.start(player.snapshot().step + 1);
-    await audioReady;
-    const manifest = await fetch('./build-info.json'); if (!manifest.ok) throw new Error('Build the prototype before starting.'); buildInfo = await manifest.json();
-    // Replacing the canvas allows a failed initialization to retry a different API.
+    // Keep activation inside the click handler. An outstanding old tick may
+    // finish, but cannot feed audio or change the new run after this barrier.
+    const audioReady = audio.start(1);
+    await Promise.all([audioReady, previousFrame]);
+    if (!buildInfo) {
+      const manifest = await fetch('./build-info.json'); if (!manifest.ok) throw new Error('Build the prototype before starting.'); buildInfo = await manifest.json();
+    }
+    const hash = await hashJson(roomData), config = { width, height, components: 3 as const, halo };
+    const room = { carriedStone: true, exit: roomData.exit };
+    entryCheckpoint ??= { version: 1, levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
+    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room });
+    solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
+    // A fresh canvas also replaces lost graphics contexts and visual history.
     const fresh = field.cloneNode(false) as HTMLCanvasElement; field.replaceWith(fresh); field = fresh;
-    const initial = new CpuAcoustics({ width, height, components: 3, halo }, materials);
-    const sensors = earPositions(player.snapshot());
+    const sensors = earPositions(restored.player.snapshot());
     const adapter = selector.value !== 'webgl2' ? await navigator.gpu?.requestAdapter() : null;
-    if (adapter) { device = await adapter.requestDevice(); solver = await WebGpuAcoustics.create(device, initial.snapshot(), sensors); selected = 'WebGPU'; }
-    else { if (selector.value === 'webgpu') throw new Error('WebGPU adapter unavailable.'); solver = new WebGlAcoustics(field, initial.snapshot(), sensors); selected = 'WebGL2'; }
-    await solver.presentOn(field, 960, 640, false, true); ticks = new AcousticTicks(solver, sensors.length);
-    document.body.dataset.started = 'true';
-    pause.disabled = false;
+    if (adapter) {
+      device = await adapter.requestDevice(); const owner = device;
+      void owner.lost.then((info) => { if (device === owner && !opening) stopped(`Graphics device lost: ${info.reason}`); });
+      solver = await WebGpuAcoustics.create(device, restored.acoustic, sensors); selected = 'WebGPU';
+    } else {
+      if (selector.value === 'webgpu') throw new Error('WebGPU adapter unavailable.');
+      solver = new WebGlAcoustics(field, restored.acoustic, sensors); selected = 'WebGL2';
+      fresh.addEventListener('webglcontextlost', () => { if (field === fresh && !opening) stopped('Graphics context lost.'); });
+    }
+    await solver.presentOn(field, 960, 640, false, true);
+    player = restored.player; rattle = restored.rattle; ticks = new AcousticTicks(solver, sensors.length);
+    failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
+    pitch.value = '0.35'; aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
+    release(); draw(); run++; restartMs = performance.now() - began;
+    document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
     if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
-    release(); active = true; status.textContent = 'Room running. Headphones recommended.';
+    active = true; pause.textContent = 'Pause'; status.textContent = 'Room running. Headphones recommended.';
     scheduleTick(true);
-  } catch (error) { await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; status.textContent = String(error); start.disabled = false; selector.disabled = false; }
-})(); });
+  } catch (error) {
+    stopped(error); await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
+    delete document.body.dataset.started; start.disabled = false; selector.disabled = false;
+  } finally { opening = false; }
+}
+start.addEventListener('click', (event) => { record(event, 'start'); void openRoom(); });
+restart.addEventListener('click', (event) => { record(event, 'restart'); void openRoom(); });
 pause.addEventListener('click', (event) => { record(event, 'pause');
   if (active) suspend();
   else if (ticks && !failure && !inFlight && document.visibilityState === 'visible') {
     const epoch = ++lifecycleEpoch;
     pause.disabled = true;
     void audio.start(player.snapshot().step + 1).then(() => {
-      if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
+      // A newer restart/resume owns the room now. A stale completion must not
+      // suspend that new session or replace its button/error state.
+      if (epoch !== lifecycleEpoch) return;
+      if (document.visibilityState !== 'visible') { suspend(); return; }
       ticks!.resume(); release(); active = true; pause.textContent = 'Pause'; status.textContent = 'Room running. Headphones recommended.'; scheduleTick(true);
-    }).catch((error: unknown) => { failure = String(error); suspend(); }).finally(() => { pause.disabled = false; });
+    }).catch((error: unknown) => { if (epoch === lifecycleEpoch) stopped(error); }).finally(() => { if (epoch === lifecycleEpoch && !opening) pause.disabled = false; });
   }
 });
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) {
@@ -183,5 +220,5 @@ window.addEventListener('blur', suspend);
 screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });
 window.addEventListener('pagehide', () => { suspend(); });
-Object.assign(window, { roomPrototype: { snapshot: () => ({ player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, failure, selected, measuredPeak, inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
+Object.assign(window, { roomPrototype: { snapshot: () => ({ player: player.snapshot(), audio: audio.snapshot(), needle: rattle.needle, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();

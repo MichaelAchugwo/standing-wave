@@ -20,7 +20,7 @@ interface BrowserResult {
 interface BrowserSpec { title: string; tests: { results: BrowserResult[] }[] }
 interface BrowserSuite { specs?: BrowserSpec[]; suites?: BrowserSuite[] }
 interface BrowserReport { suites: BrowserSuite[]; stats: { expected: number; unexpected: number; skipped: number } }
-interface BrowserAudit { consoleErrors: string[]; crossOriginRequests: string[]; failedRequests: string[]; browser?: string }
+interface BrowserAudit { consoleErrors: string[]; crossOriginRequests: string[]; failedRequests: string[]; browser?: string; audioOutput?: string }
 
 const args = process.argv.slice(2);
 const scope = args.find((arg) => arg.startsWith('--milestone='))?.split('=')[1];
@@ -112,7 +112,7 @@ function result(id: string, passed: boolean, measured: NonNullable<GateEvidence[
     id, status: passed ? 'passed' : 'failed', ...(passed ? {} : { reason }),
     evidence: {
       fixtureHash, seedCorpusHash: 'not-applicable', machine: `${platform()} ${release()} ${arch()}`,
-      browser: audits.find((audit) => audit.browser)?.browser ?? 'Chrome via Playwright; see browser artifact',
+      browser: `${audits.find((audit) => audit.browser)?.browser ?? 'Chrome via Playwright'}; audio output: ${[...new Set(audits.map((audit) => audit.audioOutput ?? 'unrecorded'))].join(', ')}`,
       backend: `CPU / ${observedBackends.map((entry) => `${entry.backend} (${entry.renderer})`).join(' / ')}`,
       adapter: observedBackends.map((entry) => `${entry.backend}: ${entry.adapter}`).join(' / '),
       rendererKind, hardwareAccelerated: rendererKind === 'hardware',
