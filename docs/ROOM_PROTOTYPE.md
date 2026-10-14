@@ -16,6 +16,8 @@ The separate [listener encounter](ENCOUNTER.md) is at `/room.html?encounter=1`, 
 
 PC controls: WASD/arrows move, Shift sneaks, Space runs, left click the field claps, right click held on the field hums, wheel changes pitch. H is an additional hum alias; Q holds/releases a throw toward the pointer and E interacts. Touch controls provide a direction pad, Sneak, Run, Clap, Hum/pitch slider, hold/drag/release Throw and Pick up / hide / use. Hold movement and Hum together. Sneak takes priority over Run. Pointer release/cancel/lost capture clears that pointer; canceled throws do not launch. Pause, blur and leaving the page clear held input. Resume is explicit and waits for the audio worklet's first render.
 
+Keyboard defaults also include C to clap, [ / ] for deeper/sharper and P to pause/resume. [Keyboard controls](KEY_CONTROLS.md) offers saved main/secondary bindings and reset. Opening/editing that panel pauses play and cancels held inputs; resume explicitly after closing it. Touch and mouse actions remain available regardless of the saved keys.
+
 ## Implemented pipeline
 
 `src/game/player.ts` consumes the common normalized commands. Circle collision and deterministic x-then-y wall sliding execute at every acoustic substep. Movement distance emits material-dependent footsteps. Clap and footsteps are windowed physical sources; hum has continuous phase and a 28-substep attack/release. Every player source enters attribution component 0 through the ordinary solver source path. No prerecorded sensor signal substitutes for the field.

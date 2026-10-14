@@ -374,3 +374,11 @@ Author the upper Listening Room pane from measured ordinary movement/hum control
 Build a bell from existing metal/stone/air cells with an acoustically open neck. Drive it only with the ordinary player's external hum and measure both build-up and free ringing against detuned, silent and empty controls. Keep an enclosure-specific failed placement rather than importing an isolated resonance result into a different room. The separate safe chamber is a prototype for the campaign lesson, not chapter-7 completion.
 
 A pressure-operated door reads total cavity samples, latches after sustained exposure, and keeps measuring energy after release. Its threshold never reads pitch, input action or attribution. Compose door/glass openings into one collision map and bind all mechanism state to version-4 world checkpoints. Preserve the live field and actor states across every edit. [Model, measurements and limits](BELLS.md).
+
+## D42 — Keep remapping outside the physical command stream
+
+Store one main and optional second physical key per action in a separate strict preference record. Reject conflicts without silently stealing another action's binding, preserve native form/browser navigation, and keep all actions assigned. Existing mouse and touch paths remain available. Add keyboard clap, pitch and pause alongside the existing defaults.
+
+Pause and cancel held input when opening/editing the map; a stale keyup must not release a pre-edit throw. Multiple aliases coalesce until the last key is released. Record normalized gameplay commands rather than physical keys so deterministic replays and complete-world saves are independent of remapping. Preserve newer records and allow session use when storage is unavailable. [Implementation and evidence](KEY_CONTROLS.md).
+
+Construct native option controls only while the editor is open, retaining binding state independently. Remove the option subtree on close so normal play and trace inspection do not carry roughly 1,400 unused option nodes. Preserve native Space activation on focused disclosures, buttons and links; gameplay owns Space only outside those UI contexts.

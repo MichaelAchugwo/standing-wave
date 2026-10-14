@@ -25,6 +25,8 @@ import { loadChapter, campaignChapters } from './campaign';
 import { strings } from '../ui/strings';
 import { saveChapterProgress } from './progress';
 import { readSettings, saveSettings } from './settings';
+import { actionForKey } from './keybindings';
+import { bindingPanel } from './keybindings-panel';
 
 const params = new URLSearchParams(location.search);
 const chapterNumber = params.has('chapter') ? Number(params.get('chapter')) : undefined;
@@ -129,9 +131,9 @@ async function replay() {
 const inputEvents: { type: string; trusted: boolean; pointerType?: string; action: string }[] = [];
 function record(event: Event, action: string) { inputEvents.push({ type: event.type, trusted: event.isTrusted, ...(event instanceof PointerEvent ? { pointerType: event.pointerType } : {}), action }); if (inputEvents.length > 64) inputEvents.shift(); }
 const pointers = new Map<number, string>(), keys = new Set<string>();
-const keyActions: Record<string, string> = { KeyW: 'up', ArrowUp: 'up', KeyA: 'left', ArrowLeft: 'left', KeyS: 'down', ArrowDown: 'down', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'sneak', ShiftRight: 'sneak', Space: 'run', KeyH: 'hum' };
+let bindings = bindingPanel((next) => { bindings = next; }, () => { if (active) suspend(); else release(); });
 function controls() {
-  const held = new Set([...pointers.values(), ...[...keys].map((code) => keyActions[code])]);
+  const held = new Set([...pointers.values(), ...[...keys].map((code) => actionForKey(bindings, code))]);
   commands.push(normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up'))),
     { kind: 'run', held: held.has('run') }, { kind: 'sneak', held: held.has('sneak') }, { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) button.setAttribute('aria-pressed', String(held.has(button.dataset.held!)));
@@ -332,14 +334,23 @@ stage.addEventListener('pointerdown', (event) => {
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(name, (event) => { if (pointers.delete((event as PointerEvent).pointerId)) controls(); });
 stage.addEventListener('wheel', (event) => { if (!active) return; event.preventDefault(); pitch.value = String(Math.max(0, Math.min(1, Number(pitch.value) - event.deltaY * 0.001))); controls(); }, { passive: false });
 window.addEventListener('keydown', (event) => {
-  if (!active || (event.target instanceof HTMLElement && ['INPUT', 'SELECT'].includes(event.target.tagName))) return;
-  if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
-  if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); commands.push({ kind: 'interact' }); }
-  if (event.code === 'KeyQ' && !event.repeat) { event.preventDefault(); keys.add('KeyQ'); commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } }); }
+  if (event.ctrlKey || event.altKey || event.metaKey || (event.target instanceof HTMLElement && (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName) || event.target.isContentEditable || event.target.closest('#keybindings')))) return;
+  if (event.code === 'Space' && event.target instanceof HTMLElement && event.target.closest('button, summary, a')) return;
+  const action = actionForKey(bindings, event.code);
+  if (action === 'pause' && !event.repeat && !pause.disabled) { event.preventDefault(); pause.click(); return; }
+  if (!active) return;
   if (event.code === 'Backquote' && !event.repeat) document.querySelector<HTMLButtonElement>('#lab-toggle')!.click();
-  if (keyActions[event.code]) { event.preventDefault(); keys.add(event.code); controls(); }
+  if (!action) return; event.preventDefault();
+  if (action === 'deeper' || action === 'sharper') { pitch.value = String(Math.max(0, Math.min(1, Number(pitch.value) + (action === 'deeper' ? -0.02 : 0.02)))); controls(); return; }
+  if (event.repeat || keys.has(event.code)) return;
+  record(event, action);
+  if (action === 'interact' || action === 'clap') { commands.push({ kind: action }); return; }
+  const alreadyThrowing = [...keys].some((code) => actionForKey(bindings, code) === 'throw');
+  keys.add(event.code);
+  if (action === 'throw' && !alreadyThrowing) commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } });
+  controls();
 });
-window.addEventListener('keyup', (event) => { if (keys.delete(event.code)) { event.preventDefault(); if (event.code === 'KeyQ' && active) commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); controls(); } });
+window.addEventListener('keyup', (event) => { if (keys.delete(event.code)) { event.preventDefault(); if (actionForKey(bindings, event.code) === 'throw' && active && ![...keys].some((code) => actionForKey(bindings, code) === 'throw')) commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); controls(); } });
 window.addEventListener('blur', suspend);
 screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });

@@ -4,6 +4,8 @@ October 14, 2026. The room's **Comfort and sound** panel now remembers brightnes
 
 These are presentation preferences. Brightness/colour adjustments remain a CSS filter on the field canvas. Volume changes the shared output gain after field-audio rendering and local feedback. Turning off extra feedback suppresses only the existing local synthesized clap/step overlay. Every acoustic source, physical update, ear sample and monster decision still runs when output is muted. No preference changes the solver's resolution, rate, material coefficients or hearing threshold.
 
+The separate [Keyboard controls](KEY_CONTROLS.md) panel now saves main/secondary key bindings, rejects conflicts and restores defaults. Its record is independent of these comfort preferences and world checkpoints. Opening it pauses play and cancels held input, including unfinished throws.
+
 ## Persistence and lifecycle
 
 `src/game/settings.ts` owns the strict version-1 record at `standing-wave.settings`, separate from campaign progress and complete physical checkpoints. It validates every field and owns returned objects. The default record is immutable. No storage write occurs just from loading a page: a user change is required.
