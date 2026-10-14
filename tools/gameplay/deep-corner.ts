@@ -11,26 +11,29 @@ import { parseMaterialMap } from '../../src/content/schema';
 import { PlayerSimulation, type PlayerCommand } from '../../src/game/player';
 import { Hearing, HEARING } from '../../src/monster/perception';
 import { parseChapter } from '../../src/game/campaign';
+import { cornerChambers } from './corner-chambers';
 
 const [output, layout = 'edge', mode = 'standard', candidatePath = 'src/content/chapters/chapter-4-draft.json'] = process.argv.slice(2);
-if (!output || process.argv.length > 6 || !['edge', 'dogleg', 'three-bends', 'chapter4'].includes(layout) || !['standard', 'sweep'].includes(mode) || (process.argv[5] && layout !== 'chapter4')) throw new Error('Usage: deep-corner.ts unused-output.json [edge|dogleg|three-bends|chapter4] [standard|sweep] [chapter4-candidate.json]');
+if (!output || process.argv.length > 6 || !['edge', 'dogleg', 'three-bends', 'chapter4', 'chambers8', 'chambers12', 'chambers16', 'chambers8moss', 'chambers8compact', 'chambers8compactmoss'].includes(layout) || !['standard', 'sweep'].includes(mode) || (process.argv[5] && layout !== 'chapter4')) throw new Error('Usage: deep-corner.ts unused-output.json [edge|dogleg|three-bends|chapter4|chambers8|chambers12|chambers16|chambers8moss|chambers8compact|chambers8compactmoss] [standard|sweep] [chapter4-candidate.json]');
+const chamberGap = layout.startsWith('chambers') ? Number(layout.slice(8).replace('moss', '').replace('compact', '')) : undefined;
+const compact = layout.includes('compact');
 const candidateBytes = layout === 'chapter4' ? await readFile(candidatePath) : undefined;
 const chapter = candidateBytes ? parseChapter(JSON.parse(candidateBytes.toString('utf8'))) : undefined;
 if (chapter && (chapter.width !== 224 || chapter.height !== 128 || chapter.halo !== 16 || chapter.roomData.spawn.x !== 56.5 * ACOUSTICS.cellSize || chapter.roomData.spawn.y !== 56.5 * ACOUSTICS.cellSize)) throw new Error('Candidate differs from the fixed comparison dimensions/source position.');
 // Fixed before measuring. These isolated edge experiments are not authored halls.
-const protocol = { layout, mode, width: layout === 'edge' ? 160 : layout === 'dogleg' ? 192 : 224,
-  height: 128, halo: 16, ticks: 180, humTicks: 120,
-  walls: [{ x: 80, top: 16, bottom: 80 }, ...(layout !== 'edge' ? [{ x: 112, top: 48, bottom: 111 }] : []),
-    ...(layout === 'three-bends' || chapter ? [{ x: 144, top: 16, bottom: 80 }] : [])], source: { x: 56.5, y: 56.5 },
-  listenerX: layout === 'edge' ? 108.5 : layout === 'dogleg' ? 148.5 : 180.5,
-  listenerY: chapter ? [56.5, 56.5, 56.5, 56.5, 56.5] : [40.5, 48.5, 56.5, 64.5, 72.5], listenerXs: chapter ? [174.5, 177.5, 180.5, 183.5, 186.5] : undefined };
+const protocol = { layout, mode, width: compact ? 112 : layout === 'edge' ? 160 : layout === 'dogleg' ? 192 : 224,
+  height: compact ? 80 : 128, halo: compact ? 8 : 16, ticks: 180, humTicks: 120,
+  walls: chamberGap ? (compact ? [[40, 56], [56, 24], [72, 56]] : [[80, 88], [112, 40], [144, 88]]).flatMap(([x, center]) => [{ x: x!, top: compact ? 10 : 18, bottom: center! - chamberGap / 2 - 1 }, { x: x!, top: center! + chamberGap / 2, bottom: compact ? 69 : 109 }]) : [{ x: 80, top: 16, bottom: 80 }, ...(layout !== 'edge' ? [{ x: 112, top: 48, bottom: 111 }] : []),
+    ...(layout === 'three-bends' || chapter ? [{ x: 144, top: 16, bottom: 80 }] : [])], source: compact ? { x: 16.5, y: 40.5 } : { x: 56.5, y: 56.5 },
+  listenerX: compact ? 88.5 : layout === 'edge' ? 108.5 : layout === 'dogleg' ? 148.5 : 180.5,
+  listenerY: compact ? [24.5, 32.5, 40.5, 48.5, 56.5] : chapter ? [56.5, 56.5, 56.5, 56.5, 56.5] : [40.5, 48.5, 56.5, 64.5, 72.5], listenerXs: chapter ? [174.5, 177.5, 180.5, 183.5, 186.5] : undefined };
 type Sound = 'quiet' | 'deep' | 'sharp' | 'clap' | `hum:${number}`;
 const sounds: Sound[] = mode === 'standard' ? ['quiet', 'deep', 'sharp', 'clap'] : ['quiet', ...[6, 8, 10, 12, 14, 16, 32].map((frequency): Sound => `hum:${frequency}`), 'clap'];
 async function arm(wall: boolean, sound: Sound) {
   const { width, height, halo, ticks: count, source } = protocol;
-  const materials = chapter ? chapter.materials.slice() : new Uint8Array(width * height);
+  const materials = chapter ? chapter.materials.slice() : chamberGap ? cornerChambers(width, height, halo, chamberGap, wall, layout.endsWith('moss')) : new Uint8Array(width * height);
   if (chapter && !wall) for (const segment of protocol.walls) for (let y = Math.max(18, segment.top); y <= Math.min(109, segment.bottom); y++) materials[y * width + segment.x] = 0;
-  if (!chapter && wall) for (const segment of protocol.walls) for (let y = segment.top; y <= segment.bottom; y++) materials[y * width + segment.x] = 1;
+  if (!chapter && !chamberGap && wall) for (const segment of protocol.walls) for (let y = segment.top; y <= segment.bottom; y++) materials[y * width + segment.x] = 1;
   const map = parseMaterialMap({ width, height, cellSizeMeters: ACOUSTICS.cellSize, materials: [...materials],
     walkable: Array.from(materials, (v, i) => !v && i % width >= halo && i % width < width - halo && Math.floor(i / width) >= halo && Math.floor(i / width) < height - halo) });
   const player = new PlayerSimulation(map, { x: source.x * ACOUSTICS.cellSize, y: source.y * ACOUSTICS.cellSize }, chapter?.floors);
@@ -62,7 +65,7 @@ async function arm(wall: boolean, sound: Sound) {
   const hash = createHash('sha256');
   for (const [key, values] of Object.entries(cpu.state)) hash.update(key).update(Buffer.from(values.buffer, values.byteOffset, values.byteLength));
   return { wall, sound, steps: cpu.stepIndex, commands, sources, sourceHash: createHash('sha256').update(JSON.stringify(sources)).digest('hex'),
-    geometryHash: createHash('sha256').update(materials).digest('hex'), finalFieldHash: hash.digest('hex'), listeners: listeners.map((l) => ({ ...l,
+    ...(chamberGap ? { geometry: [...materials], chamberGap } : {}), geometryHash: createHash('sha256').update(materials).digest('hex'), finalFieldHash: hash.digest('hex'), listeners: listeners.map((l) => ({ ...l,
       energy: l.ears.reduce((sum, value) => sum + value * value, 0), peak: Math.max(...l.ears.map(Math.abs)), heardTicks: l.observations.filter((o) => o.heard).length })) };
 }
 

@@ -18,6 +18,8 @@ The dated October 12 **full physical solver** and moving-player/ear comparisons 
 
 Chapter 4 is under [physical investigation](docs/DEEP_SHARP.md). The current draft fails its intended deep-hum/clap lesson and remains unavailable in the game; its geometry and failed measurements are retained for the next iteration.
 
+Six additional enclosure layouts and a pitch sweep also fail that lesson. Their 66 full physical worlds and independent replay of 59,400 hearing observations are documented; production sources, hearing rules and the playable campaign remain unchanged.
+
 The [authored opening](docs/CAMPAIGN.md) starts from the title screen: Arrival leads to Behind the bars and [Fallen stones](docs/DECOYS.md). The third hall uses a physical stone decoy to free a passage; actors can no longer walk through each other. All three chapters and all three prototypes have ordinary-input solutions. The [listener test encounter](docs/ENCOUNTER.md) remains at `/room.html?encounter=1`. Perception qualification, later chapters, full campaign fairness and real-phone acceptance remain unfinished. The Windows software WebGPU presentation limitation is retained separately from numerical parity.
 
 - [Specification](docs/SPEC.md): the original brief, preserved verbatim.

@@ -49,3 +49,5 @@ Current next work: perception and frozen/reckless qualification across the three
 ## Chapter 4 candidate — October 14, 2026
 
 [Deep and sharp](DEEP_SHARP.md) records matched ordinary-source experiments, the explicit unshipped map and its topology checks. The final seven-pitch sweep detects none of the hums at any of five listeners, but detects claps at all five. The map therefore remains outside the campaign. Chapter 4 has no accepted ordinary-input solution or browser coverage yet; the successful bare-bend hum comparison does not establish the required clap distinction. Chapters 1–3 and their earlier evidence remain unchanged.
+
+Subsequent enclosure/aperture and moss-lining comparisons also fail. Six new diagnostic layouts and a seven-pitch sweep complete 66 full worlds; saved-ear auditing reproduces 59,400 observations. No layout preserves the intended deep response while suppressing the actual clap across all five receivers. These tests add physical evidence, not a new playable chapter or evidence of visual comprehension.

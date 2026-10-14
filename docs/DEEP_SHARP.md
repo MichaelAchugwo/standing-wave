@@ -95,3 +95,44 @@ All three physical runs completed under commit `956107926163c88b40323e3ce7982419
 | artifacts/gameplay/deep-corner-bars-no-corridor-20261014.json | `21c8236be67693908a2eac38ff7b73632fd9ae2062e21153e724ef9dd4f4832d` |
 
 Each report records its candidate path/hash. Generated candidates are not campaign assets. The source-spectrum report and reproduction script are `artifacts/gameplay/clap-spectrum-20261014.json` and `clap-spectrum-analysis-20261014.mjs`; saved-ear replay is `corner-enclosures-audit-20261014.json`. Spectrum report SHA-256: `d1e57128f5c3625ae7eb2a03a1a7149e0c8fcd86d0536773648e66a048634e2c`; replay report: `96f0badcf4314c9457126fa12cbcd4d466847f1477342420c62d042904a6ab5d`. All three variants reproduce byte-for-byte after the generator is updated to create missing parent directories. All remain unqualified diagnostics. Next chapter work must measure a useful spatial/temporal reveal and auditory contrast in actual geometry, then demonstrate ordinary-input play; detecting a low hum alone is insufficient.
+
+## Enclosed expansion controls — after the Bell Room
+
+At base commit `2359600e6d77997acb48b1df532fc522310576f3`, seven more full-field diagnostics test six chamber layouts plus a seven-pitch sweep. Every physical arm finishes with source/HEAD guards intact. All retain the original player sounds, hearing thresholds, material coefficients, cell size, three Float32 components and 840 updates/second. None supports promoting chapter 4.
+
+`corner-chambers.ts` builds the geometry. The large enclosure is 224 by 128 with halo 16, rigid outer walls and one inner moss layer. Three full-height baffles at x=80,112,144 have alternating openings centered at y=88,40,88. The first comparison varies only opening width: 8, 12 or 16 cells. Source and five listening positions match the earlier bare three-bend fixture. The matched control removes the internal baffles while retaining the same outer enclosure. Unlike the earlier authored draft, these rooms have no player alcove or final corridor.
+
+A second eight-cell layout adds two existing moss cells on each face of every solid baffle segment. Its matched control removes these linings together with the internal barriers. The compact pair instead uses 112 by 80 cells, halo 8, baffles at x=40,56,72 and opening centers y=56,24,56. Its source is at (16.5,40.5) cells and receivers at x=88.5, y=24.5,32.5,40.5,48.5,56.5. This changes physical room extent, not cell resolution or device-specific physics. The compact results are separate comparisons, not matched controls for the larger room.
+
+| Layout | Deep heard ticks | Sharp heard ticks | Actual clap heard ticks |
+| --- | --- | --- | --- |
+| Eight-cell openings | 0,0,1,0,0 | 0,0,0,0,0 | 2,2,4,6,5 |
+| Twelve-cell openings | 2,2,2,1,0 | 0,0,0,0,0 | 8,9,8,9,7 |
+| Sixteen-cell openings | 2,1,2,2,0 | 0,0,0,0,0 | 9,6,4,6,7 |
+| Eight-cell openings, moss faces | 0,0,0,0,0 | 0,0,0,0,0 | 0,0,0,0,0 |
+| Compact eight-cell openings | 0,1,0,2,5 | 0,0,0,0,0 | 10,13,12,8,10 |
+| Compact with moss faces | 0,0,0,0,0 | 0,0,0,0,0 | 0,2,3,3,3 |
+
+The large eight-cell layout reaches a 19.26 dB normalized deep/sharp transmission advantage at its central receiver, yet the actual clap remains detected. Its seven-pitch sweep has no hum pitch detected at all five receivers: the strongest coverage is 10 Hz, with counts 5,0,4,4,2. The moss-lined large room suppresses both sounds; deep peaks fall to approximately 1.95–2.25e-6, well below the absolute hearing threshold. That is a failed positive control, not a successful sound filter. Shortening the room does not restore the required contrast. All silent controls remain exactly zero.
+
+The production reveal code is unchanged. These recordings do not measure a useful visible reveal, human listening, moving-monster behavior or an ordinary-input chapter solution. The failed layouts remain diagnostic geometry and are not imported by the game. Further work should investigate a physically useful source/enclosure response and actual visual contrast, rather than treating relative transmission or absence of all detections as success. No shared source strength or hearing rule is changed on this evidence.
+
+### Reproduce and audit
+
+Run `node --import tsx tools/gameplay/deep-corner.ts <unused-output.json> <layout> [standard|sweep]`. The new layout names are `chambers8`, `chambers12`, `chambers16`, `chambers8moss`, `chambers8compact` and `chambers8compactmoss`. Each standard run has eight fresh worlds; the sweep has eighteen. Complete geometry arrays and hashes accompany the new records, in addition to source increments, ear samples and observations. As before, finite-field checks occur at the end of each arm, not after every physical update. The initial generator typecheck required an explicit loop-variable annotation; subsequent typecheck and lint pass.
+
+The maintained `node --import tsx tools/perception/corner-audit.ts <unused-audit.json> <report.json> [...]` replays saved ears through production hearing, independently recomputes every 14-sample RMS, checks source hashes/matched pairs and reconstructs each new geometry. It records its own/runtime fingerprints and rejects changes during its run. The final audit reproduces all **59,400 observations and RMS values** from **66 fresh physical worlds** across seven reports. The audit itself performs no new propagation. Five deliberately corrupted copies are rejected: incomplete status, changed ear sample, changed heard decision, changed geometry and changed source hash. Original measurements are preserved.
+
+| Ignored report | SHA-256 |
+| --- | --- |
+| artifacts/gameplay/deep-chambers8-20261014.json | `5c19bb8b0a5c3154513600e1076d89bab5e905b2938304e260118fae1ed8cd53` |
+| artifacts/gameplay/deep-chambers12-20261014.json | `6eec9540398d51b76116b7e6df930d8ef9a0628086f690db92409a1427c524ee` |
+| artifacts/gameplay/deep-chambers16-20261014.json | `87e04b68e3e007382ff1ef3e068d4015ab8eeb3023d97c3643efe4f9514d4c16` |
+| artifacts/gameplay/deep-chambers8moss-20261014.json | `07e30417de3cee2c11d8f56aefb684d6641a7c27516c5453718b45e9e31bfa28` |
+| artifacts/gameplay/deep-chambers8-sweep-20261014.json | `d512255a2061ae77e972498f7451bfb2034f3f4c526aa9b7611df8614a9d2519` |
+| artifacts/gameplay/deep-chambers8compact-20261014.json | `960b9a71ca8f51b7c16653c1b50f025f81a939718405f607afb19e33e273f1d6` |
+| artifacts/gameplay/deep-chambers8compactmoss-20261014.json | `19bf316dbc30d628543ed168e0e4bd3cc119211de67128daf0e1d0fd23f64109` |
+| artifacts/gameplay/deep-chambers-complete-audit-20261014.json | `fac2ce434af7fcd7e1eaa51a4a2e95f1469f5f3d519e58866c3f1f5d3143f148` |
+| artifacts/gameplay/corner-audit-negative-20261014.json | `08fd20fd183acd2a4f14cf6c7dae1fddfb32f3030fc0e43efaad463ba03848b3` |
+
+The first three runs share source fingerprint `f2acb6581d47a3fe33cd2ccf365a48d508f2e902eeb7a329886074fffacdf1f7`; moss/sweep use `b2c2e7dc3c4b84e83c708275a5256c3cf769b2026ec3d04643aa982e86618ef8`; the compact pair uses `bfe6ed3e8f16f295d16aeddc7099683de33b8b235d5babd98fc66ba8d8df25d0`. These differences reflect diagnostic-tool additions between completed runs. All share the unchanged production implementation. CPU wall times of 23–144 seconds describe diagnostic execution, not gameplay performance.
