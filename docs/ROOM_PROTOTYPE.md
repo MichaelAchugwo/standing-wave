@@ -4,6 +4,8 @@ The [Pump Hall](MACHINE_ROOM.md), linked as **Try the pump hall**, combines the 
 
 The [cloak rehearsal](CLOAK.md) is available through **Try the cloak** or `room.html?cloak=1`. It adds a one-use temporary muffling item at the entrance, ordinary keyboard/touch interaction and coherent restart. It is a safe development room, not the planned chapter-six encounter.
 
+The [hand-bell rehearsal](HAND_BELL.md) is available through **Try the hand bell** or `room.html?handbell=1`. Hold Q or **Place bell**, aim nearby and release to place and strike a passive ringing object. Cancellation or obstructed placement retains it. The bell blocks movement and stays where placed; Restart gives it back. This room is a safe item rehearsal, with complete-world ownership/restoration support, not a completed chapter-seven decoy encounter.
+
 Updated 2026-10-14. This is partial M3 development while M2 performance remains open. It is not the completed Listening Room or a release acceptance result.
 
 The title screen now starts the separate [authored opening halls](CAMPAIGN.md). They share this runtime, with level-specific cell maps, aspect ratio, sensors, actors, input logs and entry checkpoints. `/room.html` retains the original sandbox; it is not silently relabeled chapter 1.

@@ -28,7 +28,7 @@ export interface PlayerState {
   cloak?: CloakState;
 }
 const copy = (state: PlayerState): PlayerState => ({ ...state, ...(state.cloak ? { cloak: { ...state.cloak } } : {}), stone: state.stone ? { ...state.stone } : null, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
-export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number }; cloak?: { x: number; y: number } }
+export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number }; cloak?: { x: number; y: number }; handBell?: boolean }
 export interface PlayerWorldTick {
   beforeSubstep: (player: { x: number; y: number }) => { sources: readonly SourceIncrement[]; sensors: readonly SensorPoint[]; solid: CircleBody };
   completed: (samples: SensorBlock, player: Readonly<PlayerState>) => void;

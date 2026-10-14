@@ -54,3 +54,5 @@ The final cache-version correction builds to 558,999 bytes, with zero banned mat
 | `artifacts/offline-hardened-build-info-20261014.json` | `5af4f31675b95b8ccf33718320c0bc6ca38a9394193331f103ff767776f63788` |
 
 All **20 final offline/foundations browser cases pass**, with no skips or retries, in 99.076 seconds. This includes the identical-source/different-assets update fixture and the cached startup-race test. Final report: `artifacts/offline-final-browser-20261014.json`, SHA-256 `cab7a58e81c4fd258d1487ae07acccd695de91390503e26962e7f26795e49468`. The remaining earlier full-suite skip and full-release/platform limitations remain explicit.
+
+The later carried-bell integration adds `?handbell=1` to offline room coverage. Both cold-start desktop/touch cases and all three worker-update cases pass in `artifacts/hand-bell-full-browser-20261014.json`, alongside denied-worker access and the foundations lifecycle checks. [HAND_BELL](HAND_BELL.md) records the final build/report hashes and the two unrelated menu-count failures with passing follow-up. Actual iOS/Android offline validation remains pending.

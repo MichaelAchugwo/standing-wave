@@ -3,9 +3,69 @@ import { insertAcousticMaterials } from '../acoustics/insertion';
 import type { AcousticSnapshot } from '../acoustics/cpu/solver';
 import { parseMaterialMap, type MaterialMap } from '../content/schema';
 import { circleFits, type CircleBody } from '../world/collision';
+import { booleanAt, integerAt, literalAt, objectAt } from '../core/validation';
+import { parseCommand, type GameCommand } from '../core/commands';
 
 export const HAND_BELL = Object.freeze({ reach: 0.9, width: 7, height: 4 });
 export interface BellAnchor { x: number; y: number }
+export interface HandBellState { version: 1; held: boolean; placed: (BellAnchor & { step: number }) | null }
+export const freshHandBell = (): HandBellState => ({ version: 1, held: false, placed: null });
+
+/** Reject every blocked cell rectangle touched by the reach segment, including
+ * corner contacts. Endpoint-only checks would permit placement through walls. */
+export function clearBellReach(map: MaterialMap, from: { x: number; y: number }, anchor: BellAnchor) {
+  const size = map.cellSizeMeters, to = { x: (anchor.x + 0.5) * size, y: (anchor.y + 0.5) * size };
+  for (let y = Math.floor(Math.min(from.y, to.y) / size); y <= Math.floor(Math.max(from.y, to.y) / size); y++) for (let x = Math.floor(Math.min(from.x, to.x) / size); x <= Math.floor(Math.max(from.x, to.x) / size); x++) {
+    if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
+    if (map.walkable[y * map.width + x] && map.materials[y * map.width + x] !== 1) continue;
+    let low = 0, high = 1;
+    for (const [start, end, minimum] of [[from.x, to.x, x * size], [from.y, to.y, y * size]]) {
+      const delta = end! - start!;
+      if (delta === 0) { if (start! < minimum! || start! > minimum! + size) high = -1; }
+      else { const a = (minimum! - start!) / delta, b = (minimum! + size - start!) / delta; low = Math.max(low, Math.min(a, b)); high = Math.min(high, Math.max(a, b)); }
+    }
+    if (low <= high) return false;
+  }
+  return true;
+}
+
+export function restoreHandBell(value: unknown, map: MaterialMap, config: AcousticConfig, step: number) {
+  const input = objectAt(value, 'handBell', ['version', 'held', 'placed']);
+  const state: HandBellState = { version: literalAt(input.version, 'handBell.version', 1), held: booleanAt(input.held, 'handBell.held'), placed: null };
+  if (input.placed !== null) {
+    const p = objectAt(input.placed, 'handBell.placed', ['x', 'y', 'step']);
+    const placed = { x: integerAt(p.x, 'handBell.x'), y: integerAt(p.y, 'handBell.y'), step: integerAt(p.step, 'handBell.step', 0, step - 1) };
+    if (state.held || placed.step % ACOUSTICS.substeps || !planHandBellPlacement(map, config, placed, [])) throw Error('Invalid placed hand bell.');
+    state.placed = placed;
+  }
+  return state;
+}
+
+export function handBellMap(map: MaterialMap, config: AcousticConfig, state?: HandBellState) {
+  if (!state?.placed) return map;
+  const plan = planHandBellPlacement(map, config, state.placed, []);
+  if (!plan) throw Error('Placed bell disagrees with base geometry.');
+  return plan.map;
+}
+
+export function prepareHandBellCommands(state: HandBellState, commands: readonly GameCommand[], player: { x: number; y: number; step: number }, map: MaterialMap, config: AcousticConfig, bodies: readonly CircleBody[], sourceCells: readonly number[]) {
+  const next: HandBellState = { ...state, placed: state.placed ? { ...state.placed } : null }, forwarded: GameCommand[] = [];
+  let placement: ReturnType<typeof planHandBellPlacement>;
+  for (const input of commands) {
+    const command = parseCommand(input);
+    if (command.kind !== 'throw' || state.placed) { forwarded.push(command); continue; }
+    if (command.phase === 'hold') next.held = !next.placed;
+    else if (command.phase === 'cancel') next.held = false;
+    else {
+      const anchor = next.held && !next.placed ? handBellAim(player, command.aim) : undefined;
+      next.held = false;
+      if (!anchor || !clearBellReach(map, player, anchor)) continue;
+      placement = planHandBellPlacement(map, config, anchor, bodies, sourceCells);
+      if (placement) next.placed = { ...anchor, step: player.step };
+    }
+  }
+  return { state: next, commands: forwarded, placement };
+}
 
 /** Qualified 2x2 cavity/four-cell neck. Anchor is the strike cell, not a
  * geometric centre. All cells belong to one carried object, including metal. */

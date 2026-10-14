@@ -17,6 +17,7 @@ export const MACHINE_FREQUENCIES = Object.freeze([7, 11, 17, 23, 31, 37]);
  * so the existing content hash + field checkpoint also restore the source phase. */
 export class AmbientSources {
   private readonly loops: readonly Loop[];
+  get cells() { return [...new Set(this.loops.map((loop) => loop.cell))]; }
   constructor(value: unknown, map: SourceMap) {
     const sources = arrayAt(value, 'worldSources'), ids = new Set<string>();
     if (sources.length > 64) throw new Error('Too many world sources.');

@@ -2,6 +2,8 @@
 
 The [cloak rehearsal](CLOAK.md) uses version-5 complete in-memory world checkpoints for one-use state, remaining simulation time and gain fade. These are separate from the entrance progress record described below; no live field or cloak timer is stored in localStorage.
 
+The [hand-bell rehearsal](HAND_BELL.md) adds version 6 for carried/held/placed ownership, grid anchor and placement step, together with the complete field and ordinary finite strike pulse. It validates the composed collision/material map and reserved world-source cells before exposing the restored world. Held, mid-strike and ringing CPU snapshots are checked against uninterrupted play. These are also in-memory world checkpoints; Continue still stores reached entrances only.
+
 Development after `a3d17c2`, October 14, 2026. The title screen now offers Continue after a chapter entrance has been reached. Continue restores a fresh world at the furthest reached hall entrance, using the existing coherent field/player/monster entry checkpoint. It does not resume arbitrary mid-hall positions or serialize a live GPU field into browser storage.
 
 ## Save boundary and data

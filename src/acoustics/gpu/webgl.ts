@@ -12,6 +12,7 @@ import type { AcousticBatchTiming } from './timing';
 import { coefficientRegions, regionVertex, splitSourceRegions } from './regions';
 import { revealGl, revealPresentGl } from './reveal';
 import { openedMaterials } from '../geometry';
+import { insertAcousticMaterials } from '../insertion';
 
 type Scheduler = { postTask(callback: () => void, options: { delay: number; priority: 'user-visible' }): Promise<void> };
 /** Full WebGL2 path, with exact intermediate sources and sensors in two-step fusion. */
@@ -181,6 +182,48 @@ export class WebGlAcoustics {
     this.ready();
     const materials = openedMaterials(this.initial.materials, cells);
     if (!cells.length) return;
+    await this.updateMaterials(materials);
+  }
+  async insertMaterials(materials: Uint8Array) {
+    this.ready(); this.busy = true;
+    const owned = materials.slice();
+    try {
+      const next = insertAcousticMaterials(await this.readSnapshot(), owned);
+      await this.updateMaterials(next.materials, next);
+    } finally { this.busy = false; }
+  }
+  private uploadState(snapshot: AcousticSnapshot) {
+    const gl = this.gl, { width, height, components } = snapshot.config;
+    let planes: Float32Array<ArrayBuffer>[];
+    if (this.vector) planes = vectorTextureLayout(snapshot.config, this.textureHeight).pack(snapshot.state);
+    else {
+      const state = new Float32Array(this.textureWidth * this.textureHeight * 4), py = new Float32Array(this.textureWidth * this.textureHeight);
+      for (let c = 0; c < components; c++) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const i = c * width * height + y * width + x, j = y * this.textureWidth + c * width + x;
+        state.set([snapshot.state.p[i]!, snapshot.state.vx[i]!, snapshot.state.vy[i]!, snapshot.state.px[i]!], j * 4); py[j] = snapshot.state.py[i]!;
+      }
+      if (this.compact.enabled) {
+        for (let c = 0; c < components; c++) for (let i = 0; i < width * height; i++) if (this.compact.haloIndex(i) < 0) state[(Math.floor(i / width) * this.textureWidth + c * width + i % width) * 4 + 3] = 0;
+        for (let c = 0; c < components; c++) for (let h = 0; h < this.compact.haloCells; h++) {
+          const proxy = this.compact.proxy(h), cell = this.compact.cell(h);
+          state[(Math.floor(proxy / width) * this.textureWidth + c * width + proxy % width) * 4 + 3] = snapshot.state.py[c * width * height + cell]!;
+        }
+      }
+      planes = this.scalar ? [0, 1, 2].map((lane) => state.filter((_, i) => i % 4 === lane)) : [state, py];
+      if (this.scalar) {
+        const aux = new Float32Array(py.length * 2);
+        for (let i = 0; i < py.length; i++) { aux[i * 2] = state[i * 4 + 3]!; aux[i * 2 + 1] = py[i]!; }
+        planes.push(aux);
+      }
+    }
+    for (const textures of this.states) for (let i = 0; i < textures.length; i++) {
+      if (this.compact.enabled && i > 0) continue;
+      gl.bindTexture(gl.TEXTURE_2D, textures[i]!);
+      const format = this.vector ? gl.RGBA : this.scalar ? i === 3 ? gl.RG : gl.RED : i === 0 ? gl.RGBA : gl.RED;
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.textureWidth, this.textureHeight, format, gl.FLOAT, planes[i]!);
+    }
+  }
+  private async updateMaterials(materials: Uint8Array, snapshot?: AcousticSnapshot) {
     const table = gpuCoefficients(this.initial.config, materials), gl = this.gl;
     const rows = Math.ceil(table.data.length / (256 * 4));
     if (rows > Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) throw new Error('Acoustic coefficient table exceeds texture limits.');
@@ -190,8 +233,11 @@ export class WebGlAcoustics {
     try {
       const next = [this.texture(256, rows, gl.RGBA32F, gl.RGBA, gl.FLOAT, data),
         this.texture(this.initial.config.width, this.initial.config.height, gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, table.temporalIndices)];
-      this.updateRegions(table.temporalIndices); this.check();
+      this.updateRegions(table.temporalIndices);
+      if (snapshot) { this.uploadState(snapshot); await this.complete(); }
+      this.check();
       this.fixed[0] = next[0]!; this.fixed[1] = next[1]!; this.initial.materials.set(materials);
+      if (snapshot) for (const key of ['p', 'vx', 'vy', 'px', 'py'] as const) this.initial.state[key].set(snapshot.state[key]);
       for (const texture of old) { gl.deleteTexture(texture); this.textures.splice(this.textures.indexOf(texture), 1); }
     } catch (error) { this.failure = String(error); throw error; }
     finally { this.busy = false; }
@@ -341,7 +387,9 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
   }
   async snapshot(): Promise<AcousticSnapshot> {
     this.ready(); this.busy = true;
-    try {
+    try { return await this.readSnapshot(); } finally { this.busy = false; }
+  }
+  private async readSnapshot(): Promise<AcousticSnapshot> {
       await this.complete();
       const gl = this.gl, { width, height, components } = this.initial.config;
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[this.side]!); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
@@ -386,7 +434,6 @@ for(int c=0;c<${components};c++)result+=tint[c]*min(1.0,abs(${this.vector ? 'tex
       }
       for (const name of ['p', 'vx', 'vy', 'px', 'py'] as const) if (result.state[name].some((value) => !Number.isFinite(value))) throw new Error('Nonfinite acoustic GPU state.');
       return result;
-    } finally { this.busy = false; }
   }
   destroy() {
     if (this.disposed) return; this.disposed = true; const gl = this.gl;

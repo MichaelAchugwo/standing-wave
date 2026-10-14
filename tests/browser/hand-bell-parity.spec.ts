@@ -22,5 +22,6 @@ for (const backend of ['webgpu', 'webgl2'] as const) test(`hand bell insertion p
   expect(result.steps).toBe(5432); expect(result.samples).toBe(21728); expect(result.attributionSamples).toBe(65184);
   expect(result.restores).toEqual([392, 2660]); expect(result.sourceCounts).toEqual([252, 151, 252]);
   expect(result.insertion?.step).toBe(140); expect(result.insertion?.changedCells).toBe(25);
+  expect(result.insertionBusyRejected).toBe(true);
   expect(result.insertion?.pressureBefore.every((v) => Number.isFinite(v) && v !== 0)).toBe(true);
 });

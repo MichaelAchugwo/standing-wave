@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "levelId": "hand-bell-room",
+  "levelHash": "3c9e3d6d46df5aabbfc0d384979dcd1b771a6c8d43902e4b631cc4c92a26a122",
+  "seed": 1,
+  "durationTicks": 91,
+  "commands": [
+    {
+      "tick": 0,
+      "sequence": 0,
+      "command": {
+        "kind": "throw",
+        "phase": "hold",
+        "aim": {
+          "x": 1.5,
+          "y": 3.4
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "sequence": 1,
+      "command": {
+        "kind": "throw",
+        "phase": "release",
+        "aim": {
+          "x": 1.5,
+          "y": 3.4
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "sequence": 2,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 0,
+      "sequence": 3,
+      "command": {
+        "kind": "run",
+        "held": true
+      }
+    },
+    {
+      "tick": 0,
+      "sequence": 4,
+      "command": {
+        "kind": "clap"
+      }
+    },
+    {
+      "tick": 90,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 90,
+      "sequence": 1,
+      "command": {
+        "kind": "run",
+        "held": false
+      }
+    },
+    {
+      "tick": 90,
+      "sequence": 2,
+      "command": {
+        "kind": "interact"
+      }
+    }
+  ]
+}

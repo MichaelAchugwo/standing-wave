@@ -30,6 +30,7 @@ export async function checkHandBell(backend: 'webgpu' | 'webgl2', insert = false
   const pressure: number[] = [], attribution: number[] = [], referenceAttribution: number[] = [];
   let peak = 0, fieldError = 0, sensorError = 0, classError = 0;
   let insertion: { step: number; changedCells: number; pressureBefore: number[] } | undefined;
+  let insertionBusyRejected = !insert;
   const compareFields = async () => {
     const snapshot = await solver!.snapshot();
     if (snapshot.step !== cpu.stepIndex) throw Error('Restored field clock differs.');
@@ -55,7 +56,9 @@ export async function checkHandBell(backend: 'webgpu' | 'webgl2', insert = false
         const b = prepareHandBellInsertion(before, map, protocol.source, [], cells.slice(1));
         if (!a || !b) throw Error('Test bell placement was rejected.');
         cpu = CpuAcoustics.restore(a.acoustic); reference = new CpuAcousticBackend(cpu, fixture.sensors);
-        solver.destroy(); solver = await create(b.acoustic); await compareFields();
+        const installation = solver.insertMaterials(b.acoustic.materials);
+        try { await solver.snapshot(); } catch (error) { insertionBusyRejected = String(error).includes('already in flight'); }
+        await installation; await compareFields();
         insertion = { step: offset, changedCells: b.cells.length, pressureBefore };
       }
       const steps = Array.from({ length: 14 }, (_, substep) => {
@@ -95,11 +98,11 @@ export async function checkHandBell(backend: 'webgpu' | 'webgl2', insert = false
     });
     const relative = { field: fieldError / peak, sensors: sensorError / peak, attribution: classError / peak };
     return { backend, steps: cpu.stepIndex, samples: pressure.length, attributionSamples: attribution.length,
-      sourceCounts, classPeaks, restores, tails, relative, referencePeak: peak, errors, insertion,
+      sourceCounts, classPeaks, restores, tails, relative, referencePeak: peak, errors, insertion, insertionBusyRejected,
       contentHash: await hashJson({ protocol, materials: [...fixture.materials], sensors: fixture.sensors, starts, cells, bursts: bursts.map((b) => [...b]), ...(insert ? { insert } : {}) }),
       passed: errors.length === 0 && peak > 0 && classPeaks.every((v) => Number.isFinite(v) && v > 0)
         && pressure.every(Number.isFinite) && attribution.every(Number.isFinite)
-        && (!insert || !!insertion)
+        && (!insert || !!insertion) && insertionBusyRejected
         && Object.values(relative).every((v) => Number.isFinite(v) && v <= 0.001)
         && tails.every((t) => t.retained >= protocol.criteria.lateToEarlyMin && t.lateRms >= protocol.criteria.farLateRmsMin),
       scope: 'Passive candidate, mixed finite sources, full field and sensor parity, two acoustic snapshot restores; optional insertion into a nonzero field. No ordinary item controls, creature decoy, audible quality, phone or timing acceptance.' };

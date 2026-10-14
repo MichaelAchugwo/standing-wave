@@ -4,7 +4,7 @@ The Bell Room is a safe prototype reached from the Listening Room's introductory
 
 This is a foundation for chapter 7. It is not a completed campaign chapter, placeable hand bell, finale, human listening assessment or proof of first-player comprehension. The original quiet/listener rooms and three campaign chapters retain their authored geometry. Phone and performance qualification remain pending; further 60 fps optimization is deferred under the user's instruction.
 
-The separate [hand-bell study](HAND_BELL.md) now qualifies a much smaller passive cavity for future placement, including mixed-source GPU parity and acoustic restoration. Its geometry is not yet a playable item; the fixed Bell Room remains unchanged.
+The separate [hand-bell rehearsal](HAND_BELL.md) uses a much smaller measured passive cavity with ordinary PC/touch placement, resident field insertion and version-6 world ownership/restoration. It is linked as **Try the hand bell**. Its moving-creature decoy challenge remains unfinished; the fixed Bell Room remains unchanged.
 
 ## Physical model and measurements
 

@@ -31,25 +31,29 @@ import { cloakRoomData } from './cloak-room';
 import { cloakSourceGain } from './cloak';
 import { machineRoom, machineRoomData, machineRoomSensors } from './machine-room';
 import { startOffline } from '../platform/offline';
+import { freshHandBell, handBellAim, type HandBellState } from './hand-bell';
+import { handBellRoomData } from './hand-bell-room';
 
 startOffline(document.getElementById('offline-note')!);
 
 const params = new URLSearchParams(location.search);
 const chapterNumber = params.has('chapter') ? Number(params.get('chapter')) : undefined;
 const chapter = chapterNumber === undefined ? undefined : loadChapter(chapterNumber);
-const machineEnabled = !chapter && params.get('machine') === '1';
-const cloakEnabled = !chapter && !machineEnabled && params.get('cloak') === '1';
-const bellEnabled = !chapter && !cloakEnabled && !machineEnabled && params.get('bell') === '1';
-const encounterEnabled = !chapter && !bellEnabled && !cloakEnabled && !machineEnabled && params.get('encounter') === '1';
+const handBellEnabled = !chapter && params.get('handbell') === '1';
+const machineEnabled = !chapter && !handBellEnabled && params.get('machine') === '1';
+const cloakEnabled = !chapter && !handBellEnabled && !machineEnabled && params.get('cloak') === '1';
+const bellEnabled = !chapter && !handBellEnabled && !cloakEnabled && !machineEnabled && params.get('bell') === '1';
+const encounterEnabled = !chapter && !handBellEnabled && !bellEnabled && !cloakEnabled && !machineEnabled && params.get('encounter') === '1';
 const cloak = machineEnabled ? machineRoomData.cloak : cloakEnabled ? cloakRoomData.cloak : undefined;
-const roomData = chapter?.roomData ?? (machineEnabled ? machineRoomData : cloakEnabled ? cloakRoomData : bellEnabled ? bellRoomData : encounterEnabled ? { ...quietRoomData, ...encounterData } : quietRoomData);
+const roomData = chapter?.roomData ?? (handBellEnabled ? handBellRoomData : machineEnabled ? machineRoomData : cloakEnabled ? cloakRoomData : bellEnabled ? bellRoomData : encounterEnabled ? { ...quietRoomData, ...encounterData } : quietRoomData);
 const levelContent = chapter?.content ?? roomData;
 const world = chapter ?? (machineEnabled ? machineRoom() : bellEnabled ? bellRoom() : encounterEnabled ? encounterRoom() : listeningRoom());
 const { width, height, halo, materials, floors, map } = world;
 const earPositions = chapter?.sensors ?? (machineEnabled ? machineRoomSensors : bellEnabled ? bellRoomSensors : quietEars);
 const monsterDefinition = chapter?.monster ?? (machineEnabled ? machineRoomData.monster : encounterEnabled ? encounterData.monster : undefined);
-const carriedStone = chapter?.carriedStone ?? !machineEnabled;
-const playerRoom = { carriedStone, exit: roomData.exit, ...(cloak ? { cloak } : {}) };
+const carriedStone = chapter?.carriedStone ?? (!machineEnabled && !handBellEnabled);
+const playerRoom = { carriedStone, exit: roomData.exit, ...(cloak ? { cloak } : {}), ...(handBellEnabled ? { handBell: true } : {}) };
+let handBell: HandBellState | undefined = handBellEnabled ? freshHandBell() : undefined;
 const glassDefinitions = 'glass' in world ? world.glass : [];
 let glass = glassDefinitions.length ? new GlassMechanisms(glassDefinitions, map, halo) : undefined;
 let glassState = glass?.snapshot();
@@ -61,6 +65,10 @@ let caught = false, catches = 0, respawnTimer = 0;
 if (machineEnabled) {
   document.querySelector('h1')!.textContent = strings.machineTitle;
   document.querySelector('.intro')!.textContent = strings.machineIntro;
+}
+if (handBellEnabled) {
+  document.querySelector('h1')!.textContent = strings.handBellTitle;
+  document.querySelector('.intro')!.textContent = strings.handBellIntro;
 }
 if (cloakEnabled) {
   document.querySelector('h1')!.textContent = strings.cloakTitle;
@@ -177,7 +185,11 @@ function draw() {
   const state = player.snapshot(); context.fillStyle = '#f2f0cf'; context.beginPath(); context.arc(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10, PLAYER.radius / ACOUSTICS.cellSize * 10, 0, 2 * Math.PI); context.fill();
   if (state.cloak?.fade) { context.save(); context.strokeStyle = '#80b99a'; context.lineWidth = 5; context.stroke(); context.restore(); }
   if (state.stone) { context.fillStyle = '#d9c6a0'; context.beginPath(); context.arc(state.stone.x / ACOUSTICS.cellSize * 10, state.stone.y / ACOUSTICS.cellSize * 10, 4, 0, 2 * Math.PI); context.fill(); }
-  if (state.throwHeld) { context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(aim.x / ACOUSTICS.cellSize * 10, aim.y / ACOUSTICS.cellSize * 10); context.stroke(); }
+  if (state.throwHeld || handBell?.held) {
+    const anchor = handBell?.held ? handBellAim(state, aim) : undefined;
+    const target = anchor ? { x: (anchor.x + 0.5) * ACOUSTICS.cellSize, y: (anchor.y + 0.5) * ACOUSTICS.cellSize } : aim;
+    context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(target.x / ACOUSTICS.cellSize * 10, target.y / ACOUSTICS.cellSize * 10); context.stroke();
+  }
   context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10);
   if (monster) {
     const m = monster.snapshot(), pose = m.state.pose, x = pose.x / ACOUSTICS.cellSize * 10, y = pose.y / ACOUSTICS.cellSize * 10;
@@ -189,6 +201,9 @@ function draw() {
     context.restore();
   }
   document.querySelector('#inventory')!.textContent = caught ? 'Caught. A fresh start is close.' : state.completed ? 'You found the way out.' : `${state.carrying ? 'Stone carried' : state.stone?.remaining ? 'Stone in flight' : state.stone ? 'Stone on the ground' : 'Hands empty'}${state.hiding ? ' · Hidden in the moss or water' : ''}${state.cloak ? ' · ' + (!state.cloak.used ? strings.cloakReady : state.cloak.remaining || state.cloak.fade ? strings.cloakActive : strings.cloakSpent) : ''}`;
+  if (handBell && !caught && !state.completed) document.querySelector('#inventory')!.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellCarried;
+  const itemButton = document.querySelector<HTMLButtonElement>('#throw')!;
+  if (handBell) { itemButton.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellPlace; itemButton.disabled = !!handBell.placed; }
   const needle = document.querySelector<HTMLElement>('#needle')!;
   const nearby = nearbyNeedle(state);
   needle.style.transform = `rotate(${-55 + nearby.value * 110}deg)`; needle.parentElement!.hidden = !!chapter || !state.hum || nearby.distance > 30;
@@ -207,10 +222,12 @@ async function frame() {
     if (audio.snapshot().state !== 'running') { suspend(); return; }
     if (!audio.canAcceptBlock()) return;
     const input = commands; commands = [];
-    const result = await advanceRoomTick({ player, monster, glass, doors }, ticks, solver!, input, earPositions, { floors, room: playerRoom, monster: monsterDefinition });
+    const result = await advanceRoomTick({ player, monster, glass, doors, bell: handBell }, ticks, solver!, input, earPositions, { floors, room: playerRoom, monster: monsterDefinition,
+      ...(handBellEnabled ? { map, config: { width, height, halo, components: 3 as const }, sourceCells: world.ambient.cells } : {}) });
     const { samples } = result;
     player = result.player; monster = result.monster; glass = result.glass; glassState = glass?.snapshot();
     doors = result.doors; doorState = doors?.snapshot();
+    handBell = result.bell;
     if (result.map) paintSurfaces(result.map.materials);
     caught = result.caught;
     input.forEach((command, sequence) => { if (inputLog.length < 100000) inputLog.push({ tick: samples.firstStep / 14 | 0, sequence, command }); else replayOverflow = true; });
@@ -254,10 +271,10 @@ async function openRoom() {
     }
     const hash = await hashJson(levelContent), config = { width, height, components: 3 as const, halo };
     const room = playerRoom;
-    entryCheckpoint ??= { version: cloak ? 5 : doorDefinitions.length ? 4 : glassDefinitions.length ? 3 : monsterDefinition ? 2 : 1, ...(monsterDefinition ? { monster: new MonsterBody(map, monsterDefinition).snapshot() } : {}),
+    entryCheckpoint ??= { version: handBellEnabled ? 6 : cloak ? 5 : doorDefinitions.length ? 4 : glassDefinitions.length ? 3 : monsterDefinition ? 2 : 1, ...(handBellEnabled ? { bell: freshHandBell() } : {}), ...(monsterDefinition ? { monster: new MonsterBody(map, monsterDefinition).snapshot() } : {}),
       ...(doorDefinitions.length ? { doors: new SoundDoors(doorDefinitions, map, halo).snapshot() } : {}),
       ...(glassDefinitions.length ? { glass: new GlassMechanisms(glassDefinitions, map, halo).snapshot() } : {}), levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
-    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room, glass: glassDefinitions, doors: doorDefinitions, ...(monsterDefinition ? { monster: monsterDefinition } : {}) });
+    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room, glass: glassDefinitions, doors: doorDefinitions, sourceCells: world.ambient.cells, ...(monsterDefinition ? { monster: monsterDefinition } : {}) });
     solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
     // A fresh canvas also replaces lost graphics contexts and visual history.
     const fresh = field.cloneNode(false) as HTMLCanvasElement; field.replaceWith(fresh); field = fresh;
@@ -275,6 +292,7 @@ async function openRoom() {
     await solver.presentOn(field, width * 10, height * 10, false, true);
     player = restored.player; monster = restored.monster; glass = restored.glass; glassState = glass?.snapshot(); paintSurfaces(restored.map.materials);
     doors = restored.doors; doorState = doors?.snapshot();
+    handBell = restored.bell;
     caught = false; rattle = restored.rattle; ticks = new AcousticTicks(new AmbientBackend(solver, world.ambient), sensors.length);
     failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
     measuredClassPeaks.fill(0);
@@ -374,5 +392,5 @@ window.addEventListener('blur', suspend);
 screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });
 window.addEventListener('pagehide', () => { suspend(); });
-Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, doors: doorState ? structuredClone(doorState) : undefined, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: nearbyNeedle().value, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
+Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, bell: handBell ? structuredClone(handBell) : undefined, doors: doorState ? structuredClone(doorState) : undefined, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: nearbyNeedle().value, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();
