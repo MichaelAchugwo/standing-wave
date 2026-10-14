@@ -1,0 +1,15 @@
+{
+  "id": "machine-room",
+  "width": 128,
+  "height": 96,
+  "halo": 8,
+  "liningThickness": 2,
+  "alcove": { "top": 48, "right": 33, "thickness": 2, "doorTop": 68, "doorBottom": 75 },
+  "pump": { "left": 56, "right": 64, "top": 26, "bottom": 32 },
+  "spawn": { "x": 1.5, "y": 5.625 },
+  "exit": { "x": 8.7, "y": 5.625, "radius": 0.45 },
+  "cloak": { "x": 1.5, "y": 5.625 },
+  "rattle": { "x": 60, "y": 30 },
+  "monster": { "home": { "x": 4.6875, "y": 3.125, "heading": 1.5707963267948966 }, "seed": 3917 },
+  "worldSources": [ { "id": "pump", "kind": "machine", "cell": 3900, "firstStep": 0, "amplitude": 0.12, "seed": 1296126795 } ]
+}

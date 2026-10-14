@@ -29,21 +29,23 @@ import { actionForKey } from './keybindings';
 import { bindingPanel } from './keybindings-panel';
 import { cloakRoomData } from './cloak-room';
 import { cloakSourceGain } from './cloak';
+import { machineRoom, machineRoomData, machineRoomSensors } from './machine-room';
 
 const params = new URLSearchParams(location.search);
 const chapterNumber = params.has('chapter') ? Number(params.get('chapter')) : undefined;
 const chapter = chapterNumber === undefined ? undefined : loadChapter(chapterNumber);
-const cloakEnabled = !chapter && params.get('cloak') === '1';
-const bellEnabled = !chapter && !cloakEnabled && params.get('bell') === '1';
-const encounterEnabled = !chapter && !bellEnabled && !cloakEnabled && params.get('encounter') === '1';
-const cloak = cloakEnabled ? cloakRoomData.cloak : undefined;
-const roomData = chapter?.roomData ?? (cloakEnabled ? cloakRoomData : bellEnabled ? bellRoomData : encounterEnabled ? { ...quietRoomData, ...encounterData } : quietRoomData);
+const machineEnabled = !chapter && params.get('machine') === '1';
+const cloakEnabled = !chapter && !machineEnabled && params.get('cloak') === '1';
+const bellEnabled = !chapter && !cloakEnabled && !machineEnabled && params.get('bell') === '1';
+const encounterEnabled = !chapter && !bellEnabled && !cloakEnabled && !machineEnabled && params.get('encounter') === '1';
+const cloak = machineEnabled ? machineRoomData.cloak : cloakEnabled ? cloakRoomData.cloak : undefined;
+const roomData = chapter?.roomData ?? (machineEnabled ? machineRoomData : cloakEnabled ? cloakRoomData : bellEnabled ? bellRoomData : encounterEnabled ? { ...quietRoomData, ...encounterData } : quietRoomData);
 const levelContent = chapter?.content ?? roomData;
-const world = chapter ?? (bellEnabled ? bellRoom() : encounterEnabled ? encounterRoom() : listeningRoom());
+const world = chapter ?? (machineEnabled ? machineRoom() : bellEnabled ? bellRoom() : encounterEnabled ? encounterRoom() : listeningRoom());
 const { width, height, halo, materials, floors, map } = world;
-const earPositions = chapter?.sensors ?? (bellEnabled ? bellRoomSensors : quietEars);
-const monsterDefinition = chapter?.monster ?? (encounterEnabled ? encounterData.monster : undefined);
-const carriedStone = chapter?.carriedStone ?? true;
+const earPositions = chapter?.sensors ?? (machineEnabled ? machineRoomSensors : bellEnabled ? bellRoomSensors : quietEars);
+const monsterDefinition = chapter?.monster ?? (machineEnabled ? machineRoomData.monster : encounterEnabled ? encounterData.monster : undefined);
+const carriedStone = chapter?.carriedStone ?? !machineEnabled;
 const playerRoom = { carriedStone, exit: roomData.exit, ...(cloak ? { cloak } : {}) };
 const glassDefinitions = 'glass' in world ? world.glass : [];
 let glass = glassDefinitions.length ? new GlassMechanisms(glassDefinitions, map, halo) : undefined;
@@ -53,6 +55,10 @@ let doors = doorDefinitions.length ? new SoundDoors(doorDefinitions, map, halo) 
 let doorState = doors?.snapshot();
 let monster = monsterDefinition ? new MonsterBody(map, monsterDefinition) : undefined;
 let caught = false, catches = 0, respawnTimer = 0;
+if (machineEnabled) {
+  document.querySelector('h1')!.textContent = strings.machineTitle;
+  document.querySelector('.intro')!.textContent = strings.machineIntro;
+}
 if (cloakEnabled) {
   document.querySelector('h1')!.textContent = strings.cloakTitle;
   document.querySelector('.intro')!.textContent = strings.cloakIntro;

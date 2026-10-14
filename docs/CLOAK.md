@@ -1,5 +1,7 @@
 # Temporary muffling cloak
 
+The later [Pump Hall](MACHINE_ROOM.md) combines this item with machinery and the full creature. Its matched controls establish masking of later footsteps, but both wrapped and unwrapped routes also complete with the pump off. A cloak-dependent stealth solution remains unproven.
+
 The required cloak now has a playable safe rehearsal at `room.html?cloak=1`, linked from the quiet room. Use the ordinary **Pick up / hide / use** control or its keyboard binding while at the entrance. It wraps the player once for ten simulation seconds, then wears out. Restart restores it with the rest of the room. This rehearsal reuses the quiet room; it is not chapter 6 or a completed machine-masking encounter.
 
 The provisional item choices are ten seconds, a quarter of ordinary source amplitude, and 28 acoustic steps of fade at each end. Duration follows the existing 840 Hz simulation clock, so pausing, audio backpressure or a slow device cannot spend the item in wall time. Repeated interaction cannot extend or recharge it. Exit interaction takes priority when in reach; elsewhere the cloak takes priority over stone pickup and hiding while it is unused and within 0.6 metres.

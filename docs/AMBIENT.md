@@ -1,5 +1,7 @@
 # Physical ambient sources
 
+Later October 14: the separate [Pump Hall](MACHINE_ROOM.md) now combines physical machinery, full creature behavior, cloak use and an ordinary playable exit. Six matched full-room controls show later footsteps detected without the pump and masked beside it, while retaining startup reactions and self-noise behavior. Both quiet and pump routes are currently easy to finish; this does not complete chapter 6 or replace the frozen A3 fixture below.
+
 Development after `870000a`, October 14, 2026. The Listening Room now has a dripping pipe. The same source scheduler supports continuous machinery for later authored halls. Chapters 1–3 and the separate listener encounter currently have no authored ambience. This does not complete the machine chapter or qualify masking gate A3.
 
 `src/world/ambient.ts` validates and compiles at most 64 sources per map. IDs must be unique; source cells must be inside the physical domain, outside stone and the absorbing halo. Amplitude is finite and bounded to [0, 1]. Drips specify integer first step, repeat period and duration, plus a positive frequency no higher than 38.4 Hz. Their Hann bursts use the existing source routine. The source is silent between bursts.

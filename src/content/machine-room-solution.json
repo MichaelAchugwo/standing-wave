@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "levelId": "machine-room",
+  "levelHash": "65a9b072c5856ff163820d78c236a8cc9c20faf8adc10983d7cf61e24d018cd4",
+  "seed": 1,
+  "durationTicks": 241,
+  "commands": [
+    {
+      "tick": 0,
+      "sequence": 0,
+      "command": {
+        "kind": "interact"
+      }
+    },
+    {
+      "tick": 0,
+      "sequence": 1,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 240,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 240,
+      "sequence": 1,
+      "command": {
+        "kind": "interact"
+      }
+    }
+  ]
+}

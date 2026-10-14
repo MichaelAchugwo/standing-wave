@@ -27,6 +27,8 @@ export const strings = {
   settingsNewer: 'Saved preferences need a newer game. Changes apply here only.',
   keysTitle: 'Keyboard controls',
   cloakTitle: 'The borrowed cloak',
+  machineTitle: 'The pump hall',
+  machineIntro: 'The pump fills this hall with a steady rumble. The narrow entrance offers shelter. A cloak lies at your feet; use it to soften your sounds for a short while, then find the far door.',
   cloakIntro: 'A soft cloak lies at your feet. Use it to wrap yourself for a short while. Your steps, clap and hum grow quieter; thrown stones still land loudly. It can be used once. Restart to try again.',
   cloakReady: 'Cloak at the entrance',
   cloakActive: 'Wrapped in the cloak',
