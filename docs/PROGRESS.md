@@ -1,5 +1,11 @@
 # Standing Wave progress
 
+## 2026-10-14 — Cloak against the full listener
+
+Completed sixteen full CPU worlds comparing still/walking controls with and without ordinary cloak use at four fixed distances. Movement and emitted source timing/cells match, wrapped footstep amplitudes are exactly one quarter, and silent controls remain silent/asleep. All walking arms still cause investigation: the cloak has not demonstrated a stealth solution in this open-floor scenario. No arm hunts or captures in the fixed interval, including the unwrapped positive controls. [CLOAK.md](CLOAK.md) records the full outcomes and limits.
+
+All 4,800 production brain decisions match a second brain fed only permitted samples/pose/route/self-sound inputs. A separate saved-report audit reproduces them, and five corrupted-report controls are rejected. Typecheck/lint pass. Runtime/physics/hearing and browser assets remain unchanged; no additional unit/browser/phone acceptance is claimed. Chapter-six work must combine the item with measured environmental masking and a real route.
+
 ## 2026-10-14 — Temporary cloak gameplay
 
 Implemented the required temporary muffling item with ordinary interaction, one use, ten simulation seconds, smooth source-gain fades, coherent version-5 world checkpoints and a safe room linked from the quiet room. It affects player steps/claps/humming and their optional local feedback; distant impacts and existing travelling fields remain unchanged. [CLOAK.md](CLOAK.md) records provisional choices and evidence. Chapter-six encounter integration remains unfinished.

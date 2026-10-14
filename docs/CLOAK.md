@@ -37,3 +37,36 @@ Reproduce with `npm test -- tests/unit/cloak.test.ts`, `npm run test:gameplay --
 | artifacts/cloak-browser-followup-20261014.json | `4f3c4de784a23276571ac4bb6ad39e862ef1297eb8c374e0811d2e2e94da18c2` |
 | artifacts/cloak-final-build-info-20261014.json | `ee8a62e4ad56f8a0cfee4ad4fa71150ae989a0f4f6d0c86139ed616b825be169` |
 | artifacts/gameplay/cloak-regression-20261014.json | `82f22ef9a49c3b4875451c50db99b51ff5e43007d0d4f8140a155c0c377ceefc` |
+
+## Full-creature comparison protocol
+
+`tools/gameplay/cloak-encounter.ts` tests the next integration question with an ordinary walking footstep and a fully moving/listening creature. The frozen exploratory corpus uses initial separations of 1.5, 2.5, 3.5 and 4.5 metres, with four independent worlds at each: stationary, stationary with cloak, walking, and walking with cloak. Every world has the same available item; only ordinary use and movement inputs differ. The field is 160×80 cells with a 12-cell halo, all three components and unchanged solver/hearing/source settings. The player begins at (2, 3.125) m and the creature to its right facing left, seed 61873.
+
+Each world runs 300 ticks, with cloak interaction at tick 90, movement in positive world y at tick 120, and stop at tick 141. This produces one ordinary footstep. Detection/alert/hunt counts score ticks 120–299. Creature head movement, navigation, collision, voices, self-noise handling and contact authorization all remain active. The measurement is an open-floor item comparison, not the later machine room or a campaign solution.
+
+For every completed tick, a second blind brain receives only the recorded total ear samples, own pose, prior route reply and ordinary own-sound state. Its complete state must exactly equal the production listener's brain. The report retains those permitted inputs, actual hearing observations, state hashes, player-only ear samples, ordinary commands and emitted sources. Matching controls require identical player movement, quarter-amplitude source increments at the same cells/times, and silent stationary arms with no catches or detections. Actual receiver signals can differ in more than amplitude after the creatures choose different poses; those differences must not be reported as a simple gain ratio.
+
+Run `node --import tsx tools/gameplay/cloak-encounter.ts --out=unused-report.json`. The output and journal must not already exist. Source/HEAD guards surround measurements, all original acoustic steps run, and failures preserve completed arms in the journal. A successful process establishes execution and matched-control invariants; it does not itself mean the cloak prevented detection. Inspect the per-arm outcomes before drawing that conclusion.
+
+### Measured full-creature results
+
+All sixteen worlds complete in 102.973 seconds. Every control invariant passes, and all 4,800 permitted-input brain replays match. The cloak reduces emitted footstep amplitude to one quarter at identical source cells and times. It does **not** prevent the ordinary walking footstep from waking this creature at any tested distance.
+
+| Initial separation | Ordinary walking detection ticks | Wrapped walking detection ticks | Final creature mode in both walking arms |
+| --- | ---: | ---: | --- |
+| 1.5 m | 7 | 6 | investigate |
+| 2.5 m | 6 | 6 | investigate |
+| 3.5 m | 7 | 5 | investigate |
+| 4.5 m | 6 | 5 | investigate |
+
+Both stationary arms at every distance remain asleep with zero player source energy, detections and catches. Every walking arm generates exactly one footstep; none enters hunt or causes a capture in this five-second interval. The unwrapped control also avoids capture, so these results do not establish an escape advantage or cloak-dependent solution. Author the later stealth encounter around measured combinations of movement, cover and ambient masking; do not add a privileged cloak exception to perception or alter thresholds to force a desired result.
+
+`cloak-encounter-audit.ts` independently reads the saved report, reconstructs all 4,800 blind-brain updates, checks observations/state hashes, recounts the outcomes, and verifies ordinary command schedules and matched movement/source controls. It passes. Separate negative controls corrupt ears, outcome counts, source gain, commands and trial coverage; all five are rejected. This is a saved-data audit, not a second physical solve. Run `node --import tsx tools/gameplay/cloak-encounter-audit.ts report.json`; it writes a new `.audit.json` and refuses to replace one.
+
+Measurement source fingerprint: `ba100eb871bc003ad1c8c6a32474f356cfe54465cab3bd77a1ca065516b2b57d`, development after `52cfca7`. The auditor was added afterward. Typecheck and lint pass. No runtime, acoustic coefficient, source strength, hearing rule or browser asset changed during this diagnostic work; the prior 199-unit/browser evidence keeps its existing scope. No fresh phone, performance, machine-masking or campaign result is claimed.
+
+| Ignored evidence | SHA-256 |
+| --- | --- |
+| artifacts/gameplay/cloak-encounter-20261014.json | `38950adf0149ab0ebba84617d572d559b044fa2b33c400019d4805770897f332` |
+| artifacts/gameplay/cloak-encounter-20261014.json.audit.json | `535df6b6d01d3561e3f370c4946dbb5038597d3066d5f602d98fa804169d3bdd` |
+| artifacts/gameplay/cloak-audit-negative-controls-20261014.json | `7bc67b504e36d377be0f31deba652e72ef57bb3762e60307cd99136471344ec2` |
