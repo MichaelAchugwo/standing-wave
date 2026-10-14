@@ -45,3 +45,7 @@ Real-phone testing awaits the user's deferred Sauce reconnection. Audio uses exp
 Later October 14, [versioned save/continue](SAVES.md) adds automatic entrance saves and completion progress. Continue reopens the furthest reached authored hall with a fresh coherent world, while replay/restart preserves prior progress. Storage failures leave ordinary play and next-hall links available. This does not add intermediate checkpoints or complete the platform acceptance.
 
 Current next work: perception and frozen/reckless qualification across the three opening chapters; intermediate checkpoints and real-phone persistence; chapters 4–9; final art/audio and real-phone end-to-end coverage. The campaign and release remain incomplete.
+
+## Chapter 4 candidate — October 14, 2026
+
+[Deep and sharp](DEEP_SHARP.md) records matched ordinary-source experiments, the explicit unshipped map and its topology checks. The final seven-pitch sweep detects none of the hums at any of five listeners, but detects claps at all five. The map therefore remains outside the campaign. Chapter 4 has no accepted ordinary-input solution or browser coverage yet; the successful bare-bend hum comparison does not establish the required clap distinction. Chapters 1–3 and their earlier evidence remain unchanged.

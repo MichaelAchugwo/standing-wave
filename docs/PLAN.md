@@ -14,6 +14,8 @@ Critical path:
 
 October 14 amendment: continue development with performance failures explicitly retained; further 60 fps optimization is deferred for now. The user authorized continuation across the earlier review stops. Deliver review bundles without inventing review approval. Phone retesting is pending the user’s later Sauce reconnect; local development continues.
 
+Chapter 4 investigation: [matched full-field experiments](DEEP_SHARP.md) retain a failed authored candidate. All seven tested hum pitches fail to trigger hearing there while actual claps are detected. The draft remains outside the campaign; its useful physical contrast and ordinary-input solution must be established before promotion. Existing hearing thresholds and source strengths remain unchanged.
+
 The first technical stop conditions are:
 
 1. Before freezing the M1 state layout, measure the proposed maximum-grid bare solver with one and three source components on both GPU paths. Separate SwiftShader diagnostics, Colab hardware coverage, and representative PC/phone measurements. Investigate an over-budget bare solver immediately; a missing target leaves feasibility unresolved. See [PERFORMANCE_PREFLIGHT.md](PERFORMANCE_PREFLIGHT.md).

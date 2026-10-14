@@ -290,3 +290,9 @@ Both corridor runners remain explicitly unqualified diagnostics. Default P3/A4, 
 The full development browser suite passes **24 tests with one known Windows SwiftShader WebGPU canvas skip**, no unexpected failures and no retries. The fixed audio delivery regression also passes; it deliberately holds real MessagePort delivery to verify bounded pending samples, no physics advance without credit and retained input. Strict typecheck/lint and **174 unit tests / 32 files** pass. The audited build is 502,693 bytes with no banned words in its 32 non-title catalog fields. Exact build/report hashes and prior failures are retained in SAVES.
 
 These results use Chrome SwiftShader and explicit fake audio output. They do not qualify physical Android/iPhone persistence, audible quality, target performance, remaining content or a clean cumulative milestone. Defaults and existing failed physics/perception/performance gates remain unchanged.
+
+## Deep/sharp chapter investigation — later 2026-10-14
+
+Five completed full three-component CPU diagnostics compare actual player hum/clap sources with matched barrier controls. The authored candidate fails its intended contrast across seven hum pitches and five listener positions. Independent saved-ear replay reproduces all 16,200 sweep observations and block RMS values. [DEEP_SHARP.md](DEEP_SHARP.md) retains report hashes, source fingerprints, fixed protocols and negative findings. These are unqualified diagnostics, not additional release gates or a shipped chapter.
+
+The candidate reproduces byte-for-byte from its generator. Its body-clearance topology test passes, including an explicit guard against shipping it. Typecheck/lint and all **175 unit tests in 33 files** pass. Runtime physics, source levels, hearing rules and the playable campaign remain unchanged. No fresh browser/GPU/phone, performance or clean cumulative result is claimed.

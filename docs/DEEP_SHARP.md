@@ -1,0 +1,64 @@
+# Deep and sharp: chapter 4 investigation
+
+October 14, 2026. **Chapter 4 remains unshipped.** The candidate is navigable, but its measured hearing behavior does not support the intended lesson. The playable campaign still contains chapters 1–3. No solver, source strength, hearing threshold or gameplay rule changed during these experiments.
+
+SPEC section 6.5 requires deep hums to reach around corners where sharp claps do not. A normalized transmission advantage alone does not establish that experience: the actual clap has a different amplitude, duration and spectrum from a held hum. Comparing two hum pitches also does not replace the clap requirement.
+
+## Reproduce
+
+From the repository root, choose unused output filenames:
+
+```sh
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-edge.json edge
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-dogleg.json dogleg
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-bends.json three-bends
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-authored.json chapter4
+node --import tsx tools/gameplay/deep-corner.ts artifacts/gameplay/new-spectrum.json chapter4 sweep
+node --import tsx tools/gameplay/chapter4-layout.ts artifacts/gameplay/new-draft.json
+```
+
+The generator validates the explicit material/floor map and refuses to overwrite an existing file. Its reproduced draft is byte-identical to the checked-in candidate: SHA-256 `701395a2d05c1ec06e07e05e102f239b929c9c459e981bcedf6c162ea2ac86ad`.
+
+Each sound/control arm creates a fresh full three-component Float32 CPU field. `PlayerSimulation` supplies ordinary hum/clap sources; there is no substitute test waveform. Every arm executes 180 ticks / 2,520 physical updates at the unchanged spacing, sample rate and 14 updates per tick. Hums start on tick 0 and stop on tick 120, retaining their real ramp and tail; claps occur on tick 0. The standard pair is 6 versus 32 Hz. The sweep adds 8, 10, 12, 14 and 16 Hz.
+
+Five stationary listeners receive total left/right pressure through the production `Hearing` class. Complete commands, injected sources, ear samples, observations and final field hashes are retained. Matched wall/control source hashes must agree and quiet controls must have exactly zero energy and detections. Source/HEAD guards run after every arm; fields are checked finite at the end, not after every update. Results are explicitly `qualified: false` diagnostics, outside release acceptance.
+
+Bare fixtures use an absorbing halo and one, two or three alternating stone barriers. Source position is cell (56.5, 56.5). Listeners use x=108.5, 148.5 or 180.5 respectively, at y=40.5, 48.5, 56.5, 64.5 and 72.5. The authored 224×128 candidate adds outer stone/moss boundaries, a player-only alcove and a narrow final corridor. Its listeners lie along y=56.5 at x=174.5, 177.5, 180.5, 183.5 and 186.5. Its control removes only the three internal bend walls; the alcove and corridor remain. Different fixture results must not be treated as matched controls for one another.
+
+## Results and interpretation
+
+Counts below are heard ticks over the full three seconds, in listener order. They are not durations of pursuit or moving-monster behavior.
+
+| Fixture | Deep hum | Sharp hum | Actual clap | Low/high normalized transmission advantage |
+| --- | --- | --- | --- | --- |
+| One edge | 6, 6, 3, 3, 7 | 1, 1, 3, 4, 5 | 5, 5, 4, 5, 5 | 4.05–12.82 dB |
+| Two bends | 5, 3, 2, 3, 4 | 2, 0, 0, 0, 1 | 5, 5, 5, 5, 7 | −1.39–11.17 dB |
+| Three bare bends | 0, 2, 2, 2, 0 | 0, 0, 0, 0, 0 | 9, 8, 8, 7, 7 | 5.33–17.04 dB |
+| Authored candidate | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 7, 5, 6, 4, 2 | −7.11 to −0.89 dB |
+
+For each sound, transmission is summed squared ear pressure behind the barrier divided by its own matched control energy. The final column is 10 log10(deep transmission / sharp transmission), not an absolute audibility ratio between the two sources. Claps remain detected at every tested position in every fixture. The three bare bends offer a low/high hum distinction at three central positions, but that distinction disappears when the actual enclosure, alcove and corridor are present.
+
+The authored seven-pitch sweep completes all 18 worlds. **None of its 35 hum/listener combinations produces a detection.** Claps reproduce the standard result. Independent replay of saved ears reproduces all **16,200** observations exactly and independently recomputes their block RMS. At several pitches the signal exceeds the absolute threshold, but every hum stays below the required RMS/background ratio sqrt(10), approximately 3.1623. The largest hum ratio is 3.0981; clap maxima at the five positions are 3.6486, 3.7693, 4.6706, 3.9198 and 3.3528.
+
+This establishes why the existing detector rejects these recordings. It does not establish that its adaptive background rule is wrong, nor authorize weakening the contrast threshold. `minWindow` delays bearing estimation, not the initial heard decision; it is not the cause of the missing detections. Further work must separately examine geometry, source spectrum and perceptual behavior before changing any shared rule. Actual field reveal and human listening also need measurement; a detector count alone cannot prove the intended visual lesson.
+
+## Candidate and checks
+
+`src/content/chapters/chapter-4-draft.json` is not imported by the campaign. A clearance-aware route test proves the player can leave the alcove and reach the exit, the monster can reach the exit but cannot enter the alcove, and all five listener bodies/ears fit the final corridor. It also requires `loadChapter(4)` to remain unavailable. This is topology coverage, not an ordinary-input gameplay solution.
+
+Strict typecheck/lint and **175 unit tests / 33 files** pass. The draft needs a useful physical contrast, safe discovery, an ordinary-input no-hunt solution, a meaningful counterfactual, moving-monster/fairness checks and desktop/touch browser coverage before promotion. No new browser, GPU, phone, Colab, human listening or performance result is claimed. The user deferred Sauce reconnect; further 60 fps optimization remains deferred under the standing instruction.
+
+## Evidence and provenance
+
+All five physical runs completed with source/HEAD guards at base commit `028ac5c562d7fde9f7acbb408d97fd90d8250c7e`. Raw reports are retained locally under ignored `artifacts/gameplay/`; hashes make their identity explicit. They are not shipped assets.
+
+| Report filename | SHA-256 |
+| --- | --- |
+| deep-corner-edge-20261014.json | `df00d48cbd4a8f32611e1b6cbc7b4b280c7b192decdea281dfe421672a763a3c` |
+| deep-corner-dogleg-20261014.json | `2c4511921bb693cfeeee64197f23d7a8e653ab812a98c68978dfbafa92674acc` |
+| deep-corner-three-bends-20261014.json | `542dffa7f6338390c632eba4bc3cedfc2a94fe2df38df2beb1d8e605ee14ba5b` |
+| deep-corner-authored-20261014.json | `95da952d4f2aa7302de9a91a9cfcfa218367df27362be0f3cac612331e146902` |
+| deep-corner-authored-sweep-20261014.json | `cd93545e99dc6c6f0802b9d80e55a3d912026d0b0697c79f846373e881288408` |
+| deep-corner-hearing-audit-20261014.json | `2efc514f028ceeaef3482e7fc30a00f147bb409580be1f68f5c52ef42039f686` |
+
+Source fingerprints in order: edge `35f4aff743c2a7c929cb30e0b3b7b680623a2f53de6b16612ccdd2cef104b457`; dogleg/three-bends `c6cd63c915d8a18df2b6afcfd7e5d995d6f4d9d4da414fd5ac5f41727d38234c`; authored standard `3ba51b783f187befd5ce0e1ced67ee22d02e6b81409f269bfda0ce0a3b164810`; authored sweep `aaef4f3ed4c6c5c7ec968d8db6b3bdfb04e7125a4682e5418151dde2d0c7d57f`. These reflect successive diagnostic-tool additions. The generator's optional output path was added after the final physical run and reproduced the same draft bytes. Sweep execution took 166,474.3235 ms; this CPU diagnostic duration is not a gameplay frame-rate measurement.
