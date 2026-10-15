@@ -16,6 +16,8 @@ Critical path:
 
 **Contract definitions → M0 tooling → early solver performance preflight → M1 CPU physics → M2 complete GPU backends and performance → M3 Listening Room/review bundle → M4 monster → M5 chapters 1–3/review bundle → M6 chapters 4–9 → M7 release → optional M8.**
 
+October 15 [chapter-five transfer tests](CHAPTER5.md): 42 full CPU worlds and 15,120 independently replayed brain decisions show that the passing scripted reflector does not yet supply an ordinary escape mechanic. Paired paths differ by at most 0.103627 m and closest approach is unchanged. Investigate the ordinary head-turn/listening interval before authoring the large chapel; preserve the physical solver and test existing routes and danger/fairness if behavior changes. M6.2 remains open.
+
 October 14 amendment: continue development with performance failures explicitly retained; further 60 fps optimization is deferred for now. The user authorized continuation across the earlier review stops. Deliver review bundles without inventing review approval. The user reconnected Sauce on October 15; authenticated inventory succeeds and current-build phone retesting has resumed alongside local development.
 
 Chapter 4 investigation: [matched full-field experiments](DEEP_SHARP.md) retain a failed authored candidate. All seven tested hum pitches fail to trigger hearing there while actual claps are detected. The draft remains outside the campaign; its useful physical contrast and ordinary-input solution must be established before promotion. Existing hearing thresholds and source strengths remain unchanged.

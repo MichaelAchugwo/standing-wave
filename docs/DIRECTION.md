@@ -4,6 +4,8 @@ Updated October 15, 2026. A fresh 200-case CPU run now passes both individual di
 
 The historical October 14 lined-hall result below remains failed, with 148 missing estimates. It is available through `--hall=legacy-lined` and is not overwritten or reclassified by the new layout.
 
+Subsequent [full-world transfer tests](CHAPTER5.md) do not establish an escape mechanic: 42 ordinary-source worlds with the actual moving creature produce at most 0.103627 m paired path separation and unchanged closest approach. The scripted A2 result remains valid for its fixed protocol; ordinary head-turn/listening behavior still needs work.
+
 ## Why the old open room was insufficient
 
 The original diagnostic used a 96 × 96 field with a 16-cell halo. Its low angular error alone did not establish the required echo-free conditions. `boundary-run.ts` compares every retained ear sample against fresh 512 × 512 and 640 × 640 homogeneous fields. The large references have no absorbing halo; their boundaries are sufficiently distant for this fixed 756-step interval, as checked by numerical convergence at every sampled ear.

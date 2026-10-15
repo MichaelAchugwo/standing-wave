@@ -1,5 +1,13 @@
 # Standing Wave progress
 
+## 2026-10-15 — Echo fixture transferred to ordinary moving-creature worlds
+
+Added a guarded chapter-five development runner and independent saved-ear brain audit. Forty-two full CPU worlds compare the qualified north reflector with an otherwise identical absorbent room at seven player positions, using silence, ordinary claps and the production hum. Every quiet control is silent/asleep; all audible arms wake the creature. The audits reproduce 15,120 complete blind-brain decisions, and eight corrupted reports are rejected. Physics, sounds, hearing and behavior remain unchanged.
+
+The gameplay result is not sufficient: paired creature paths differ by at most 0.103627 m, closest player approach is unchanged in every pair, and no audible arm has a resolved eligible detection. No escape or chapter pass follows. [CHAPTER5.md](CHAPTER5.md) preserves the exact initial/follow-up outcomes and identifies the short listening/head-sampling sequence as the next investigation. The 24 Hz hum uses an analog command value rather than an exact UI slider step, so a future playable route also needs a selectable pitch and fresh verification. No playable chapter or phone/performance claim is added.
+
+Final typecheck/lint and all 232 unit tests pass. The 166-file ignored evidence manifest binds measured code, reports, audits, negative controls and comparisons. No runtime source or browser asset changed, and no browser/GPU/phone suite was repeated.
+
 ## 2026-10-15 — Echo direction fixture and audited verification
 
 Completed seven perimeter-layout screens and full-corpus follow-ups while preserving the detector, sounds, corpus, head movement, score clock and physical solver. The four-cell absorbent section in the north reflector passes a fresh 200-case A1/A2 measurement: open median 0.628221°, echo median 1.658204°, ratio 2.639523×, no missing estimates. Fresh large references and open observations match the historical A1 run exactly; every new echo sample/observation/final-field hash matches its independent development run. The full all-moss control stays near the open result at 1.034248×. [ECHO_LAYOUTS.md](ECHO_LAYOUTS.md) preserves failed layouts, the initial diagnostic storage-guard error, exact evidence and limits.
