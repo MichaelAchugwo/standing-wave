@@ -28,6 +28,19 @@ if (!['chapel', 'draft4'].includes(family) || !planName || !plans[planName] || !
 const route: ChapelRoute = routes[routeName]!;
 const build = (perimeter: PerimeterMaterial) => family === 'draft4' ? draft4Content(DRAFT4_PLANS[planName]!) : chapelContent(CHAPEL_PLANS[planName]!, perimeter);
 const cell = (x: number, y: number) => ({ x: (x + 0.5) * 5 / 64, y: (y + 0.5) * 5 / 64 });
+// Refuse arms this family, plan or route cannot run, so that no row carries a
+// label for something it did not do (a 'moss' row on stone, a 'stone' row that
+// never throws, a 'hum' row that stays silent).
+const stoneCarried = parseChapter(build('stone')).carriedStone;
+for (const name of arms) {
+  const problem = !/^(claps|hum|quiet|sneak|moss|stone|frozen|reckless:\d+)$/.test(name) ? 'is not an arm'
+    : name === 'claps' && !route.claps.length ? `needs claps, and route ${routeName} has none`
+    : name === 'hum' && !route.hum ? `needs a hum, and route ${routeName} has none`
+    : name === 'moss' && family === 'draft4' ? 'needs a moss perimeter, and draft-four plans have no perimeter swap'
+    : name === 'stone' && (!route.throw || !stoneCarried) ? `needs a throw target and a carried stone (route ${routeName}: ${route.throw ? 'has' : 'no'} throw, plan ${planName}: ${stoneCarried ? 'has' : 'no'} stone)`
+    : name.startsWith('reckless:') && !botCorpus()[Number(name.slice(9))] ? 'names a seed outside the frozen corpus' : null;
+  if (problem) throw Error(`Arm ${name} ${problem}.`);
+}
 
 class Script {
   private cursor = 0;
@@ -85,14 +98,17 @@ async function arm(name: string) {
     if (q.completed) { completedAt = tick; break; }
   }
   cpu.assertFinite();
-  return { arm: name, perimeter, levelHash: await hashJson(content), completedAt, caughtAt, huntTicks, huntEntries, maxAlert, minimumGap: +minimum.toFixed(4), modes, samples, replay };
+  // The command kinds actually pressed make each row self-describing (a
+  // released toggle, such as the opening sneak:false, does not count).
+  const commandKinds = [...new Set(replay.filter((r) => !('held' in r.command) || r.command.held).map((r) => r.command.kind))].sort();
+  return { arm: name, perimeter, commandKinds, levelHash: await hashJson(content), completedAt, caughtAt, huntTicks, huntEntries, maxAlert, minimumGap: +minimum.toFixed(4), modes, samples, replay };
 }
 
 const results = [];
 for (const name of arms) {
   const started = performance.now(), result = await arm(name);
   results.push({ ...result, durationMs: Math.round(performance.now() - started) });
-  console.log(JSON.stringify({ plan: planName, route: routeName, arm: result.arm, perimeter: result.perimeter, completedAt: result.completedAt, caughtAt: result.caughtAt, huntTicks: result.huntTicks,
+  console.log(JSON.stringify({ plan: planName, route: routeName, arm: result.arm, perimeter: result.perimeter, commandKinds: result.commandKinds.join(','), completedAt: result.completedAt, caughtAt: result.caughtAt, huntTicks: result.huntTicks,
     huntEntries: result.huntEntries, maxAlert: result.maxAlert, minimumGap: result.minimumGap, modes: result.modes.map((m) => `${m.tick}:${m.mode}`).join(' ') }));
 }
 await mkdir(dirname(output), { recursive: true });

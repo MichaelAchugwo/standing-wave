@@ -17,7 +17,7 @@ The previous draft was a sealed 14.7 × 12.2 m stone box. Stone is rigid and los
 Cell coordinates, 0.078125 m per cell. The 256 × 224 field, 32-cell halo, stone perimeter and creature seed are unchanged. Layout code: `tools/gameplay/chapel-fixture.ts` and `chapel-plans.ts` (plan `chapel`).
 
 - **Narthex (safe introduction).** The player starts on a moss floor at (108, 166), behind a stone screen at y 150–155. The screen has two gaps, at x 58–66 and x 104–112. Each gap is 0.70 m wide: wide enough for the player (0.36 m) but not the creature (0.84 m). A unit test proves the creature cannot reach the narthex.
-- **Nave.** A stone hall, y 89–149, with a moss floor along the west aisle (x 34–66) and moss banks along its north face, so the hall's ringing decays and repeated sounds are heard again.
+- **Nave.** A stone hall, y 89–149, with a moss floor along the west aisle (x 34–66) and moss banks along its north face. The banks shorten the ringing, but in the stone chapel the second of two claps one second apart is still masked (alert 1). Only the all-moss control registers it (alert 2; see below).
 - **Choir corridor.** The creature sleeps inside a 1.09 m corridor (x 64–77, y 34–85); two bodies need 1.20 m. The exit is at its far end (70, 44). While it is home, no route reaches the exit (unit test).
 - **The lesson.** A sound made at the east gap leaks into the nave. The creature's belief lands in the nave toward that gap, so it leaves its corridor to look. The player slips through the west gap, up the quiet moss aisle and into the empty corridor.
 
@@ -25,11 +25,11 @@ The carried stone from chapter 3 is available as an alternative lure. The script
 
 ### Ordinary solution
 
-`src/content/chapters/chapter-5-echo-draft-solution.json`: two claps at the east gap (ticks 0 and 60), a walk from tick 120, then the exit at tick 556. 557 ticks, no hunt, no capture. Two fresh CPU processes reproduce final hash `9d1242c584b019701337bc6d6cc91270c0942141df9b3bf70088c35c1b767f12`. Level hash: `39c45909…`. The solution was exported by `tools/gameplay/chapel-layout.ts` from probe `artifacts/gameplay/chapel/chapel-final-1.json`. The exporter refuses a report unless its lure route completes without a hunt and every probed reckless arm is caught.
+`src/content/chapters/chapter-5-echo-draft-solution.json`: two claps at the east gap (ticks 0 and 60), a walk from tick 120, then the exit at tick 556. 557 ticks, no hunt, no capture. Level hash: `39c45909…`. The final hash depends on creature decisions, so it changes with every creature fix: `9d1242c5…` at `1d2ef2a`, `1688c720…` after the review fixes (`fad795b`). The current pair is recorded in the handoff's final verification. The solution was exported by `tools/gameplay/chapel-layout.ts` from probe `artifacts/gameplay/chapel/chapel-final-1.json`. The exporter refuses a report unless its lure route completes without a hunt and every probed reckless arm is caught.
 
 ### Measured contrasts
 
-Each probe arm is a full CPU world: production player, moving creature, all fields and all three classes (`tools/gameplay/chapel-probe.ts`). The geometry is identical across arms (plan `c4`, equal to `chapel` apart from the carried stone).
+Each probe arm is a full CPU world: production player, moving creature, all fields and all three classes (`tools/gameplay/chapel-probe.ts`). The geometry is identical across arms (plan `c4`, equal to `chapel` apart from the carried stone). **Measured at `1d2ef2a`, before the creature's return home was bounded (`cd56446`) and before the review fixes.** The reckless and solution arms are rechecked by the corpus and the replays. The no-clap, sneak, moss and stone arms have not been re-measured under the current creature and are design evidence only at that revision.
 
 | Arm | Outcome | Notes |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Each probe arm is a full CPU world: production player, moving creature, all fiel
 | Same walk, no claps | **Blocked** (no hunt) | Walking footsteps wake it too late; it returns to its post |
 | Same route sneaked, no claps | Exit at tick 1,325, no hunt | Sneak steps at the west gap are mislocalized beyond the narthex wall, so it leaves to look: an emergent lure |
 | Moss perimeter control with claps | Exit at tick 556, no hunt | The crossing works through the gaps, not because of stone echoes. Stone does mask the second clap (alert 1 vs 2) and changes how close it comes (0.48 vs 1.42 m) |
-| Scripted stone throw instead of claps | Blocked (no hunt) | The impact is placed beside the corridor mouth; the creature returns into the player's path and they press against each other (no time limit in return mode) |
+| Scripted stone throw instead of claps | Blocked (no hunt) | The impact is placed beside the corridor mouth; the creature returns into the player's path and they press against each other. A return now ends after a distance-scaled deadline, so this arm needs re-measuring |
 | Reckless, seeds 0–4 | **Caught 5/5** (ticks 149–805) | Running through the corridor meets the creature's body |
 
 Earlier candidates and their failures are retained under `artifacts/gameplay/chapel/`:
@@ -47,11 +47,16 @@ Earlier candidates and their failures are retained under `artifacts/gameplay/cha
 
 ### Danger and fairness corpora
 
-Run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-run.ts --draft=5`). Results are recorded in the handoff once complete; see [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
+First run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-run.ts --draft=5`, source clean):
+
+- **Reckless, 100 seeds: execution failed.** Trials 0–43 were all caught (ticks 149–206). Trial 44's child process then exited non-zero with empty stderr, and the runner stopped (`artifacts/gameplay/chapel/chapel-reckless-100.json`, status `execution-failed`, 44 trials in the `.jsonl`). This is not a pass, and the corpus must be rerun.
+- **Frozen, 2 seeds × entry/world: 4/4 never caught** (`chapel-frozen-2.json`). The world challenges produced contact (1,630 and 231 ticks) but no hunt, so they exercised the veto only weakly.
+
+The rerun at the final commit is recorded in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
 
 ### Still open
 
-The chapel has prototype art (no apse, pews or banners), no checkpoint and no human playtest. It has had no real-phone run, and its GPU parity has not been rerun at this layout. `tools/acoustic-lab/chapter5.ts` now restores at ticks 30/150/300/450 and compares v3 decisions. The stone lure needs a placement that genuinely draws the creature away. Whether moss-versus-stone should matter more to the lesson is a design question for the owner. The measurement says the gaps carry the lure in both materials.
+The chapel has prototype art (no apse, pews or banners), no checkpoint and no human playtest. It has had no real-phone run. Its GPU parity was run at this layout: `chapter5-parity.spec.ts` replays the 557-tick chapel solution (7,798 substeps) on WebGPU and WebGL2 in software Chrome, restores at ticks 31/151/301/451 and compares v3 decisions. It passed on both backends (`artifacts/gameplay/parity-v3.log`, finished before the bounded return). It is rerun in the final batch. The stone lure needs a placement that genuinely draws the creature away. Whether moss-versus-stone should matter more to the lesson is a design question for the owner. The measurement says the gaps carry the lure in both materials.
 
 ## Earlier development (historical)
 
@@ -106,6 +111,8 @@ node --import tsx tools/gameplay/listening-room.ts --draft=5
 ```
 
 ## Browser and GPU checks
+
+*Historical: this section describes the pre-chapel hall and its 480-tick route. The current specs assert the chapel route (left to x ≤ 62.5 cells, up to y ≤ 92.5, right to x ≥ 70.5, up to y ≤ 46.5) and the chapel parity above.*
 
 `chapter5-draft.spec.ts` completes the crossing with ordinary keyboard/buttons and, separately, emulated two-finger touch. Both require the creature to move aside, actual exit interaction, zero captures, no horizontal overflow, a fresh asleep restart and untouched campaign progression. Exported routes contain 473 desktop ticks and 511 touch ticks; their timing differs from the authored 480-tick replay. Full-page crossing/exit captures are preserved under `docs/shots/chapter5-*-20261015.png`; the touch crossing and desktop exit were visually inspected. These captures show a sparse development hall, not completed chapel art.
 
