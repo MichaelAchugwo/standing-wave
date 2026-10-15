@@ -71,6 +71,7 @@ Both replay with completed true, zero hunts and zero catches. Each gave matching
   - Chapter 2 now clap, sneak and wait legs from `tests/browser/opening-routes.ts`; it waits for the creature to sleep before the walled corridor.
   - Chapter 3 throws toward the bay with the visible Throw control and waits in the low passage until the creature is up in the bay. It then sneaks across the grate and walks to the exit.
   - Catches 0, completion, restart and landscape resume are asserted as before.
+  - The other specs that open chapters 2 and 3 (`captions`, `settings`, `offline`) report 12 passed (`artifacts/gameplay/opening2-chapter23-specs-20261015.json`, SHA-256 `f75dcb12d61506fbdee9de0bfee044e8c822e08bb87faeae84444be7e5aac4e6`).
 - **Unit tests.** The full unit suite passes with one worker: 51 files, 252 tests (`node --import ./tools/windows-realpath.mjs node_modules/vitest/vitest.mjs run tests/unit --maxWorkers=1`; log `artifacts/gameplay/opening2-unit-full-20261015.log`). That includes the new `ground-stones.test.ts` and the extended `decoy.test.ts`. Typecheck and lint of the changed files are clean.
 - **Build.** `npm run build` passes; the built player text (96 strings, unchanged in this part) contains no banned word outside the title.
 
