@@ -36,6 +36,7 @@ import { freshHandBell, handBellAim, type HandBellState } from './hand-bell';
 import { handBellRoomData } from './hand-bell-room';
 import { SoundCaptions, captionText } from './sound-captions';
 import { TouchStick } from './touch-stick';
+import { drawCreature } from './creature-tells';
 
 startOffline(document.getElementById('offline-note')!);
 
@@ -209,15 +210,8 @@ function draw() {
     context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(target.x / ACOUSTICS.cellSize * 10, target.y / ACOUSTICS.cellSize * 10); context.stroke();
   }
   context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10);
-  if (monster) {
-    const m = monster.snapshot(), pose = m.state.pose, x = pose.x / ACOUSTICS.cellSize * 10, y = pose.y / ACOUSTICS.cellSize * 10;
-    context.save(); context.translate(x, y); context.rotate(pose.heading); context.globalAlpha = m.state.visibility;
-    context.fillStyle = m.state.mode === 'hunt' ? '#f0603b' : '#b6774c'; context.beginPath();
-    context.ellipse(0, 0, MONSTER_BODY.radius / ACOUSTICS.cellSize * 10, 28, 0, 0, Math.PI * 2); context.fill();
-    context.strokeStyle = '#e8ad7c'; context.lineWidth = 3; context.beginPath(); context.moveTo(5, -28); context.lineTo(20, -45); context.moveTo(5, 28); context.lineTo(20, 45); context.stroke();
-    if (m.state.mode === 'hunt' && m.state.step - m.listener.brain.modeStep < 294) { context.strokeStyle = '#ffc5a0'; context.beginPath(); context.arc(0, 0, 62, 0, Math.PI * 2); context.stroke(); }
-    context.restore();
-  }
+  // Each behaviour has its own posture, drawn only where sound lights the creature.
+  if (monster) drawCreature(context, monster.snapshot(), 10 / ACOUSTICS.cellSize, MONSTER_BODY.radius);
   document.querySelector('#inventory')!.textContent = caught ? 'Caught. A fresh start is close.' : state.completed ? 'You found the way out.' : `${state.carrying ? 'Stone carried' : state.stone?.remaining ? 'Stone in flight' : state.stone ? 'Stone on the ground' : 'Hands empty'}${state.hiding ? ' · Hidden in the moss or water' : ''}${state.cloak ? ' · ' + (!state.cloak.used ? strings.cloakReady : state.cloak.remaining || state.cloak.fade ? strings.cloakActive : strings.cloakSpent) : ''}`;
   if (handBell && !caught && !state.completed) document.querySelector('#inventory')!.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellCarried;
   const itemButton = document.querySelector<HTMLButtonElement>('#throw')!;
