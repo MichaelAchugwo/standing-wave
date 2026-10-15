@@ -11,6 +11,7 @@ import './room.css';
 import { FieldAudio } from '../audio/output';
 import { listeningRoom, roomData as quietRoomData, roomSensors as quietEars } from './listening-room';
 import { Rattle } from './rattle';
+import { exitGlyphAlpha } from './exit-reveal';
 import { restoreRoomCheckpoint, type RoomCheckpoint } from './checkpoint';
 import { CheckpointProgress, ENTRY_CHECKPOINT, captureRoomCheckpoint, checkpointSites, roomCheckpointVersion, type ActiveCheckpoint } from './checkpoints';
 import { hashJson } from '../core/hash';
@@ -255,7 +256,7 @@ function draw() {
     const target = anchor ? { x: (anchor.x + 0.5) * ACOUSTICS.cellSize, y: (anchor.y + 0.5) * ACOUSTICS.cellSize } : aim;
     context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(target.x / ACOUSTICS.cellSize * 10, target.y / ACOUSTICS.cellSize * 10); context.stroke();
   }
-  context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10);
+  context.save(); context.globalAlpha = exitGlyphAlpha(chapter?.roomData, state.step, rattle.energy); context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10); context.restore();
   // Each behaviour has its own posture, drawn only where sound lights the creature.
   if (monster) drawCreature(context, monster.snapshot(), 10 / ACOUSTICS.cellSize, MONSTER_BODY.radius);
   document.querySelector('#inventory')!.textContent = caught ? strings.caughtInventory : state.completed ? strings.exitFound : [state.carrying ? strings.stoneCarried : state.stone?.remaining ? strings.stoneInFlight : state.stone ? strings.stoneOnGround : strings.handsEmpty,
