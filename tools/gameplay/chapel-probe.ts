@@ -24,7 +24,7 @@ const planName = option('plan'), arms = (option('arms') ?? 'claps,quiet,moss').s
 const routeName = option('route') ?? planName, family = option('family') ?? 'chapel';
 // Two layout families share the probe: the chapter-five chapel and chapter-four candidates.
 const plans: Record<string, unknown> = family === 'draft4' ? DRAFT4_PLANS : CHAPEL_PLANS, routes = family === 'draft4' ? DRAFT4_ROUTES : CHAPEL_ROUTES;
-if (!['chapel', 'draft4'].includes(family) || !planName || !plans[planName] || !routeName || !routes[routeName] || !output) throw Error(`Usage: chapel-probe.ts [--family=chapel|draft4] --plan=${Object.keys(plans).join('|')} [--route=name] [--arms=claps,hum,quiet,sneak,moss,stone,reckless:0,frozen] --out=unused.json [--ticks=900]`);
+if (!['chapel', 'draft4'].includes(family) || !planName || !plans[planName] || !routeName || !routes[routeName] || !output) throw Error(`Usage: chapel-probe.ts [--family=chapel|draft4] --plan=${Object.keys(plans).join('|')} [--route=name] [--arms=claps,hum,quiet,sneak,run,moss,stone,reckless:0,frozen] --out=unused.json [--ticks=900]`);
 const route: ChapelRoute = routes[routeName]!;
 const build = (perimeter: PerimeterMaterial) => family === 'draft4' ? draft4Content(DRAFT4_PLANS[planName]!) : chapelContent(CHAPEL_PLANS[planName]!, perimeter);
 const cell = (x: number, y: number) => ({ x: (x + 0.5) * 5 / 64, y: (y + 0.5) * 5 / 64 });
@@ -33,7 +33,7 @@ const cell = (x: number, y: number) => ({ x: (x + 0.5) * 5 / 64, y: (y + 0.5) * 
 // never throws, a 'hum' row that stays silent).
 const stoneCarried = parseChapter(build('stone')).carriedStone;
 for (const name of arms) {
-  const problem = !/^(claps|hum|quiet|sneak|moss|stone|frozen|reckless:\d+)$/.test(name) ? 'is not an arm'
+  const problem = !/^(claps|hum|quiet|sneak|run|moss|stone|frozen|reckless:\d+)$/.test(name) ? 'is not an arm'
     : name === 'claps' && !route.claps.length ? `needs claps, and route ${routeName} has none`
     : name === 'hum' && !route.hum ? `needs a hum, and route ${routeName} has none`
     : name === 'moss' && family === 'draft4' ? 'needs a moss perimeter, and draft-four plans have no perimeter swap'
@@ -44,10 +44,10 @@ for (const name of arms) {
 
 class Script {
   private cursor = 0;
-  constructor(private readonly route: ChapelRoute, private readonly claps: boolean, private readonly gait = route.gait, private readonly stone = false, private readonly hum = false) {}
+  constructor(private readonly route: ChapelRoute, private readonly claps: boolean, private readonly gait: ChapelRoute['gait'] | 'run' = route.gait, private readonly stone = false, private readonly hum = false) {}
   commands(tick: number, p: { x: number; y: number }, exit: { x: number; y: number; radius: number }): PlayerCommand[] {
     const out: PlayerCommand[] = [];
-    if (tick === 0) out.push({ kind: 'sneak', held: this.gait === 'sneak' });
+    if (tick === 0) out.push({ kind: 'sneak', held: this.gait === 'sneak' }, ...(this.gait === 'run' ? [{ kind: 'run', held: true } as const] : []));
     if (this.claps && this.route.claps.includes(tick)) out.push({ kind: 'clap' });
     if (this.hum && this.route.hum && (tick === this.route.hum.start || tick === this.route.hum.end)) out.push({ kind: 'hum', held: tick === this.route.hum.start, pitch: this.route.hum.pitch });
     // The stone arm replaces the first clap with an aimed throw of the carried stone.
@@ -79,7 +79,7 @@ async function arm(name: string) {
   const cpu = new CpuAcoustics({ width: world.width, height: world.height, halo: world.halo, components: 3, debug: false }, world.materials);
   const ticks = new AcousticTicks(new AmbientBackend(new CpuAcousticBackend(cpu, [...world.sensors(player.snapshot()), ...monster.ears()]), world.ambient), 5);
   const bot = reckless ? new RecklessBot(world.map, world.roomData.spawn, world.roomData.exit, reckless.routeSeed) : undefined;
-  const script = name === 'frozen' ? undefined : new Script(route, !['quiet', 'sneak', 'stone', 'hum'].includes(name), name === 'sneak' ? 'sneak' : route.gait, name === 'stone', name === 'hum');
+  const script = name === 'frozen' ? undefined : new Script(route, !['quiet', 'sneak', 'run', 'stone', 'hum'].includes(name), name === 'sneak' ? 'sneak' : name === 'run' ? 'run' : route.gait, name === 'stone', name === 'hum');
   const replay: { tick: number; sequence: number; command: PlayerCommand }[] = [], samples: unknown[] = [], modes: { tick: number; mode: string }[] = [];
   let huntTicks = 0, huntEntries = 0, caughtAt: number | null = null, completedAt: number | null = null, minimum = Infinity, maxAlert = 0, lastMode = 'sleep';
   const limit = reckless ? BOT_PROTOCOL.timeoutTicks : timeout;

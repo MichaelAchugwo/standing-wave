@@ -68,6 +68,13 @@ export const DRAFT4_PLANS: Record<string, Draft4Plan> = {
     moss: [[124, 12, 139, 15], [124, 30, 130, 34], [137, 30, 139, 34]],
     carve: [[98, 44, 103, 49], [104, 44, 136, 49], [131, 35, 136, 43]],
     mossFloor: [[24, 44, 29, 61], [8, 36, 103, 43], [98, 16, 103, 49], [104, 44, 136, 49], [131, 30, 136, 43], [124, 24, 139, 29]] },
+  // To keep the hum lesson, the lower passage starts at the spawn leg, west of the
+  // filter, and is lined with absorbing moss: a hum made at its mouth should reach the
+  // creature mainly through the filter, and footsteps inside it should stay quiet.
+  d6: { name: 'd6', exit: [136, 22], home: [131.5, 22.5, -Math.PI / 2],
+    carve: [[30, 51, 136, 58], [131, 35, 136, 50]],
+    moss: [[124, 12, 139, 15], [124, 30, 130, 34], [137, 30, 139, 34], [31, 51, 130, 51], [31, 58, 137, 58], [130, 35, 130, 50], [137, 35, 137, 57]],
+    mossFloor: [[24, 44, 29, 61], [30, 52, 136, 57], [131, 30, 136, 50], [124, 24, 139, 29]] },
 };
 
 export const DRAFT4_ROUTES: Record<string, ChapelRoute> = {
@@ -81,4 +88,8 @@ export const DRAFT4_ROUTES: Record<string, ChapelRoute> = {
   // Sneak to the junction, hum deep there for a second, then take the lower passage while the creature searches the west.
   // (A first version hummed from tick 640 while still in the filter corridor; the creature was home again too soon, d5-1.json.)
   d5: { claps: [], start: 0, gait: 'sneak', hum: { start: 845, end: 905, pitch: 0 }, waypoints: [[27, 72.5], [27, 41], [101, 41], [101, 46.5, 905], [133.5, 46.5], [133.5, 30], [135, 26]] },
+  // Straight through the lower passage with no wait or hum: the loophole check for d5 (run arm).
+  d5direct: { claps: [], start: 0, gait: 'sneak', waypoints: [[27, 72.5], [27, 41], [101, 41], [101, 46.5], [133.5, 46.5], [133.5, 30], [135, 26]] },
+  // Walk to the lower passage's mouth, wait out any early wake, hum deep, then walk the passage.
+  d6: { claps: [], start: 0, gait: 'walk', hum: { start: 700, end: 820, pitch: 0 }, waypoints: [[27, 72.5], [27, 54.5, 820], [133.5, 54.5], [133.5, 30], [135, 26]] },
 };
