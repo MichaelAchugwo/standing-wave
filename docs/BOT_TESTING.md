@@ -1,5 +1,14 @@
 # Reckless and silent-player diagnostics
 
+October 15 opening follow-up (commits `4838a3d`–`b3dba49`): Arrival's redesign, the sound-revealed exit glyph and the atmosphere-only intros change no creature, hearing, bot or chapter 2–3 content. Chapter 1 has no creature and stays outside the corpora. `BOT_PROTOCOL` and the seed corpus (`1267f6b9…5dfa`) are unchanged. Only sanity prefixes were run; the owner runs the full corpora:
+
+| Prefix | Result | Ignored report SHA-256 |
+| --- | --- | --- |
+| `--trials=3 --modes=reckless` | chapter 2: 3/3 caught (tick 264); chapter 3: 3/3 caught (tick 145); status completed, clean HEAD `b3dba49` | `artifacts/gameplay/opening-bots-reckless-prefix-20261015.json` `d8fe5d0e239aac3b88343889052df0cf80c8e396f490222eedbd668940f07a5f` |
+| `--trials=1 --modes=frozen-entry,frozen-world` | four 30 s timeouts, zero captures, receipts, player displacement or player ear pressure; world challenges spent 1,677 hunt / 1,725 contact ticks in each chapter | `artifacts/gameplay/opening-bots-frozen-prefix-20261015.json` `071cc429edebfb969be311ca2e915ba1e60ffe8742f4f15b665f6a9ea8080bfc` |
+
+Both share source fingerprint `4f84c4d20fb00a2b0a812eda80a7af2b305de80cb4739c61b67dfbf16e13c717`. The frozen report is marked dirty because this documentation was being edited during the run; the source fingerprint, which covers `src/` and `tools/gameplay/`, is identical. A prefix does not establish the 100-run criterion.
+
 October 15 listening-policy follow-up: after adding stable head-angle holds, the unchanged 100-seed corpus again catches 100/100 in both chapters 2–3. Four 30-second frozen entry/world cases keep player movement, player-attributed ear pressure, receipts and captures at zero. World challenges exercise 1,288 hunt / 899 contact ticks in chapter 2 and 1,677 hunt / 431 contact ticks in chapter 3. [MONSTER_LISTENING.md](MONSTER_LISTENING.md) records these reports, the unchanged danger/fairness rules and the separate chapter-three solution timing correction. No full-campaign or universal fairness acceptance follows.
 
 Development after `d11c997`, 2026-10-14. Successful solution replays do not prove that noisy play is dangerous or that silent play is safe. These checks exercise the complete CPU field, moving sources/ears, blind behavior, navigation, body contact and world capture veto with ordinary player inputs. They do not qualify perception, phone performance or the full campaign.

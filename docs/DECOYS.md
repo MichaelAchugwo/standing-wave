@@ -1,5 +1,7 @@
 # Fallen stones and physical actor contact
 
+October 15 presentation follow-up: chapter 3's introduction no longer describes the throw; it is an atmosphere-only line, and the safe alcove, the carried stone and the diagonal opening carry the lesson. The exit glyph now appears only when sound reaches the exit cell (see [CAMPAIGN.md](CAMPAIGN.md)). The map, creature, solution and hashes below are unchanged; `tools/gameplay/opening-layout.ts` reproduces the map exactly.
+
 October 15 follow-up: the [stable listening sequence](MONSTER_LISTENING.md) requires 48 additional waiting ticks in the chapter-three solution before the unchanged crossing. The 337-tick replay exits without hunts/captures; the no-throw counterfactual stays blocked. The physical level, throw, source strengths and movement speed are unchanged. Historical timings and hashes below belong to their recorded revisions.
 
 Development after `ee3857c`, 2026-10-14. Chapter 3, **Fallen stones**, follows Behind the bars through the ordinary exit link. It is an authored decoy draft, not completed M5/campaign acceptance. Physics, hearing thresholds and the three-class acoustic field are unchanged.
