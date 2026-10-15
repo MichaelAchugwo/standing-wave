@@ -7,6 +7,8 @@ export interface ChapelRoute {
   readonly gait: 'walk' | 'sneak';
   /** Optional landing cell for the carried-stone alternative to the claps. */
   readonly throw?: readonly [number, number];
+  /** Optional held hum (start/end ticks, pitch 0-1) for the hum arm. */
+  readonly hum?: { readonly start: number; readonly end: number; readonly pitch: number };
   readonly waypoints: readonly (readonly [number, number] | readonly [number, number, number])[];
 }
 

@@ -11,6 +11,7 @@ import { normalizeMovement } from '../../src/core/commands';
 import { hashJson } from '../../src/core/hash';
 import { chapelContent, type PerimeterMaterial } from './chapel-fixture';
 import { CHAPEL_PLANS, CHAPEL_ROUTES, type ChapelRoute } from './chapel-plans';
+import { DRAFT4_PLANS, DRAFT4_ROUTES, draft4Content } from './draft4-plans';
 import { BOT_PROTOCOL, botCorpus, RecklessBot } from './bots';
 
 /** Development probe for chapel layouts. Every arm runs the production player,
@@ -20,18 +21,22 @@ import { BOT_PROTOCOL, botCorpus, RecklessBot } from './bots';
 const args = process.argv.slice(2);
 const option = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const planName = option('plan'), arms = (option('arms') ?? 'claps,quiet,moss').split(','), output = option('out'), timeout = Number(option('ticks') ?? 900);
-const routeName = option('route') ?? planName;
-if (!planName || !CHAPEL_PLANS[planName] || !routeName || !CHAPEL_ROUTES[routeName] || !output) throw Error(`Usage: chapel-probe.ts --plan=${Object.keys(CHAPEL_PLANS).join('|')} [--route=name] [--arms=claps,quiet,moss,reckless:0,frozen] --out=unused.json [--ticks=900]`);
-const plan = CHAPEL_PLANS[planName]!, route: ChapelRoute = CHAPEL_ROUTES[routeName]!;
+const routeName = option('route') ?? planName, family = option('family') ?? 'chapel';
+// Two layout families share the probe: the chapter-five chapel and chapter-four candidates.
+const plans: Record<string, unknown> = family === 'draft4' ? DRAFT4_PLANS : CHAPEL_PLANS, routes = family === 'draft4' ? DRAFT4_ROUTES : CHAPEL_ROUTES;
+if (!['chapel', 'draft4'].includes(family) || !planName || !plans[planName] || !routeName || !routes[routeName] || !output) throw Error(`Usage: chapel-probe.ts [--family=chapel|draft4] --plan=${Object.keys(plans).join('|')} [--route=name] [--arms=claps,hum,quiet,sneak,moss,stone,reckless:0,frozen] --out=unused.json [--ticks=900]`);
+const route: ChapelRoute = routes[routeName]!;
+const build = (perimeter: PerimeterMaterial) => family === 'draft4' ? draft4Content(DRAFT4_PLANS[planName]!) : chapelContent(CHAPEL_PLANS[planName]!, perimeter);
 const cell = (x: number, y: number) => ({ x: (x + 0.5) * 5 / 64, y: (y + 0.5) * 5 / 64 });
 
 class Script {
   private cursor = 0;
-  constructor(private readonly route: ChapelRoute, private readonly claps: boolean, private readonly gait = route.gait, private readonly stone = false) {}
+  constructor(private readonly route: ChapelRoute, private readonly claps: boolean, private readonly gait = route.gait, private readonly stone = false, private readonly hum = false) {}
   commands(tick: number, p: { x: number; y: number }, exit: { x: number; y: number; radius: number }): PlayerCommand[] {
     const out: PlayerCommand[] = [];
     if (tick === 0) out.push({ kind: 'sneak', held: this.gait === 'sneak' });
     if (this.claps && this.route.claps.includes(tick)) out.push({ kind: 'clap' });
+    if (this.hum && this.route.hum && (tick === this.route.hum.start || tick === this.route.hum.end)) out.push({ kind: 'hum', held: tick === this.route.hum.start, pitch: this.route.hum.pitch });
     // The stone arm replaces the first clap with an aimed throw of the carried stone.
     if (this.stone && this.route.throw && tick === this.route.claps[0]) {
       const aim = cell(this.route.throw[0], this.route.throw[1]);
@@ -53,7 +58,7 @@ class Script {
 
 async function arm(name: string) {
   const perimeter: PerimeterMaterial = name === 'moss' ? 'moss' : 'stone';
-  const content = chapelContent(plan, perimeter), world = parseChapter(content), corpus = botCorpus();
+  const content = build(perimeter), world = parseChapter(content), corpus = botCorpus();
   const reckless = name.startsWith('reckless:') ? corpus[Number(name.slice(9))]! : undefined;
   const definition = reckless ? { ...world.monster!, seed: reckless.monsterSeed } : world.monster!;
   const player = new PlayerSimulation(world.map, world.roomData.spawn, world.floors, { carriedStone: world.carriedStone, exit: world.roomData.exit });
@@ -61,7 +66,7 @@ async function arm(name: string) {
   const cpu = new CpuAcoustics({ width: world.width, height: world.height, halo: world.halo, components: 3, debug: false }, world.materials);
   const ticks = new AcousticTicks(new AmbientBackend(new CpuAcousticBackend(cpu, [...world.sensors(player.snapshot()), ...monster.ears()]), world.ambient), 5);
   const bot = reckless ? new RecklessBot(world.map, world.roomData.spawn, world.roomData.exit, reckless.routeSeed) : undefined;
-  const script = name === 'frozen' ? undefined : new Script(route, !['quiet', 'sneak', 'stone'].includes(name), name === 'sneak' ? 'sneak' : route.gait, name === 'stone');
+  const script = name === 'frozen' ? undefined : new Script(route, !['quiet', 'sneak', 'stone', 'hum'].includes(name), name === 'sneak' ? 'sneak' : route.gait, name === 'stone', name === 'hum');
   const replay: { tick: number; sequence: number; command: PlayerCommand }[] = [], samples: unknown[] = [], modes: { tick: number; mode: string }[] = [];
   let huntTicks = 0, huntEntries = 0, caughtAt: number | null = null, completedAt: number | null = null, minimum = Infinity, maxAlert = 0, lastMode = 'sleep';
   const limit = reckless ? BOT_PROTOCOL.timeoutTicks : timeout;
@@ -91,4 +96,4 @@ for (const name of arms) {
     huntEntries: result.huntEntries, maxAlert: result.maxAlert, minimumGap: result.minimumGap, modes: result.modes.map((m) => `${m.tick}:${m.mode}`).join(' ') }));
 }
 await mkdir(dirname(output), { recursive: true });
-await writeFile(output, JSON.stringify({ plan: planName, route: routeName, planData: plan, routeData: route, scope: 'Development probe; not chapter qualification.', results }), { flag: 'wx' });
+await writeFile(output, JSON.stringify({ family, plan: planName, route: routeName, planData: plans[planName], routeData: route, scope: 'Development probe; not chapter qualification.', results }), { flag: 'wx' });

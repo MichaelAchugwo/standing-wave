@@ -22,6 +22,7 @@ A read of the v2 brain and its archived traces found that encounters were shallo
 | Hunt | Unchanged trigger (three separated eligible onsets) and attack tell (294 steps). Moves in 1,008-step legs at 2.6 m/s with the same 462-step listening pause, so it can re-acquire and redirect mid-chase. |
 | Search | Walks to up to three probes: the belief (if more than 0.5 m away), the mirror point (if unresolved), and seeded points 0.8–1.6 m around the belief. At each it holds still for 588 steps and turns once to listen. Ends after the probes or 4,620 steps, then returns home as before. |
 | Alert | Still +1 per separated eligible onset and still reset when search ends. Additionally decays by one after 5,040 steps without an onset. |
+| Return | Walks home as before, but a return that has not reached home after 6,720 steps (8 s), for example blocked by a player in a doorway, ends by elapsed time alone: the creature settles asleep where it is (added after `33f5702`; no touch sense). |
 
 The route service is unchanged: it receives a requested origin and a belief or probe destination and returns the next straight-run waypoint over static walkability. Probes and mirrors are computed only from the creature's own memory, pose and seeded generator.
 

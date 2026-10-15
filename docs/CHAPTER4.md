@@ -1,5 +1,24 @@
 # Chapter four: folded-passage draft
 
+## Danger gap and first redesign probe (branch `codex/gameplay-dynamics`)
+
+Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner (`--draft=4`).
+
+**Measured.**
+- First prefix: 1 of 3 reckless trials caught, frozen 6 of 6 uncaught (`artifacts/gameplay/draft4-prefix-3.json`).
+- Two escapes were heard runners pinned against an attacking creature 20–80 µm short of exact contact. The capture contact tolerance is now 1 mm ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
+- After that fix, 7 of 10 reckless trials are caught (`draft4-contact-prefix-10.json`). The remaining escapes are photo finishes at about tick 220: the exit sits 0.89 m from the sleeping creature, so a runner can reach it as the attack tell ends. Draft 4 therefore still fails the 90/100 danger criterion.
+
+**First redesign candidate (`d1`, failed, retained).** `tools/gameplay/draft4-plans.ts`, probed with `chapel-probe.ts --family=draft4` (`artifacts/gameplay/draft4/d1-1.json`). It moves the exit behind the creature in a 1.09 m corridor and adds a 0.23 m sound-only duct from the filter passage to the room's far corner.
+- Reckless seeds 0 and 2 are caught (tick 205).
+- The hum, clap and quiet routes all stay blocked:
+  - Sneaking footsteps carry along the narrow passages and wake the creature from about 9 m.
+  - The 6 Hz hum through the duct is not heard at all.
+  - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return (8 s) in behaviour v3.
+
+**Next.** A wider duct or a resonant speaking chamber, a quieter approach (moss floor in the passage), and an antechamber where the creature can be passed once lured.
+
+
 October 15 listening-policy regression: both ordinary desktop/emulated-touch routes and both independent CPU/GPU comparisons with four complete-world restores pass after the [stable head-turn change](MONSTER_LISTENING.md). The fresh CPU draft solution also repeats exactly in two processes without hunts/captures. The route and geometry are unchanged. These current local checks remain separate from the initial measurements below and do not establish a finished chapter or real-phone acceptance.
 
 Updated October 15, 2026. Open `room.html?draft=4`. This draft is separate from Continue and the playable chapters 1–3. It demonstrates the intended deep-hum/clap contrast with a moving listener and an ordinary-input exit route. It is not a finished chapter or release acceptance.

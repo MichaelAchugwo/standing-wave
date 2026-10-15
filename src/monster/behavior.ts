@@ -35,6 +35,9 @@ export const BEHAVIOR = Object.freeze({
   // Investigation walks to the believed source and listens there before
   // searching; a quiet investigation that cannot arrive still ends.
   arriveNear: 0.3, investigateLimit: 5040,
+  // A return that cannot reach home (for example, blocked in a doorway) ends by
+  // elapsed time alone: the creature settles where it is. No sense of touch.
+  returnLimit: 6720,
 });
 
 const point = (value: unknown, path: string): Point => { const p = dataObject(value, path, ['x', 'y']); return { x: numberAt(p.x, `${path}.x`), y: numberAt(p.y, `${path}.y`) }; };
@@ -102,7 +105,7 @@ export class BlindMonster {
     if ((this.mode === 'hunt' && step - this.lastHeard > BEHAVIOR.huntTimeout) || (this.mode === 'investigate' && step - this.lastHeard > BEHAVIOR.quietTimeout && step - this.modeStep >= BEHAVIOR.investigateLimit)
       || (this.mode === 'listen' && step - this.lastHeard > BEHAVIOR.quietTimeout)) enter('search');
     if (this.mode === 'search' && (step - this.modeStep >= BEHAVIOR.searchLimit || this.search!.index >= this.search!.probes.length)) { this.alert = 0; this.alertStep = step; enter('return'); }
-    if (this.mode === 'return' && Math.hypot(pose.x - this.home.x, pose.y - this.home.y) < 0.25) { this.memory = null; this.mirror = null; enter('sleep'); }
+    if (this.mode === 'return' && (Math.hypot(pose.x - this.home.x, pose.y - this.home.y) < 0.25 || step - this.modeStep >= BEHAVIOR.returnLimit)) { this.memory = null; this.mirror = null; enter('sleep'); }
 
     let target: Point | null = null, moving = false, held: number | null = null;
     if (this.mode === 'investigate' || this.mode === 'hunt') {

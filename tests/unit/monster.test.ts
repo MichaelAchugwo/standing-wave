@@ -135,3 +135,21 @@ describe('blind monster boundary and hearing', () => {
     expect(brains[0]!.snapshot()).toEqual(brains[1]!.snapshot());
   });
 });
+
+describe('bounded return', () => {
+  it('settles where it is when its way home stays blocked, by elapsed time alone', async () => {
+    const { BEHAVIOR } = await import('../../src/monster/behavior');
+    const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7);
+    let reply: { id: number; next: { x: number; y: number }; reached: boolean } | null = null, returnedAt = -1, sleptAt = -1;
+    // Pose stays 1 m from home: the route always answers with a waypoint it never reaches.
+    for (let tick = 0; tick < 2000 && sleptAt < 0; tick++) {
+      const f = frame(tick, 0, 0.4, tick < 8 ? 0.01 : 0); f.pose = { x: 3, y: 2, heading: 0 };
+      const intent = monster.update(f, reply);
+      if (intent.mode === 'return' && returnedAt < 0) returnedAt = tick;
+      if (returnedAt >= 0 && intent.mode === 'sleep') sleptAt = tick;
+      reply = intent.route ? { id: intent.route.id, next: { x: 2.5, y: 2 }, reached: false } : null;
+    }
+    expect(returnedAt).toBeGreaterThan(0); expect(sleptAt - returnedAt).toBe(BEHAVIOR.returnLimit / 14);
+    expect(monster.snapshot().memory).toBeNull();
+  });
+});
