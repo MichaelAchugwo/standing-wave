@@ -36,6 +36,7 @@ import { startOffline } from '../platform/offline';
 import { freshHandBell, handBellAim, type HandBellState } from './hand-bell';
 import { handBellRoomData } from './hand-bell-room';
 import { SoundCaptions, captionText } from './sound-captions';
+import { MovementHeading } from './throw-heading';
 
 startOffline(document.getElementById('offline-note')!);
 
@@ -178,14 +179,19 @@ applyPreferences();
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
 let throwPointer: { id: number; x: number; y: number; dragged: boolean } | undefined;
 // Adapter-only aim state. Commands still carry an absolute world aim.
-let cursorAim = false, heading: { x: number; y: number } | undefined;
+// aimFromHeading marks an aim derived from this run's movement heading, which
+// does not outlive the run.
+let cursorAim = false, aimFromHeading = false;
+const heading = new MovementHeading();
 const DEFAULT_THROW_REACH = 2.5;
-/** Without a fresh cursor or drag aim, aim along the last issued nonzero
- * movement. Before any movement, the caller's existing default stays. */
+/** Without a fresh cursor or drag aim, aim along this run's last issued nonzero
+ * movement. Before any movement in the run, the caller's existing default stays. */
 function headingAim(fallback: { x: number; y: number }) {
-  if (!heading) return fallback;
+  const direction = heading.current(performance.now());
+  aimFromHeading = !!direction;
+  if (!direction) return fallback;
   const p = player.snapshot();
-  return { x: p.x + heading.x * DEFAULT_THROW_REACH, y: p.y + heading.y * DEFAULT_THROW_REACH };
+  return { x: p.x + direction.x * DEFAULT_THROW_REACH, y: p.y + direction.y * DEFAULT_THROW_REACH };
 }
 const keyboardAim = () => cursorAim ? aim : headingAim(aim);
 const buttonAim = () => { const p = player.snapshot(); return headingAim({ x: p.x + 2, y: p.y }); };
@@ -209,8 +215,7 @@ let bindings = bindingPanel((next) => { bindings = next; }, () => { if (respawnP
 function controls() {
   const held = new Set([...pointers.values(), ...[...keys].map((code) => actionForKey(bindings, code))]);
   const move = normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up')));
-  const length = Math.hypot(move.x, move.y);
-  if (length > 0) heading = { x: move.x / length, y: move.y / length };
+  heading.update(move, performance.now());
   commands.push(move, { kind: 'run', held: held.has('run') }, { kind: 'sneak', held: held.has('sneak') }, { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) button.setAttribute('aria-pressed', String(held.has(button.dataset.held!)));
 }
@@ -403,8 +408,12 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>, automatic?: R
     caught = false; rattle = restored.rattle; ticks = new AcousticTicks(new AmbientBackend(solver, world.ambient), sensors.length);
     failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
     measuredClassPeaks.fill(0); runOrigin = origin?.site.id ?? ENTRY_CHECKPOINT; checkpointPending = undefined; respawnFailure = undefined;
-    // Keep the chosen pitch and the aim's offset from the player across runs.
-    const placed = player.snapshot(); aim = { x: placed.x + aimOffset.x, y: placed.y + aimOffset.y };
+    // Keep the chosen pitch. A fresh cursor aim stays at the cursor; another
+    // chosen aim keeps its offset from the player. A movement heading belongs
+    // to one run: its aim returns to the room default (+2 m in x).
+    const placed = player.snapshot();
+    if (!cursorAim) aim = aimFromHeading ? { x: placed.x + 2, y: placed.y } : { x: placed.x + aimOffset.x, y: placed.y + aimOffset.y };
+    heading.reset(); aimFromHeading = false;
     release(); draw(); run++; restartMs = performance.now() - began;
     saveProgress(false);
     document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
@@ -476,7 +485,7 @@ throwButton.addEventListener('pointerdown', (event) => {
 throwButton.addEventListener('pointermove', (event) => {
   if (throwPointer?.id !== event.pointerId) return;
   const dx = event.clientX - throwPointer.x, dy = event.clientY - throwPointer.y;
-  if (Math.hypot(dx, dy) > 6) { throwPointer.dragged = true; aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 }; }
+  if (Math.hypot(dx, dy) > 6) { throwPointer.dragged = true; aimFromHeading = false; aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 }; }
 });
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) throwButton.addEventListener(name, (event) => {
   if (throwPointer?.id !== (event as PointerEvent).pointerId) return;
@@ -499,7 +508,7 @@ stage.style.aspectRatio = `${width} / ${height}`;
 stage.style.setProperty('--room-aspect', String(width / height));
 stage.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
-  const rect = stage.getBoundingClientRect(); cursorAim = true; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
+  const rect = stage.getBoundingClientRect(); cursorAim = true; aimFromHeading = false; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
 });
 stage.addEventListener('contextmenu', (event) => event.preventDefault());
 stage.addEventListener('pointerdown', (event) => {
