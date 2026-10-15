@@ -1,4 +1,5 @@
 import { loadChapterDraft } from '../../src/game/chapter-drafts';
+import { brainDecisions } from './brain-decisions';
 import solution from '../../src/content/chapters/chapter-7-draft-solution.json';
 import { parseReplay, assertReplayMatchesLevel } from '../../src/core/replay';
 import { canonicalJson, hashJson } from '../../src/core/hash';
@@ -101,12 +102,7 @@ export async function checkChapter7(backend: 'webgpu' | 'webgl2') {
       // Use the existing encounter contract: identical decisions, bounded body
       // displacement, and independently computed ears. Retain exact-state
       // diagnostics above rather than pretending floating filters are identical.
-      const decisions = (m: typeof am) => {
-        const { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng, hearing } = m.listener.brain;
-        return { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng,
-          heard: hearing.wasHeard, hearingStep: hearing.expected, capture: m.listener.capture,
-          step: m.state.step, ownSoundUntil: m.state.ownSoundUntil, pulses: m.state.pulses, reply: m.state.reply };
-      };
+      const decisions = (m: typeof am) => brainDecisions(m);
       decisionsAgree &&= a.caught === b.caught && canonicalJson(decisions(am)) === canonicalJson(decisions(bm));
       bodyMaxMeters = Math.max(bodyMaxMeters, Math.hypot(am.state.pose.x - bm.state.pose.x, am.state.pose.y - bm.state.pose.y));
       mechanismsAgree &&= canonicalJson(a.doorOpenings) === canonicalJson(b.doorOpenings)

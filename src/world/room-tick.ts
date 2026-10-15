@@ -42,7 +42,12 @@ export async function advanceRoomTick(state: RoomActors, ticks: AcousticTicks, b
     if (geometry.room.cloak) bodies.push({ ...p, ...geometry.room.cloak, radius: PLAYER.radius });
     const sources = [...(geometry.sourceCells ?? []), ...p.pulses.map((v) => v.cell), ...(m?.state.pulses.map((v) => v.cell) ?? [])];
     if (p.stone) sources.push(Math.floor(p.stone.y / base.cellSizeMeters) * base.width + Math.floor(p.stone.x / base.cellSizeMeters));
-    const prepared = prepareHandBellCommands(bell, commands, p, base, geometry.config, bodies, sources);
+    // Routes treat doors and glass as open: they may open after placement.
+    const mechanismCells = [...(glass?.snapshot().definitions.flatMap((d) => d.cells) ?? []), ...(doors?.snapshot().definitions.flatMap((d) => d.cells) ?? [])];
+    const mechanismSet = new Set(mechanismCells);
+    const openMap = mechanismCells.length ? parseMaterialMap({ ...base, materials: base.materials.map((id, cell) => mechanismSet.has(cell) ? 0 : id), walkable: base.walkable.map((open, cell) => open || mechanismSet.has(cell)) }) : base;
+    const routes = geometry.room.exit ? { openMap, exit: geometry.room.exit, player: PLAYER.radius } : undefined;
+    const prepared = prepareHandBellCommands(bell, commands, p, base, geometry.config, bodies, sources, routes);
     if (prepared.placement) {
       placedMap = prepared.placement.map;
       // Prepare every fallible actor restore before committing GPU geometry.

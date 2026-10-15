@@ -17,6 +17,9 @@ export type PlayerCommand = GameCommand;
 // Provisional authoring choices shared by PC, touch and replay. Acoustic
 // propagation and sample rate are unchanged; floors are separate from walls.
 export const PLAYER = Object.freeze({ radius: 0.18, walk: 1.8, sneak: 0.65, run: 3.4, stride: 0.6 });
+/** Doorway assist: how far sideways a blocked single-axis push may look for an
+ * opening, and the probe spacing. Static geometry only. */
+export const DOORWAY_ASSIST = Object.freeze({ reach: 0.24, probe: ACOUSTICS.cellSize / 2 });
 const pulses = { clap: toneBurst(30, 0.12, 0.12), foot: toneBurst(9, 0.18, 0.018), impact: toneBurst(18, 0.3, 0.12) };
 
 interface Pulse { kind: keyof typeof pulses; cell: number; index: number; gain: number }
@@ -110,6 +113,27 @@ export class PlayerSimulation {
     }
     return true;
   }
+  /** A mostly single-axis push that a wall stopped completely slides sideways,
+   * at the same speed, toward the nearest opening within reach, so narrow gaps
+   * do not snag on their corners. Only static walls count: a stop caused by the
+   * creature's body, or a push with no opening in reach, is left as it was. */
+  private assist(next: PlayerState, dx: number, dy: number, oldX: number, oldY: number, solid?: CircleBody) {
+    const ax = Math.abs(dx), ay = Math.abs(dy), vertical = ay >= 2 * ax, horizontal = ax >= 2 * ay;
+    if (ax + ay === 0 || (!vertical && !horizontal) || (vertical ? next.y !== oldY : next.x !== oldX)) return;
+    const forward = Math.sign(vertical ? dy : dx), size = ACOUSTICS.cellSize, step = Math.max(ax, ay);
+    const at = (lateral: number, ahead: number) => vertical ? this.fits(next.x + lateral, next.y + ahead) : this.fits(next.x + ahead, next.y + lateral);
+    if (at(0, forward * size)) return;
+    const preferred = Math.sign(vertical ? dx : dy), sides = preferred ? [preferred, -preferred] : [1, -1], open = [true, true];
+    for (let offset = DOORWAY_ASSIST.probe; offset <= DOORWAY_ASSIST.reach + 1e-12; offset += DOORWAY_ASSIST.probe) {
+      for (const [index, side] of sides.entries()) {
+        if (!open[index] || !(open[index] = at(side * offset, 0))) continue;
+        if (!at(side * offset, forward * size)) continue;
+        const axis = vertical ? 'x' : 'y', moved = circleAxis(next, side * Math.min(step, offset), axis, PLAYER.radius, solid);
+        if (vertical ? this.fits(moved, next.y) : this.fits(next.x, moved)) { if (vertical) next.x = moved; else next.y = moved; }
+        return;
+      }
+    }
+  }
   private prepare(commands: readonly PlayerCommand[], sensorsAt?: (position: { x: number; y: number }) => readonly SensorPoint[], world?: PlayerWorldTick) {
     const next = copy(this.state); let clap = false;
     for (const input of commands) {
@@ -161,6 +185,7 @@ export class PlayerSimulation {
       if (this.fits(x, next.y)) next.x = x;
       const y = circleAxis(next, dy, 'y', PLAYER.radius, external?.solid);
       if (this.fits(next.x, y)) next.y = y;
+      this.assist(next, dx, dy, oldX, oldY, external?.solid);
       next.distance += Math.hypot(next.x - oldX, next.y - oldY);
       const cell = this.cell(next.x, next.y);
       if (next.stone && next.stone.remaining > 0) {

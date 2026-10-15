@@ -7,6 +7,9 @@ import { parseReplay } from '../../src/core/replay';
 const [contentPath, replayPath] = process.argv.slice(2);
 if (process.argv.length !== 4 || !contentPath || !replayPath) throw Error('Usage: chapter7-draft-layout.ts unused-content.json unused-solution.json');
 const content = chapter7Extension(); content.level.id = 'chapter-7-draft';
+// Mid-level checkpoint: corridor before the glass gallery, covering the bell
+// placement/hum position on the authored route, outside the creature's chamber.
+content.level = { ...content.level, checkpoints: [...content.level.checkpoints, { id: 'gallery-approach', position: { x: 99, y: 71 } }] };
 parseChapter(content);
 const commands = Array.from({ length: extensionTicks }, (_, tick) => extensionCommands(tick, 'bell-hum')
   .map((command, sequence) => ({ tick, sequence, command }))).flat();

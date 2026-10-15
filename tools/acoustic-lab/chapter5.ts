@@ -11,6 +11,10 @@ import { PlayerSimulation } from '../../src/game/player';
 import { MonsterBody, type MonsterBodySnapshot } from '../../src/world/encounter';
 import { restoreRoomCheckpoint, type RoomCheckpoint } from '../../src/game/checkpoint';
 import { advanceRoomTick } from '../../src/world/room-tick';
+import { brainDecisions } from './brain-decisions';
+
+/** Restores land in listening, investigation, search and return of the chapel route. */
+export const CHAPTER5_RESTORE_TICKS: readonly number[] = [30, 150, 300, 450];
 
 /** Independent full worlds, including creature decisions from each world's own
  * ears. Four restores use the GPU world's saved state, never a CPU replacement. */
@@ -19,7 +23,7 @@ export async function checkChapter5(backend: 'webgpu' | 'webgl2') {
   const world = loadChapterDraft(5), replay = parseReplay(solution), hash = await hashJson(world.content);
   assertReplayMatchesLevel(replay, world.level.id, hash);
   const config = { width: world.width, height: world.height, halo: world.halo, components: 3 as const };
-  const room = { carriedStone: false, exit: world.roomData.exit }, level = { ...world, config, room, hash, monster: world.monster! };
+  const room = { carriedStone: world.carriedStone, exit: world.roomData.exit }, level = { ...world, config, room, hash, monster: world.monster! };
   const cpu = new CpuAcoustics(config, world.materials);
   const initial: RoomCheckpoint = { version: 2, levelHash: hash, acoustic: cpu.snapshot(),
     player: new PlayerSimulation(world.map, world.roomData.spawn, world.floors, room).snapshot(),
@@ -41,12 +45,7 @@ export async function checkChapter5(backend: 'webgpu' | 'webgl2') {
   let playersAgree = true, decisionsAgree = true, hunts = 0, catches = 0;
   const fieldSteps: number[] = [], restores: { step: number; mode: string; hum: boolean; pulses: string[]; completed: boolean }[] = [], classPeaks = [0, 0, 0];
   let firstDecisionDifference: { tick: number; reference: unknown; tested: unknown } | undefined;
-  const decisions = (m: MonsterBodySnapshot) => {
-    const { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng, hearing } = m.listener.brain;
-    return { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng,
-      heard: hearing.wasHeard, hearingStep: hearing.expected, capture: m.listener.capture, step: m.state.step,
-      ownSoundUntil: m.state.ownSoundUntil, pulses: m.state.pulses, reply: m.state.reply };
-  };
+  const decisions = (m: MonsterBodySnapshot) => brainDecisions(m);
   const compareFields = async () => {
     cpu.assertFinite(); const snapshot = await gpu!.snapshot();
     if (snapshot.step !== cpu.stepIndex || canonicalJson(snapshot.config) !== canonicalJson(cpu.snapshot().config) || canonicalJson([...snapshot.materials]) !== canonicalJson([...cpu.materials])) throw Error('Field clocks, configuration or materials differ.');
@@ -76,7 +75,7 @@ export async function checkChapter5(backend: 'webgpu' | 'webgl2') {
       decisionsAgree &&= sameDecision; bodyMaxMeters = Math.max(bodyMaxMeters, Math.hypot(am.state.pose.x - bm.state.pose.x, am.state.pose.y - bm.state.pose.y));
       if (am.state.mode === 'hunt' || bm.state.mode === 'hunt') hunts++; if (a.caught || b.caught) catches++;
       for (const value of cpu.state.p) peak = Math.max(peak, Math.abs(value));
-      const restore = [27, 119, 250, 450].includes(tick);
+      const restore = CHAPTER5_RESTORE_TICKS.includes(tick);
       if (restore || tick === replay.durationTicks - 1) {
         const acoustic = await compareFields();
         if (restore) {

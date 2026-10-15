@@ -3,16 +3,20 @@ import { CpuAcousticBackend } from '../../src/acoustics/cpu/backend';
 import { AcousticTicks, type TickBackend } from '../../src/acoustics/tick';
 import { toneBurst } from '../../src/acoustics/sources';
 import { loadChapter } from '../../src/game/campaign';
+import { loadChapterDraft } from '../../src/game/chapter-drafts';
 import { PLAYER, PlayerSimulation } from '../../src/game/player';
-import { MonsterBody, MONSTER_BODY, advanceEncounter } from '../../src/world/encounter';
+import { MonsterBody, MONSTER_BODY, CONTACT_TOLERANCE, advanceEncounter } from '../../src/world/encounter';
 import { circleFits } from '../../src/world/collision';
 import { hashJson } from '../../src/core/hash';
 import { AmbientBackend } from '../../src/world/ambient';
 import { BOT_PROTOCOL, botCorpus, RecklessBot } from './bots';
 
-const [chapterArg, indexArg, mode] = process.argv.slice(2), chapter = Number(chapterArg), index = Number(indexArg);
-if (process.argv.length !== 5 || ![2, 3].includes(chapter) || !Number.isInteger(index) || index < 0 || index >= 100 || !['reckless', 'frozen-entry', 'frozen-world'].includes(mode ?? '')) throw new Error('Usage: bot-trial.ts chapter=2|3 index=0..99 reckless|frozen-entry|frozen-world');
-const corpus = botCorpus(), trial = corpus[index]!, c = loadChapter(chapter), definition = { ...c.monster!, seed: trial.monsterSeed };
+const [chapterArg, indexArg, mode] = process.argv.slice(2), draft = chapterArg === 'draft4' || chapterArg === 'draft5', chapter = draft ? Number(chapterArg!.slice(5)) : Number(chapterArg), index = Number(indexArg);
+if (process.argv.length !== 5 || (!draft && ![2, 3].includes(chapter)) || !Number.isInteger(index) || index < 0 || index >= 100 || !['reckless', 'frozen-entry', 'frozen-world'].includes(mode ?? '')) throw new Error('Usage: bot-trial.ts 2|3|draft4|draft5 index=0..99 reckless|frozen-entry|frozen-world');
+const corpus = botCorpus(), trial = corpus[index]!, c = draft ? loadChapterDraft(chapter) : loadChapter(chapter), definition = { ...c.monster!, seed: trial.monsterSeed };
+// This runner uses advanceEncounter. Mechanism-bearing drafts need the full
+// room-tick path before they can be admitted to this diagnostic.
+if (c.glass.length || c.doors.length || c.handBell) throw Error('Bot encounter runner does not support chapter mechanisms.');
 let spawn = c.roomData.spawn;
 if (mode === 'frozen-world') {
   // Choose the nearest legal cell outside contact, away from the safe alcove.
@@ -42,7 +46,7 @@ for (let tick = 0; tick < BOT_PROTOCOL.timeoutTicks; tick++) {
   if (commands.length) commandsLog.push({ tick, commands });
   const result = await advanceEncounter(player, monster, ticks, commands, c.sensors), p = player.snapshot(), m = monster.snapshot();
   const distance = Math.hypot(p.x - m.state.pose.x, p.y - m.state.pose.y);
-  if (distance <= PLAYER.radius + MONSTER_BODY.radius + 1e-9) contactTicks++;
+  if (distance <= PLAYER.radius + MONSTER_BODY.radius + CONTACT_TOLERANCE) contactTicks++;
   if (m.state.mode === 'hunt') huntTicks++;
   if (m.listener.capture.lastAudiblePlayer !== null) receiptTicks++;
   playerDisplacement = Math.max(playerDisplacement, Math.hypot(p.x - spawn.x, p.y - spawn.y));
@@ -57,6 +61,6 @@ for (let tick = 0; tick < BOT_PROTOCOL.timeoutTicks; tick++) {
 cpu.assertFinite();
 const acoustic = cpu.snapshot(), finalHash = await hashJson({ content: c.content, trial, mode, spawn, player: player.snapshot(), monster: monster.snapshot(),
   acoustic: { ...acoustic, materials: [...acoustic.materials], state: Object.fromEntries(Object.entries(acoustic.state).map(([name, data]) => [name, [...data]])) } });
-console.log(JSON.stringify({ chapter, ...trial, mode, spawn, contentHash: await hashJson(c.content), route: bot.route, commandsLog, trace, finalHash,
+console.log(JSON.stringify({ chapter, ...(draft ? { draft: true } : {}), ...trial, mode, spawn, contentHash: await hashJson(c.content), route: bot.route, commandsLog, trace, finalHash,
   ticks: cpu.stepIndex / 14, durationMs: performance.now() - started, catchTick, completionTick, huntTicks, contactTicks, receiptTicks, playerEarPeak, playerDisplacement,
   result: catchTick !== null ? 'caught' : completionTick !== null ? 'escaped' : 'timeout', frozenInvariant: mode === 'reckless' ? null : commandsLog.length === 0 && catchTick === null && receiptTicks === 0 && playerEarPeak === 0 && playerDisplacement === 0 }));

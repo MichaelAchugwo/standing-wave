@@ -14,6 +14,11 @@ import { circleFits, circleAxis } from './collision';
 import { copyFloors, FLOOR_GAIN } from './floors';
 
 export const MONSTER_BODY = Object.freeze({ radius: 0.42, stride: 0.8, headSpeed: 3, selfNoiseTail: 210 });
+/** Bodies count as touching within 1 mm. Separate-axis collision stops a
+ * diagonal approach 20-80 micrometres short of exact tangency, so a
+ * floating-point-only tolerance let a pinned, heard player stand against a
+ * hunting creature without ever being touched. Hearing is still required. */
+export const CONTACT_TOLERANCE = 0.001;
 const voices = {
   foot: toneBurst(9, 0.14, 0.009), sleep: toneBurst(8, 0.25, 0.008),
   listen: toneBurst(18, 0.16, 0.012), investigate: toneBurst(12, 0.2, 0.01),
@@ -92,7 +97,7 @@ export class MonsterBody {
     } };
   }
   catches(player: { x: number; y: number }) {
-    const contact = Math.hypot(player.x - this.state.pose.x, player.y - this.state.pose.y) <= PLAYER.radius + MONSTER_BODY.radius + 1e-9;
+    const contact = Math.hypot(player.x - this.state.pose.x, player.y - this.state.pose.y) <= PLAYER.radius + MONSTER_BODY.radius + CONTACT_TOLERANCE;
     return this.listener.canCapture(contact);
   }
   static restore(value: unknown, map: MaterialMap, definition: MonsterDefinition, floors: Uint8Array): MonsterBody {

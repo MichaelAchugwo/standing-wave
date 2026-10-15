@@ -9,7 +9,7 @@ import { AcousticTicks, type TickBackend } from '../../src/acoustics/tick';
 import { ACOUSTICS } from '../../src/acoustics/config';
 import { PlayerSimulation, type PlayerCommand } from '../../src/game/player';
 import { freshHandBell, handBellAim, type HandBellState } from '../../src/game/hand-bell';
-import { MonsterBody } from '../../src/world/encounter';
+import { MonsterBody, CONTACT_TOLERANCE } from '../../src/world/encounter';
 import { advanceRoomTick } from '../../src/world/room-tick';
 import { BlindMonster } from '../../src/monster/behavior';
 import { hashJson } from '../../src/core/hash';
@@ -84,7 +84,7 @@ async function fingerprint() {
   return hash.digest('hex');
 }
 const source = { commit: git('rev-parse', 'HEAD'), dirty: !!git('status', '--porcelain'), fingerprint: await fingerprint() };
-const prefix = { schemaVersion: 1, source, protocol, environment: { node: process.version, backend: 'Float32 CPU, three components, fourteen substeps', hardwareAccelerated: false },
+const prefix = { schemaVersion: 1, source, protocol, contactTolerance: CONTACT_TOLERANCE, environment: { node: process.version, backend: 'Float32 CPU, three components, fourteen substeps', hardwareAccelerated: false },
   scope: 'Exploratory ordinary bell/stone/cancellation with actual creature motion, voices and routing in open space. No campaign, sustained-decoy, hardware or release acceptance.' };
 await mkdir(dirname(output), { recursive: true }); await writeFile(output, JSON.stringify({ ...prefix, status: 'running' }), { flag: 'wx' });
 await writeFile(`${output}.jsonl`, '', { flag: 'wx' });
