@@ -1,7 +1,8 @@
 import { loadChapter } from '../../src/game/campaign';
+import { brainDecisions } from './brain-decisions';
 import solution from '../../src/content/chapters/chapter-3-solution.json';
 import { parseReplay, assertReplayMatchesLevel } from '../../src/core/replay';
-import { hashJson } from '../../src/core/hash';
+import { canonicalJson, hashJson } from '../../src/core/hash';
 import { CpuAcoustics, type AcousticSnapshot } from '../../src/acoustics/cpu/solver';
 import { CpuAcousticBackend } from '../../src/acoustics/cpu/backend';
 import { AcousticTicks, type TickBackend } from '../../src/acoustics/tick';
@@ -34,7 +35,7 @@ export async function encounterComparison(create: (snapshot: AcousticSnapshot, s
       for (let k = 0; k < 210; k++) attributionError = Math.max(attributionError, Math.abs(x.attribution!.pressure[k]! - y.attribution.pressure[k]!));
       const am = ma.snapshot(), bm = mb.snapshot();
       playersAgree &&= JSON.stringify(a.snapshot()) === JSON.stringify(b.snapshot());
-      decisionsAgree &&= am.state.mode === bm.state.mode && expected.caught === actual.caught;
+      decisionsAgree &&= canonicalJson(brainDecisions(am)) === canonicalJson(brainDecisions(bm)) && expected.caught === actual.caught;
       bodyError = Math.max(bodyError, Math.hypot(am.state.pose.x - bm.state.pose.x, am.state.pose.y - bm.state.pose.y));
       if (actual.caught) captures++; if (bm.state.mode === 'hunt') hunts++; if (bm.state.pose.y < c.roomData.spawn.y - 0.6) sideRoom = true;
       for (const value of cpu.state.p) cpuPeak = Math.max(cpuPeak, Math.abs(value));

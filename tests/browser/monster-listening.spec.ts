@@ -20,7 +20,7 @@ for (const touch of [false, true]) test.describe(touch ? 'touch listening turn' 
     await activate('#clap');
     await expect.poll(async () => (await state()).monster.state.mode, { intervals: [10] }).toBe('listen');
     const heard = await state(), brain = heard.monster.listener.brain;
-    expect(brain.version).toBe(2); expect(brain.listenHeading).toBe(initial.monster.state.pose.heading);
+    expect(brain.version).toBe(3); expect(brain.listenHeading).toBe(initial.monster.state.pose.heading);
     await expect.poll(async () => (await state()).player.step, { intervals: [10] }).toBeGreaterThanOrEqual(brain.modeStep + 420);
     await activate('#pause'); await expect.poll(async () => (await state()).inFlight).toBe(false);
     const paused = await state(); expect(paused.active).toBe(false); expect(paused.monster.state.mode).toBe('listen');
