@@ -15,7 +15,9 @@ precision highp float;precision highp int;
 uniform sampler2D field;uniform vec2 size;out vec4 color;
 void main(){ivec2 p=ivec2(min(gl_FragCoord.xy/size*vec2(${w}.0,${h}.0),vec2(${w - 1}.0,${h - 1}.0)));
 p.y=${h - 1}-p.y;
-vec3 e=texelFetch(field,p,0).rgb;vec3 light=e.x*vec3(0.4,0.9,1.0)+e.y*vec3(1.0,0.3,0.2)+e.z*vec3(1.0,0.7,0.3);color=vec4(light,1.0);}`;
+vec3 e=texelFetch(field,p,0).rgb;float total=dot(e,vec3(1.0)),t=min(total,1.0);
+float exposure=sqrt(16.0*t/(1.0+15.0*t))/max(total,1e-20);
+vec3 light=e.x*vec3(0.4,0.9,1.0)+e.y*vec3(1.0,0.3,0.2)+e.z*vec3(1.0,0.7,0.3);color=vec4(light*exposure,1.0);}`;
 
 export function createGpuReveal(device: GPUDevice, states: readonly GPUBuffer[], w: number, h: number, components: number, packed: boolean, format: GPUTextureFormat) {
   const vertex = `@vertex fn vertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {let p=vec2f(f32((i<<1u)&2u),f32(i&2u));return vec4f(p*2.0-1.0,0.0,1.0);}`;
@@ -33,10 +35,14 @@ for(var i=0u;i<4u;i++){let candidate=light(p+offsets[i]);if(dot(candidate,vec3f(
 return vec4f(max(energy,textureLoad(previous,p,0).rgb*${revealDecay}),1.0);}` });
   const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module: glow, entryPoint: 'vertex' }, fragment: { module: glow, entryPoint: 'fragment', targets: [{ format: 'rgba16float' }] } });
   const groups = states.flatMap((buffer) => textures.map((texture) => device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: texture.createView() }] })));
+  // Apply one bounded exposure curve only when presenting. Preserve the stored
+  // linear reveal, class proportions, exact black, and every acoustic sample.
   const display = device.createShaderModule({ code: `struct V{@builtin(position) p:vec4f,@location(0) uv:vec2f}
 @vertex fn vertex(@builtin(vertex_index) i:u32)->V{let p=vec2f(f32((i<<1u)&2u),f32(i&2u));return V(vec4f(p*2.0-1.0,0.0,1.0),vec2f(p.x,1.0-p.y));}
 @group(0) @binding(0) var light:texture_2d<f32>;
-@fragment fn fragment(v:V)->@location(0) vec4f{let p=vec2i(clamp(v.uv*vec2f(${w}.0,${h}.0),vec2f(0.0),vec2f(${w - 1}.0,${h - 1}.0)));let e=textureLoad(light,p,0).rgb;return vec4f(e.x*vec3f(0.4,0.9,1.0)+e.y*vec3f(1.0,0.3,0.2)+e.z*vec3f(1.0,0.7,0.3),1.0);}` });
+@fragment fn fragment(v:V)->@location(0) vec4f{let p=vec2i(clamp(v.uv*vec2f(${w}.0,${h}.0),vec2f(0.0),vec2f(${w - 1}.0,${h - 1}.0)));let e=textureLoad(light,p,0).rgb;
+let total=dot(e,vec3f(1.0));let t=min(total,1.0);let exposure=sqrt(16.0*t/(1.0+15.0*t))/max(total,1e-20);
+return vec4f((e.x*vec3f(0.4,0.9,1.0)+e.y*vec3f(1.0,0.3,0.2)+e.z*vec3f(1.0,0.7,0.3))*exposure,1.0);}` });
   const displayPipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module: display, entryPoint: 'vertex' }, fragment: { module: display, entryPoint: 'fragment', targets: [{ format }] } });
   const displayGroups = textures.map((texture) => device.createBindGroup({ layout: displayPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: texture.createView() }] }));
   return { textures, pipeline, groups, side: 0, displayPipeline, displayGroups };

@@ -1,6 +1,6 @@
 # Short-expansion candidate for chapter 4
 
-October 15, 2026. **Stationary hearing contrast measured; chapter remains unshipped.** Four candidates fail. A seven-chamber variant carries the ordinary deep hum to all five receivers while the actual clap remains undetected. The matched passage without expansions carries both. No production physics, source, hearing, rendering or chapter asset changed. See [earlier failures](DEEP_SHARP.md).
+October 15, 2026. **Stationary hearing contrast measured; chapter remains unshipped.** The seven-chamber candidate passes at its center source but fails nearby position checks. An eleven-chamber follow-up passes all 25 tested source/listener combinations. No production physics, source, hearing or chapter asset changed. A subsequent [display exposure adjustment](REVEAL_EXPOSURE.md) improves faint-field visibility uniformly. See [earlier failures](DEEP_SHARP.md).
 
 ## Protocol
 
@@ -51,3 +51,17 @@ Six runs (five candidates plus a fresh-process repeat) complete with guards inta
 | corner-filter-repeat-check-20261015.json | `bfa0a19d2def63ea1950ac41e45b4ad2daf4a53af9aa3e114d146cbfa4a4bb6c` |
 
 Each physical report and the complete audit retain exact source fingerprints. Differences reflect diagnostic parameter support and the auditor addition; production code is unchanged. `corner-filter-evidence-20261015.json` binds tool/report bytes, negative checks and the ignored analytical screen. The screen report is `artifacts/chapter4-transfer-screen-20261015.json`, SHA-256 `fd12630bd933787379f48a06d45c218dff7ccc7708941e381d5b231dce794757`. Failed candidates remain preserved.
+
+## Nearby positions and longer passage
+
+The runner now accepts a final `center|west|east|north|south` argument. Each offset moves the source four cells (0.3125 m) while retaining the five receivers and all ordinary sound parameters. Schema 2 also retains maximum scalar light across the field and a pressure/light frame selected at the central receiver's brightest tick. These are diagnostic arrays, not rendered gameplay or full field histories. Adding spatial recording leaves every earlier center-arm source, ear, observation and final-field hash unchanged.
+
+Seven chambers fail at every offset: clap detections are west 0,0,0,1,3; east 1,0,0,1,0; north 0,0,1,2,2; south 1,1,1,0,1. Deep remains detected everywhere. The center pass was too fragile for promotion. All failed records are retained.
+
+The eleven-chamber version extends the passage by 24 cells (1.875 m), shifts the complete outlet/end room and receivers right by the same amount, and uses a 152×96 field. Seven or more chambers start at x=33; added chambers do not intersect either bend. This changes authored space, not cell resolution. Its matched control has the same longer passage, receiver positions and lining rule, with expansions removed.
+
+All five source positions now produce deep counts 5,5,5,5,5 and clap counts 0,0,0,0,0. Both positive controls remain detected at every receiver, sharp hum stays undetected, and silence stays exactly zero. This covers 25 stationary combinations, not continuous position robustness or moving creatures. Center deep reveal is 0.00346–0.00348, versus clap 0.00098–0.00147, before display mapping. The scalar illustrations were inspected: the old mapping leaves the destination almost invisible; the new uniform exposure makes its outline clearer but still faint. Full creature response, ordinary play, safe discovery and human visual/auditory usefulness remain unverified.
+
+Ten new full-field runs complete with guards intact at base `dd32a59fd1a82bc3122139e4253b909cdf94ea74`, before the display edit. The two audits reproduce **96,000** additional hearing observations. A compatibility check re-audits one report from each schema. The auditor checks recorded scalar summaries but does not claim independent reconstruction of their complete light histories.
+
+Reports are `artifacts/perception/corner-filter-spatial-{center,west,east,north,south}-20261015.json` and `corner-filter-11x12-moss-{center,west,east,north,south}-20261015.json`. Source fingerprints are respectively `25fd4ef08db30ca365608c5e999362b7fcb1a9851dcb74eab54dac7b88b1026f` and `a25daca8ec90403e4ad466dd5f22ba4ac8a8e13bd5794f6873934e5d80776610`. Audits are `corner-filter-spatial-audit-20261015.json`, `corner-filter-long-audit-20261015.json` and `corner-filter-legacy-regression-audit-20261015.json`. The combined `artifacts/hum-exposure-evidence-20261015.json` binds their exact bytes and illustrations. Reproduce with `node --import tsx tools/perception/corner-filter.ts <unused-output.json> 11 12 moss <position>`. No chapter promotion or new physical-phone/performance acceptance follows.

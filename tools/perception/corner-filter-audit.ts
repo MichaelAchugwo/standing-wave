@@ -30,12 +30,14 @@ auditor.sha256 = hash(await readFile(auditor.path));
 const runtime = await sourceProvenance(process.cwd(), 'room-prototype'), results = [];
 for (const path of paths) {
   const bytes = await readFile(path), r = JSON.parse(bytes.toString('utf8')) as Report, p = r.protocol;
-  assert.equal(r.schemaVersion, 1); assert.equal(r.status, 'completed'); assert.equal(r.qualified, false);
+  assert.ok([1, 2, 3].includes(r.schemaVersion)); assert.equal(r.status, 'completed'); assert.equal(r.qualified, false);
   assert.match(r.source.commit, /^[0-9a-f]{40}$/); assert.match(r.source.fingerprint, /^[0-9a-f]{64}$/);
-  assert.deepEqual([p.width, p.height, p.halo, p.ticks, p.humTicks, p.neckWidth, p.neckLength, p.chamberLength], [128, 96, 8, 240, 120, 6, 3, 3]);
-  assert.deepEqual(p.source, { x: 20.5, y: 72.5 }); assert.equal(p.listenerX, 101.5);
+  const extension = r.schemaVersion === 3 ? Math.max(0, p.repeats - 7) * 6 : 0, width = 128 + extension;
+  assert.deepEqual([p.width, p.height, p.halo, p.ticks, p.humTicks, p.neckWidth, p.neckLength, p.chamberLength], [width, 96, 8, 240, 120, 6, 3, 3]);
+  const offsets = r.schemaVersion === 1 ? [[0, 0]] : [[0, 0], [-4, 0], [4, 0], [0, -4], [0, 4]];
+  assert.ok(offsets.some(([x, y]) => p.source.x === 20.5 + x! && p.source.y === 72.5 + y!)); assert.equal(p.listenerX, 101.5 + extension);
   assert.deepEqual(p.listenerY, [18.5, 20.5, 22.5, 24.5, 26.5]);
-  assert.ok([3, 4, 5, 6, 7].includes(p.repeats)); assert.ok([10, 12, 14, 16, 20, 24, 30].includes(p.chamberWidth));
+  assert.ok((r.schemaVersion === 3 ? [3, 4, 5, 6, 7, 11] : [3, 4, 5, 6, 7]).includes(p.repeats)); assert.ok([10, 12, 14, 16, 20, 24, 30].includes(p.chamberWidth));
   assert.ok(['rigid', 'moss'].includes(p.lining)); assert.equal(r.arms.length, 8);
   let observations = 0;
   for (const expansions of [false, true]) for (const sound of ['quiet', 'deep', 'sharp', 'clap']) {
@@ -46,19 +48,19 @@ for (const path of paths) {
     assert.equal(a.sourceHash, r.arms.find((other) => other.expansions !== expansions && other.sound === sound)!.sourceHash);
     assert.match(a.finalFieldHash, /^[0-9a-f]{64}$/);
     // Reconstruct the space as rectangle membership, independent of the runner's fills.
-    const rectangles = [[12, 60, 35, 82], [24, 38, 29, 67], [24, 38, 79, 43], [74, 20, 79, 43], [74, 20, 89, 25], [84, 12, 115, 34]];
+    const rectangles = [[12, 60, 35, 82], [24, 38, 29, 67], [24, 38, 79 + extension, 43], [74 + extension, 20, 79 + extension, 43], [74 + extension, 20, 89 + extension, 25], [84 + extension, 12, 115 + extension, 34]];
     if (expansions) for (let i = 0; i < p.repeats; i++) {
-      const x = 39 - Math.max(0, p.repeats - 6) * 6 + i * 6;
+      const x = (p.repeats >= 7 ? 33 : 39) + i * 6;
       rectangles.push([x, 41 - p.chamberWidth / 2, x + 2, 40 + p.chamberWidth / 2]);
     }
-    const original = Uint8Array.from({ length: 128 * 96 }, (_, cell) => {
-      const x = cell % 128, y = Math.floor(cell / 128);
-      return Number(x >= 8 && x < 120 && y >= 8 && y < 88 && !rectangles.some(([x0, y0, x1, y1]) => x >= x0! && x <= x1! && y >= y0! && y <= y1!));
+    const original = Uint8Array.from({ length: width * 96 }, (_, cell) => {
+      const x = cell % width, y = Math.floor(cell / width);
+      return Number(x >= 8 && x < width - 8 && y >= 8 && y < 88 && !rectangles.some(([x0, y0, x1, y1]) => x >= x0! && x <= x1! && y >= y0! && y <= y1!));
     });
     const geometry = original.map((value, cell) => {
-      const x = cell % 128, y = Math.floor(cell / 128);
-      return p.lining === 'moss' && value === 1 && x > 8 && x < 119 && y > 8 && y < 87 && (x < 36 || x >= 84)
-        && [cell - 1, cell + 1, cell - 128, cell + 128].some((i) => original[i] === 0) ? 3 : value;
+      const x = cell % width, y = Math.floor(cell / width);
+      return p.lining === 'moss' && value === 1 && x > 8 && x < width - 9 && y > 8 && y < 87 && (x < 36 || x >= 84 + extension)
+        && [cell - 1, cell + 1, cell - width, cell + width].some((i) => original[i] === 0) ? 3 : value;
     });
     assert.deepEqual(a.geometry, [...geometry]); assert.equal(a.geometryHash, hash(geometry));
     for (let index = 0; index < 5; index++) {

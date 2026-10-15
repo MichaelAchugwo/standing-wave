@@ -1,5 +1,7 @@
 # Comfort and sound preferences
 
+October 15 follow-up: the underlying field presentation now uses a [uniform exposure curve](REVEAL_EXPOSURE.md) to make faint received light visible. The same saved brightness, softening and colour settings apply after that mapping. Physics and stored reveal remain unchanged; current real-phone confirmation awaits available Sauce concurrency.
+
 October 14, 2026. The room's **Comfort and sound** panel now remembers brightness, softer flashes, alternate colours, output volume, extra local clap/step feedback and [sound captions](CAPTIONS.md). It is available before entering and during play, with keyboard and touch controls. Defaults preserve the previous presentation: brightness 1, the original colours, no softening, output gain 0.65 and local feedback enabled.
 
 These are presentation preferences. Brightness/colour adjustments remain a CSS filter on the field canvas. Volume changes the shared output gain after field-audio rendering and local feedback. Turning off extra feedback suppresses only the existing local synthesized clap/step overlay. Every acoustic source, physical update, ear sample and monster decision still runs when output is muted. No preference changes the solver's resolution, rate, material coefficients or hearing threshold.

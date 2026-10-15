@@ -10,6 +10,8 @@ Treat the instruction to keep going as standing authorization to continue develo
 
 The saved Sauce Labs DPAPI credential failed during earlier phone attempts, and the user initially chose to reconnect later. On October 15 the user confirmed reconnection through the enlarged native form; authenticated inventory and job audit now succeed in eu-central-1. Resume pending real-phone tests on the current build. Retain each changed-code result separately; older phone passes do not cover new features.
 
+Later on October 15, a new allocation is rejected for zero public-device concurrency while authenticated inventory still works. This is an account-entitlement restriction, not another credential failure. Continue independent development, retain the missing phone verification, and do not purchase capacity or change subscriptions without authorization. The subsequent job audit finds no active matching sessions.
+
 ## 2026-10-11 — Full PC and phone support
 
 The user clarified: “the game is supposed to be both pc and phone, phone must work fully.” They selected “Current midrange phones on Android Chrome and iPhone Safari” as the minimum mobile performance class.

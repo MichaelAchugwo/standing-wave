@@ -1,5 +1,7 @@
 # Sauce Labs real-phone testing
 
+**Latest allocation status, October 15:** authentication still works, but a fresh Android room request is rejected for zero public-device concurrency. The subsequent latest-100 audit finds 54 matching ended jobs and none active. No iPhone retry or account/subscription change was made. Current display changes therefore await fresh phone verification; earlier successes remain valid only for their recorded builds. See [display evidence](../../docs/REVEAL_EXPOSURE.md).
+
 ## Quick connect on this PC
 
 Double-click **Standing Wave - Connect Sauce Labs** on the desktop. Click **Open Sauce account settings**, copy the username and access key from **Account > User Settings**, paste them into the window and click **Connect**. Europe (`eu-central-1`) is already selected for this account. The key is masked and cleared from the textbox when the check starts. Wait for the green **Connected** message, then tell Codex **Connected**. Closing without connecting leaves the existing account files alone.

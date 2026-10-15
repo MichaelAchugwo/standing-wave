@@ -459,3 +459,11 @@ The unchanged 100-seed reckless corpus passes again: 100/100 caught in each of c
 Five full-field candidates plus one fresh-process repeat complete with source/HEAD guards intact. The seven-chamber variant gives the proposed stationary deep/clap contrast at all five receivers, with positive matched controls; four alternatives fail. All saved arm data and final field hashes repeat exactly. The maintained auditor reproduces 57,600 hearing observations and independent block RMS checks, reconstructs geometry and rejects eight altered reports. Typecheck/lint pass.
 
 [CORNER_FILTER](CORNER_FILTER.md) records complete scope and evidence identities. No runtime/chapter asset changed and no additional unit, browser, GPU, phone, human-listening or timing result is claimed. Faint scalar probe illumination does not establish visual usefulness. Chapter 4, the full campaign and release gates remain incomplete.
+
+## 2026-10-15 — Corner robustness and display exposure
+
+Ten new guarded physical runs compare five source positions in the seven- and eleven-chamber geometries. The shorter candidate fails all four offsets; the longer passes the proposed contrast in all 25 stationary source/listener combinations with matched positive controls. Both audits reproduce 96,000 additional observations. Legacy schema compatibility also passes. These are unqualified stationary diagnostics, not chapter solutions.
+
+The subsequent display-only curve passes eight actual raw/display cases on each local GPU backend, with exact expected final RGB bytes. Two ordinary held-hum checks and both desktop/emulated-touch opening chapter routes pass; their captures were inspected. The first readback-helper mapped-range error remains in its failed report. Typecheck/lint and both builds pass; verified full assets are 733,483 bytes with zero banned matches in 89 text fields. Existing full unit/physics results are not relabeled as reruns. [REVEAL_EXPOSURE](REVEAL_EXPOSURE.md) records hashes, saved manifests and scope.
+
+Sauce rejects Android allocation for zero public-device concurrency before returning a session identifier. Its subsequent latest-100 audit finds zero active matching jobs. No new physical-phone or timing pass is claimed. Campaign completion and release gates remain open.
