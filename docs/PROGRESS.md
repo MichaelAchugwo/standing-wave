@@ -714,3 +714,14 @@ The user reported that the native connector's fields were too small to see. Repl
 The blank/synthetic form check passes at 500/740-pixel client widths, including input sizing, nonoverlap, key masking/clearing, blank rejection, asynchronous error recovery and visible status. Both blank captures were visually inspected. The offline account-helper suite passes using synthetic credentials and mocked HTTP. No saved real credential was read, no real input window was captured, and no phone session was allocated. Authenticated connection still awaits user entry.
 
 Chapter-seven extension work remains in progress independently. Its current ignored reports preserve ordinary full-world trials: early departure reaches the new gallery without hunt/capture; a clap breaks its pane but triggers hunting, while the first bell/hum alternatives have not yet broken it. The existing playable draft is unchanged; candidate tools remain unfinished, outside this connector fix.
+
+
+## 2026-10-15 — Measured continuous bell-and-glass route
+
+Extended the chapter-seven first-chamber geometry into one continuous 144×96 candidate with a glass gallery, the original moving creature and carried bell. The shared room tick runs the complete unchanged solver, actor sources, doors, glass, item placement and collision; no scripted mechanism or hearing shortcut is used. Earlier blocked and insufficient-pressure routes are retained.
+
+The final five-arm CPU comparison finds a useful choice: placing the bell and humming opens the pane after release and reaches the exit without hunt/capture. Same-position hum-only, bell-only and no-gallery-action controls remain blocked. A clap opens the pane and completes but causes 151 hunt ticks. The independent saved-pressure auditor checks 70,000 mechanism sample pairs, exact commands and state consistency; six altered reports are rejected. Typecheck/lint pass. [CHAPTER7](CHAPTER7.md) records geometry, parameters, timings and scope.
+
+This remains a measured candidate outside the playable draft, pending ordinary browser/touch integration, GPU/full-world restore checks, discovery, fairness and full chapter pacing. No full unit/browser/release claim is made for a diagnostic-only change. On the same turn the user reconnected Sauce Labs; authenticated inventory succeeds in Europe, lists iPhone 15 and Galaxy S23 FE, and the latest-100 matching-job audit finds 43 ended jobs with zero active. Fresh physical-phone checks follow on the current game build.
+
+The successful candidate also repeats exactly in a fresh process, including all trace data and its complete final-field/actor/mechanism hash. Its report and source/content identities are retained in the chapter evidence manifest.
