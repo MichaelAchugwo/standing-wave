@@ -4,7 +4,7 @@ Base: `831db9a` (main, October 15, 2026). Worktree: `D:\standing-wave-gameplay`.
 
 ## What a player can do now
 
-- **Phone movement.** Drag anywhere on the room to steer with an analog stick. A light push sneaks (quiet), a full push walks, and dragging past the ring runs. Clap, hum, throw and interact with other fingers while steering; clapping while moving previously did nothing on phones. Narrow doorways no longer snag on their corners. See [TOUCH_MOVEMENT.md](TOUCH_MOVEMENT.md).
+- **Phone movement.** On phones, large halls are now shown zoomed in, following the player. Drag anywhere on the room to steer with an analog stick. A light push sneaks (quiet), a full push walks, and dragging past the ring runs. Clap, hum, throw and interact with other fingers while steering; clapping while moving previously did nothing on phones. Narrow doorways no longer snag on their corners. See [TOUCH_MOVEMENT.md](TOUCH_MOVEMENT.md).
 - **A creature that listens and searches.** It goes to where it believes a sound came from, not to a wall 10 m along a jittery bearing. It stops to listen between strides, so freezing when it pauses matters. It searches nearby on foot, slowly calms down, and shows a distinct posture for each behaviour. The hunting cry is captioned as "Creature cry". See [CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md).
 - **Chapter 1 (Arrival).** The exit is hidden in the dark until sound reaches it, and the first room's way out must be found by clapping. Intros set the scene without instructions. See [CAMPAIGN.md](CAMPAIGN.md).
 - **Chapter 5 draft (echo chapel).** Start in a safe narthex. Make a sound at the east gap so it leaks into the nave and draws the guard out of its choir corridor, then slip up the quiet west aisle. Running in gets you caught. See [CHAPTER5.md](CHAPTER5.md).
@@ -43,7 +43,8 @@ The DOM and event contracts were preserved. No `index.html`, `room.html`, `main.
 4. **Creature drawing.** `src/game/creature-tells.ts` (`creaturePosture`, `drawCreature`) is the single place to restyle creature art. It must stay gated by `state.visibility` so an unlit creature is never shown.
 5. **Exit glyph.** Keep calling the exit-reveal helper after `rattle.update` in each frame, as documented in CAMPAIGN.md.
 6. **Status/inventory text.** These are now in `src/ui/strings.ts` (`caughtInventory`, `stoneCarried`, `respawnHeld`, …), so the vocabulary audit covers them.
-7. **New snapshot fields.** `roomPrototype.snapshot()` adds `checkpoint`, `checkpointPending`, `checkpointFailures`, `runOrigin` and `respawnPending`. Do not build a player-facing cue on `checkpointPending`: it encodes the creature's hidden calm state.
+7. **Phone camera.** `src/game/phone-camera.ts` scales the stage canvases on narrow touch screens; adopt or replace it in the layout redesign, keeping a readable player scale. See TOUCH_MOVEMENT.md.
+8. **New snapshot fields.** `roomPrototype.snapshot()` adds `checkpoint`, `checkpointPending`, `checkpointFailures`, `runOrigin` and `respawnPending`. Do not build a player-facing cue on `checkpointPending`: it encodes the creature's hidden calm state.
 
 ## Test commands
 

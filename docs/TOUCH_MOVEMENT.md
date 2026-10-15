@@ -53,3 +53,20 @@ The stick only produces ordinary normalized `move`, `sneak` and `run` commands. 
   - every stick event is trusted and of pointer type `touch`.
 - A first version of this test failed because it lifted the wrong finger: in DevTools touch emulation, `touchEnd` lists the fingers being lifted. The pointer-event trace confirmed the stick itself was correct.
 - This is Chrome emulation on Windows. **Real Android Chrome and iPhone Safari have not yet run the stick.** See GAMEPLAY_HANDOFF.md for the Sauce Labs attempt status. Thumb comfort, stick size and tier thresholds need a human playtest on real phones.
+
+## Phone camera
+
+A whole level squeezed into a 390-pixel stage left the player about 6 pixels wide in the chapter-five chapel. On coarse-pointer devices with a stage at most 760 CSS px wide, `src/game/phone-camera.ts` now does the following:
+
+- **Zoom.** It scales the stage's three canvases (`#field`, `#surfaces`, `#actors`) to show about 9 m of the playable area. The zoom is capped at 2.6×, and rooms under about 10 m stay whole.
+- **Follow.** The view follows the player smoothly.
+- **Framing.** It keeps the view inside the walkable area plus 0.6 m, rather than showing the silent outer halo.
+- **Scope.** It is a CSS transform only. Simulation, sensors, input commands and the stick overlay are untouched, and desktop keeps the whole level.
+- **Diagnostics.** `roomPrototype.snapshot().camera` reports `{ active, transform, centre }`, and `#stage[data-camera]` marks an active camera for styling.
+
+Evidence:
+- `tests/unit/phone-camera.test.ts` (4) covers zoom, clamping to the playable area and smoothing.
+- `tests/browser/phone-camera.spec.ts` checks the following. On a 390 × 844 emulated phone in the chapel, the field is drawn at more than 1.6× scale and the player stays on screen while the stick steers. On desktop there is no transform.
+- The inspected capture is `docs/shots/phone-camera-chapel-20261015.png` (ignored).
+
+The camera is presentation, so the UI owner may restyle or replace it. If so, keep the player on screen at a readable scale on phones.

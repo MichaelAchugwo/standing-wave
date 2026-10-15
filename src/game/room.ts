@@ -38,6 +38,7 @@ import { handBellRoomData } from './hand-bell-room';
 import { SoundCaptions, captionText } from './sound-captions';
 import { TouchStick } from './touch-stick';
 import { drawCreature } from './creature-tells';
+import { StageCamera } from './phone-camera';
 
 startOffline(document.getElementById('offline-note')!);
 
@@ -257,6 +258,7 @@ function draw() {
   const nearby = nearbyNeedle(state);
   needle.style.transform = `rotate(${-55 + nearby.value * 110}deg)`; needle.parentElement!.hidden = (!!chapter && !glassDefinitions.length && !doorDefinitions.length) || !state.hum || nearby.distance > 30;
   document.querySelector('#diagnostics')!.textContent = `${monster ? 'Listener ' + monster.snapshot().state.mode + ' · ' : ''}${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n${width} × ${height} authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
+  camera.update({ x: state.x, y: state.y }, cameraSnap); cameraSnap = false;
 }
 function suspend() {
   lifecycleEpoch++;
@@ -390,7 +392,7 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>) {
     measuredClassPeaks.fill(0); runOrigin = origin?.site.id ?? ENTRY_CHECKPOINT; checkpointPending = undefined;
     // Keep the chosen pitch and the aim's offset from the player across runs.
     const placed = player.snapshot(); aim = { x: placed.x + aimOffset.x, y: placed.y + aimOffset.y };
-    release(); draw(); run++; restartMs = performance.now() - began;
+    release(); cameraSnap = true; draw(); run++; restartMs = performance.now() - began;
     saveProgress(false);
     document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
     if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
@@ -484,6 +486,15 @@ for (const control of [brightness, softer, alternate, volume, localFeedback, cap
   settingsNote.textContent = saved === 'saved' ? strings.settingsSaved : saved === 'newer' ? strings.settingsNewer : strings.settingsUnavailable;
 });
 const stage = document.querySelector<HTMLDivElement>('#stage')!;
+// Phones: follow the player at a readable scale; desktop keeps the whole level.
+const camera = new StageCamera(stage, { width: width * ACOUSTICS.cellSize, height: height * ACOUSTICS.cellSize }, (() => {
+  // Frame the walkable area with a small margin, not the silent outer halo.
+  let left = width, top = height, right = 0, bottom = 0;
+  map.walkable.forEach((open, cell) => { if (open) { const x = cell % width, y = Math.floor(cell / width); left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x + 1); bottom = Math.max(bottom, y + 1); } });
+  const margin = 0.6, size = ACOUSTICS.cellSize;
+  return right > left ? { left: Math.max(0, left * size - margin), top: Math.max(0, top * size - margin), right: Math.min(width * size, right * size + margin), bottom: Math.min(height * size, bottom * size + margin) } : undefined;
+})());
+let cameraSnap = true;
 stage.style.aspectRatio = `${width} / ${height}`;
 stage.style.setProperty('--room-aspect', String(width / height));
 stage.addEventListener('pointermove', (event) => {
@@ -532,7 +543,7 @@ screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); arm
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); else armRespawn(); });
 window.addEventListener('pagehide', () => { suspend(); });
 window.addEventListener('pageshow', armRespawn);
-Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, bell: handBell ? structuredClone(handBell) : undefined, doors: doorState ? structuredClone(doorState) : undefined, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: nearbyNeedle().value, active, inFlight, opening, run, restartMs,
+Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, bell: handBell ? structuredClone(handBell) : undefined, doors: doorState ? structuredClone(doorState) : undefined, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), camera: camera.snapshot(), audio: audio.snapshot(), needle: nearbyNeedle().value, active, inFlight, opening, run, restartMs,
   checkpoint: checkpoints.active ? { id: checkpoints.active.site.id, step: checkpoints.active.step, x: checkpoints.active.value.player.x, y: checkpoints.active.value.player.y } : null,
   checkpointPending: checkpointPending ?? null, checkpointFailures: checkpoints.failures.map((entry) => ({ ...entry })), runOrigin, respawnPending: !!respawnPending, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();
