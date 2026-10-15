@@ -24,4 +24,4 @@ Git-linked deployments update after a push and successful build; they do not rec
 
 For a useful bug report, retain the deployment URL/commit, phone model, OS/browser version, selected graphics backend, portrait/landscape orientation, actions taken and observed result. Check two-finger controls, audio start/pause/resume, restart, and the ordinary exit. A successful manual playthrough is valuable real-device evidence but does not establish the full numerical, fairness, restoration or sustained 60 fps gates.
 
-No hosted deployment has been verified by this document. Local build and browser checks are recorded separately in [CHAPTER5.md](CHAPTER5.md).
+The first observed Vercel build of `665634b` failed before installation with `EBADENGINE`: the host used Node 24.21.0 / npm 11.19.0 against the exact local engine ranges. Deployment configuration commit `4975678` supplies the hosted install override. Deploy the latest `main`; retrying the old commit retains its old install command. A successful hosted build has not yet been verified. Local build and browser checks are recorded separately in [CHAPTER5.md](CHAPTER5.md).

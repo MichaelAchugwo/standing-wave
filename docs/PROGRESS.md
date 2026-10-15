@@ -1,5 +1,15 @@
 # Standing Wave progress
 
+## 2026-10-15 — Large echo hall and phone-hosting setup
+
+The new isolated chapter-five draft uses a 256×224 field and the complete five-field, three-class physical solver. Twelve full moving-creature worlds compare stone/moss perimeters at three source positions, with claps and quiet controls. The independent saved-ear audit reproduces 7,200 decisions. Southwest paths separate by 5.245 m. A subsequently authored ordinary crossing exits with claps in stone but is blocked in moss; both quiet controls exit. All four complete route arm payloads repeat exactly in the maintained runner, including traces and final-field hashes. Two fresh production draft replays finish without hunt/capture and match exactly. No source, threshold, behavior or physical resolution was reduced.
+
+Typecheck/lint, all 236 units and production build/source/asset verification pass. The build audit records 1,539,106 bytes, zero banned terms and 95 non-title strings. All four focused browser tests pass: ordinary desktop/touch routes and independent GPU-world/four-restore comparisons on both backends. Gameplay decisions/player states agree exactly, creature positions match, and the worst normalized field/sensor error is below `6.1e-7`. [CHAPTER5.md](CHAPTER5.md) records source snapshots, controls, local software/fake-audio scope and unfinished teaching/pacing/danger/fairness/phone acceptance.
+
+Both exported ordinary browser routes also finish in fresh CPU processes with all commands consumed and no hunt/capture. Their input timings differ (473 desktop ticks, 511 touch), so their final hashes legitimately differ. The 321-file evidence manifest binds the original physical experiments, measured-source snapshot, current runtime, local checks and inspected captures. It does not establish full-chapter or cumulative acceptance.
+
+The user's live local preview is running on port 5173. A Vercel configuration and [phone-playtest runbook](VERCEL.md) prepare Git-based HTTPS hosting. The user observed `EBADENGINE` when deploying older commit `665634b` with Vercel's Node 24.21/npm 11.19. Configuration fix `4975678` was pushed separately during frozen-build browser execution. The hosted installation alone permits Vercel's managed versions; exact dependency locks and local strict engines remain intact. A successful hosted build has not yet been verified, and the personal-phone route does not imply 60 fps acceptance.
+
 ## 2026-10-15 — Stable listening turn and current gameplay regression
 
 The ordinary creature now holds its entry head angle, turns once after 0.2 seconds and holds that second angle through its 1.2-second listening interval. Repeated eligible onsets still hunt immediately. Physics, sources, hearing thresholds, movement speeds and capture rules are unchanged. Brain checkpoint version 2 retains the listening anchor; explicitly supported old brain checkpoints continue under the new policy. [MONSTER_LISTENING.md](MONSTER_LISTENING.md) records migration details and retained failures.

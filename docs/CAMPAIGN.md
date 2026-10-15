@@ -1,5 +1,7 @@
 # Authored opening halls
 
+The separate [echo-hall draft](CHAPTER5.md) is available at `room.html?draft=5`, alongside drafts 4 and 7. Its ordinary two-clap crossing now has matched physical material controls and repeated CPU completion. All drafts remain isolated from Continue and the chapters 1–3 sequence. See [VERCEL.md](VERCEL.md) for hosting a pushed build on a personal phone; a successful deployment does not qualify chapter completion.
+
 October 15 listening update: the [new head-turn policy](MONSTER_LISTENING.md) passes fresh paired CPU solutions and ordinary desktop/emulated-touch progression through all three opening halls. Chapter three's authored replay waits 48 extra ticks (0.8 seconds) for the same stone decoy to clear the passage. Layouts, ordinary inputs, physics and progression are unchanged. The 100-seed reckless corpus still catches every bot in chapters two/three; four frozen controls remain uncaught. These results do not replace real-phone or later-chapter acceptance.
 
 The separate [chapter-seven first chamber](CHAPTER7.md) is available at `room.html?draft=7`. Its data uses the chapter loader's validated doors, glass, feedback positions and carried-bell fields. It is a development draft, excluded from progression and Continue; chapters 1–3 remain the playable sequence. It does not complete the bell chapter or fill the unfinished intervening halls.

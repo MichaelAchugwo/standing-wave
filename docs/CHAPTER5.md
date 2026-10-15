@@ -1,8 +1,72 @@
 # Chapter five: echo encounter development
 
-October 15, 2026. Chapter five is not playable yet. The [qualified direction fixture](ECHO_LAYOUTS.md) passes A2, but transferring its reflector to the ordinary moving creature has not yet demonstrated a useful escape. This document separates that gameplay investigation from the scripted perception gate.
+October 15, 2026. A large echo-hall development draft is now available at `room.html?draft=5`, separate from campaign progression and Continue. Two ordinary claps send the creature east in the stone hall while a matched moss perimeter brings it west into the crossing. This is the first useful full-world escape contrast. The draft does not complete the chapel: architecture, teaching/pacing, danger/fairness and physical-phone acceptance remain open. The [qualified direction fixture](ECHO_LAYOUTS.md) is a separate scripted A2 measurement.
 
 The baseline below uses the original 0.4-second listening policy. The subsequent [stable head-angle change](MONSTER_LISTENING.md) improves ordinary two-clap direction estimates and retains separate fresh physical/regression evidence. It does not retroactively change these recorded failures or complete the chapel.
+
+## Large-hall physical comparison
+
+The candidate uses a 256×224 field and a 32-cell inaccessible air halo. Its interior floor measures 14.6875×12.1875 m. The first comparison freezes three player positions (southwest, south and northeast), the same creature home/heading/seed, and two ordinary claps at ticks 0 and 60. Each position also has a completely quiet control. Each arm runs 600 ticks (ten simulation seconds) with all five fields, all three source classes and the production freely moving creature. No head trajectory, sound-memory target or source label is supplied to the brain.
+
+The paired material choice is the entire stone perimeter versus a moss perimeter; collision geometry, floor, spawn and commands remain identical. Unlike the earlier small north-reflector fixture, this tests stronger reverberation throughout a much larger room. The hypothesis is that it changes the creature's acoustic beliefs and route enough to create an escape opportunity. A difference in detection count or bearing alone will not qualify that lesson. Quiet controls, complete saved-ear decisions and matched player-source ledgers remain required.
+
+`tools/gameplay/chapter5-hall-fixture.ts` freezes this initial candidate. `chapter5-hall.ts` records full physical worlds with guarded source provenance and a journal; `chapter5-hall-audit.ts` independently replays saved-ear brain decisions and validates summaries/commands/material fixtures. Its audit does not independently repropagate fields, check final-field hashes, prove navigation/collision or derive the own-sound flag.
+
+All twelve worlds complete and the saved-ear audit reproduces 7,200 decisions. Every quiet world stays completely silent/asleep; every clap world wakes the creature without hunt/capture during the stationary interval. The unused world-source field remains zero. Matched player source ledgers, motion and collision geometry agree.
+
+| Source position | Maximum paired creature separation | Resolved eligible detections, moss / stone |
+| --- | ---: | ---: |
+| Southwest | 5.245009 m | 3 / 0 |
+| South | 2.218541 m | 4 / 0 |
+| Northeast | 1.980000 m | 3 / 0 |
+
+These counts are not an accuracy pass for moss. Southwest moss has two initially wrong resolved transients, then a correct direction before investigation; northeast moss also has large errors. The useful result is the resulting physical route. At southwest, moss sends the creature west while stone sends it east. The first substantial material-dependent ear difference occurs while the bodies are stationary (ticks 21, 18 and 18 respectively). Full trajectories and the annotated plot are retained in `artifacts/gameplay/chapter5-large-hall-comparison-20261015.json` and `chapter5-large-hall-trajectories-v2-20261015.png`. The first plot's overlapping caption remains preserved separately.
+
+## Ordinary crossing and playable draft
+
+After observing the southwest result, the route probe moves only the exit marker to cell (88, 40). It uses two claps at ticks 0/60, a northeast walk from tick 90, a northward walk from tick 201, and stop/interact at tick 451, within 480 ticks. The production player, freely moving creature, all physical footsteps/voices and complete fields remain active. Four controls share this input route: moss/stone with claps, and moss/stone with the claps removed.
+
+| Route arm | Exit | Hunt / capture ticks | Closest separation |
+| --- | --- | --- | ---: |
+| Stone + claps | Yes | 0 / 0 | 5.204964 m |
+| Moss + claps | No; creature blocks the crossing | 0 / 0 | 0.600000 m |
+| Stone, no claps | Yes | 0 / 0 | 4.312321 m |
+| Moss, no claps | Yes | 0 / 0 | 4.312321 m |
+
+The quiet controls establish that clapping is optional, not a prerequisite secretly imposed by the level. The observed lesson is a safe crossing after revealing the room. This post-observation route is development evidence, not a blind validation corpus or chapter acceptance. The closed stone hall rings for a long time; whether repeated reckless noise remains sufficiently dangerous is unresolved and must be measured before promotion. No absorption, hearing threshold, physical rate or gameplay rule was reduced for this result.
+
+`chapter5-hall-route.ts` is the maintained four-world route probe. `chapter5-hall-layout.ts` validates its exact fixture, paired commands and observed route outcomes before exporting the stone layout and bound solution. The draft level hash is `5eff1e378980bc0fb735d2d5e0301ebd62dbbf6fef5f3878dbc75d7cf3847427`. Two fresh production draft replays complete without hunt/capture and repeat exactly, including full final hash `ebf6f4d4e26ff93aad9999753f271eb44e8580cbaa65401005709ffed9487e57`.
+
+Typecheck, lint, all 236 unit tests, the production build and its source/asset provenance check pass. The build audit records 1,539,106 bytes and zero banned terms across 95 non-title strings. All four focused browser cases pass: ordinary desktop/emulated-touch play and independent CPU/GPU worlds on both local backends. The live development server on port 5173 displays this draft. [VERCEL.md](VERCEL.md) explains hosting a pushed build for testing on a personal phone. Its first observed deployment failed on the older commit's exact engine pins; configuration commit `4975678` fixes the hosted install command. No successful Vercel deployment or new phone run has yet been verified.
+
+The initial stationary/route reports used source fingerprint `00739e5449f5b4aaf569d703ccc0f46a9866cc8e3d8500bfc84fb00393f3d4e2` at base `665634b47e87e260cb3881335a73909041c08b7a`. Their exact 134 source files are preserved under `artifacts/gameplay/chapter5-large-hall-initial-source-20261015/`; runtime/UI integration came afterward. The tested build uses source fingerprint `6d9b235e50dedc3ead7092c6c10132bc45fe3328477760256dba1d6cf2a0482d` and asset fingerprint `49e5140758a4553283c1273cc855b3a33446bd3e38c4317703833551ef445574`.
+
+To reproduce with unused output paths:
+
+```sh
+node --import tsx tools/gameplay/chapter5-hall.ts artifacts/gameplay/new-large-hall.json southwest south northeast
+node --import tsx tools/gameplay/chapter5-hall-audit.ts artifacts/gameplay/new-large-hall-audit.json artifacts/gameplay/new-large-hall.json
+node --import tsx tools/gameplay/chapter5-hall-route.ts artifacts/gameplay/new-large-route.json
+node --import tsx tools/gameplay/listening-room.ts --draft=5
+```
+
+## Browser and GPU checks
+
+`chapter5-draft.spec.ts` completes the crossing with ordinary keyboard/buttons and, separately, emulated two-finger touch. Both require the creature to move aside, actual exit interaction, zero captures, no horizontal overflow, a fresh asleep restart and untouched campaign progression. Exported routes contain 473 desktop ticks and 511 touch ticks; their timing differs from the authored 480-tick replay. Full-page crossing/exit captures are preserved under `docs/shots/chapter5-*-20261015.png`; the touch crossing and desktop exit were visually inspected. These captures show a sparse development hall, not completed chapel art.
+
+`chapter5-parity.spec.ts` runs two independent full worlds per backend, each listening to its own numerical ears. Both finish the fixed route with exactly matching player states and gameplay decisions, zero creature-position difference and no hunt/capture. Each backend executes 6,720 substeps, checks 33,600 total and 100,800 attributed sensor samples, and restores its own GPU state at steps 392, 1680, 3514 and 6314. These include listening/voice, investigation, search and returning/footstep states. No CPU field is substituted at restoration.
+
+Both local backends report maximum relative errors of approximately `5.44525e-7` for fields, `5.74020e-7` for total sensors, `6.05784e-7` for attributed sensors and `1.28259e-9` for rattle energy, below the unchanged `0.001` criterion. All five fields and all three classes are retained. This run uses Chrome software rendering, offscreen WebGPU presentation for numerical checks and fake audio output. It establishes neither audible quality nor real-phone behavior/performance. Windows software canvas limitations from earlier evidence are not waived by the offscreen pass.
+
+The browser report is `artifacts/chapter5-large-hall-browser-20261015.json`; decoded results and route paths are in `chapter5-large-hall-browser-summary-20261015.json`. The tests served the verified build frozen at base `665634b`; only Vercel configuration/docs were committed while they ran. Runtime bytes stayed unchanged. Those hosting changes therefore do not retroactively change the tested build's recorded commit.
+
+Both exported browser routes also complete in fresh CPU processes with all 32 commands consumed, zero hunts and zero captures. The desktop route delivers 6,622 substeps / 33,110 total sensor samples; touch delivers 7,154 / 35,770. Their respective full-state hashes are `f9f21d6a7bac9a3971b38903888401db99d62f4f66d87704449f72d58a1eb71e` and `6b800dce718647b717b8f833764b0552cba69d1432e4d0e6f0dd5a6d5d92ab35`. These are different input timings, so the hashes are not expected to match each other. Each UI route was replayed once; the fixed authored route separately has exact paired repetition.
+
+The ignored evidence manifest `artifacts/chapter5-large-hall-evidence-20261015.json` binds 321 source, snapshot, report, driver and capture files (SHA-256 `ee7ec472f15dd6e42538ba4fcf7c2f3d7369802a455822c00ab28418fcc86b96`). The original brief's hash remains unchanged. The manifest is scoped local evidence with `qualified: false`; it does not close a cumulative milestone or the remaining chapters.
+
+## Historical small-room experiments
+
+The following reports predate both the stable listening change and the large-hall integration. Statements about unchanged runtime or no playable draft apply to those dated experiments only.
 
 ## Full-world transfer
 
