@@ -21,22 +21,24 @@ for (const phone of [false, true]) test.describe(phone ? 'touch chapter seven dr
       levelId: string; player: PlayerState; bell: HandBellState; doors: SoundDoorSnapshot; glass: GlassSnapshot; active: boolean; inFlight: boolean; catches: number; run: number; failure?: string;
       inputEvents: { trusted: boolean; action: string; pointerType?: string }[];
     } } }).roomPrototype.snapshot());
-    const key = { hum: 'h', down: 's', left: 'a', right: 'd' };
+    const key = { hum: 'h', down: 's', up: 'w', left: 'a', right: 'd' };
     const hold = async (action: keyof typeof key) => {
-      if (!phone) { if (action === 'down') await page.keyboard.down('Shift'); await page.keyboard.down(key[action]); return; }
+      if (!phone) { if (action === 'down' || action === 'up') await page.keyboard.down('Shift'); await page.keyboard.down(key[action]); return; }
       const button = page.locator(`[data-held="${action}"]`); await button.scrollIntoViewIfNeeded(); const b = (await button.boundingBox())!;
       expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44);
       const points = [{ id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 }];
-      if (action === 'down') { const sneak = (await page.locator('[data-held="sneak"]').boundingBox())!; points.push({ id: 2, x: sneak.x + sneak.width / 2, y: sneak.y + sneak.height / 2 }); }
+      if (action === 'down' || action === 'up') { const sneak = (await page.locator('[data-held="sneak"]').boundingBox())!; points.push({ id: 2, x: sneak.x + sneak.width / 2, y: sneak.y + sneak.height / 2 }); }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points });
     };
-    const release = async (action: keyof typeof key) => { if (phone) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else { await page.keyboard.up(key[action]); if (action === 'down') await page.keyboard.up('Shift'); } };
+    const release = async (action: keyof typeof key) => { if (phone) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else { await page.keyboard.up(key[action]); if (action === 'down' || action === 'up') await page.keyboard.up('Shift'); } };
     await activate('#start'); await expect.poll(async () => (await state()).active).toBe(true);
     await tunePitch(page, 0.04, phone);
     await hold('hum'); await expect(page.locator('#needle').locator('..')).toBeVisible();
     await expect.poll(async () => (await state()).doors.doors[0]!.openedAt, { timeout: 25000, intervals: [20] }).not.toBeNull();
     await release('hum');
     await hold('down'); await expect.poll(async () => (await state()).player.y, { intervals: [10] }).toBeGreaterThan(2.62); await release('down');
+    // The opened latch admits centres up to 2.71 m; correct a slow-poll overshoot.
+    if ((await state()).player.y > 2.69) { await hold('up'); await expect.poll(async () => (await state()).player.y, { intervals: [10] }).toBeLessThan(2.67); await release('up'); }
     await hold('left'); await expect.poll(async () => (await state()).player.x, { intervals: [10] }).toBeLessThan(1.30); await release('left');
     await hold('down'); await expect.poll(async () => (await state()).player.y, { intervals: [10], timeout: 60000 }).toBeGreaterThan(5.58); await release('down');
     await hold('right'); await expect.poll(async () => (await state()).player.x, { intervals: [10], timeout: 60000 }).toBeGreaterThan(7.94); await release('right');
