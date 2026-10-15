@@ -35,7 +35,7 @@ async function setup(checkpoint?: RoomCheckpoint) {
 describe('authored chapter mechanisms', () => {
   it('validates material-bound mechanisms, feedback references, item ownership and draft isolation', () => {
     const c = parseChapter(data); expect(c.doors).toHaveLength(1); expect(c.handBell).toBe(true); expect(c.glass).toHaveLength(1);
-    expect(() => loadChapter(7)).toThrow(/not available/); expect(() => loadChapterDraft(4)).toThrow(/not available/);
+    expect(() => loadChapter(7)).toThrow(/not available/); expect(() => loadChapterDraft(5)).toThrow(/not available/);
     expect(() => parseChapter({ ...data, carriedStone: true })).toThrow(/two carried/);
     expect(() => parseChapter({ ...data, glass: [{ ...data.doors[0], sensorCell: data.doors[0]!.cells[0] }] })).toThrow(/blocked glass/);
     expect(() => parseChapter({ ...data, doorFeedback: [{ id: 'missing', x: 40, y: 30 }] })).toThrow(/authored door/);

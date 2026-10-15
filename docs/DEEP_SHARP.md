@@ -1,6 +1,6 @@
 # Deep and sharp: chapter 4 investigation
 
-Updated October 15, 2026. **Chapter 4 remains unshipped.** The original candidate is navigable, but its measured hearing behavior does not support the intended lesson. A later short-expansion geometry gives the desired stationary hearing contrast at five probes; visible usefulness, robustness and gameplay remain unproven. The playable campaign still contains chapters 1–3. No solver, source strength, hearing threshold or gameplay rule changed during these experiments.
+Updated October 15, 2026. **Chapter 4 remains outside the campaign.** The original candidate is navigable, but its measured hearing behavior does not support the intended lesson. The later eleven-expansion geometry now supports a separate [playable folded-passage draft](CHAPTER4.md), with the intended contrast in a full moving-creature world and a completed ordinary-input CPU solution. Discovery, pacing, broad robustness and chapter acceptance remain open. The playable campaign still contains chapters 1–3. No solver, source strength, hearing threshold or gameplay rule changed during these experiments.
 
 SPEC section 6.5 requires deep hums to reach around corners where sharp claps do not. A normalized transmission advantage alone does not establish that experience: the actual clap has a different amplitude, duration and spectrum from a held hum. Comparing two hum pitches also does not replace the clap requirement.
 

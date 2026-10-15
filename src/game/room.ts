@@ -97,7 +97,7 @@ function saveProgress(completed: boolean) {
 const selector = document.querySelector<HTMLSelectElement>('#backend')!, pitch = document.querySelector<HTMLInputElement>('#pitch')!;
 if (['webgl2', 'webgpu'].includes(params.get('backend') ?? '')) selector.value = params.get('backend')!;
 if (chapter) {
-  const copy = { 1: [strings.chapter1Title, strings.chapter1Intro, strings.chapter1Note], 2: [strings.chapter2Title, strings.chapter2Intro, strings.chapter2Note], 3: [strings.chapter3Title, strings.chapter3Intro, strings.chapter3Note], 7: [strings.chapter7Title, strings.chapter7Intro, strings.chapter7Note] }[(chapterNumber ?? draftNumber) as 1 | 2 | 3 | 7];
+  const copy = { 1: [strings.chapter1Title, strings.chapter1Intro, strings.chapter1Note], 2: [strings.chapter2Title, strings.chapter2Intro, strings.chapter2Note], 3: [strings.chapter3Title, strings.chapter3Intro, strings.chapter3Note], 4: [strings.chapter4Title, strings.chapter4Intro, strings.chapter4Note], 7: [strings.chapter7Title, strings.chapter7Intro, strings.chapter7Note] }[(chapterNumber ?? draftNumber) as 1 | 2 | 3 | 4 | 7];
   document.title = `Standing Wave — ${copy[0]}`;
   document.querySelector('h1')!.textContent = copy[0]!;
   document.querySelector('.intro')!.textContent = copy[1]!;

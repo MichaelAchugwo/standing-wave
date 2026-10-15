@@ -6,6 +6,8 @@ This plan was prepared in response to the user's planning request, followed by a
 
 ## 1. Approach and critical path
 
+Latest chapter-four integration (October 15): the measured eleven-expansion geometry is now the separate [folded-passage draft](CHAPTER4.md), with matched moving-creature controls and completed deep/no-hum CPU routes. Two fresh production solution replays agree without hunts/captures. The full unit suite passes 231 tests. Ordinary desktop/touch routes and independent full-world comparisons on both local GPU backends now pass, including four GPU-world restores each. The touch route uses two short detours around the creature; failed fixed-side and long-detour approaches remain recorded. Both exported browser routes also repeat exactly in fresh paired CPU processes with no hunts/captures. M6.1 remains unchecked: this short demonstration does not establish discovery, a required bend-routing challenge, full chapter pacing, danger/fairness or phone acceptance. The earlier failed geometry and experiments below remain historical evidence.
+
 Build a small, delightful acoustic toy on a proven simulation, then a fair opponent, then the campaign. Do not create nine chapters before finding out whether the required solver, fallback, audio, and acceptance suite are viable.
 
 Critical path:

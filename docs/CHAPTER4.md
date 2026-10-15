@@ -1,0 +1,72 @@
+# Chapter four: folded-passage draft
+
+Updated October 15, 2026. Open `room.html?draft=4`. This draft is separate from Continue and the playable chapters 1–3. It demonstrates the intended deep-hum/clap contrast with a moving listener and an ordinary-input exit route. It is not a finished chapter or release acceptance.
+
+## Physical design and scope
+
+The 152×96 field uses the eleven narrow expansions measured in [CORNER_FILTER.md](CORNER_FILTER.md), with the same materials and both bends. The matched control removes only those expansions. Cell spacing remains 5/64 m, propagation speed 30 m/s, with 840 physical updates per second and three Float32 source classes. Player sounds, hearing thresholds, body collision and interaction distance are unchanged. The creature receives its own ears, pose and permitted route information; it never receives the player position.
+
+The narrow passage admits the player and blocks the larger creature, allowing experimentation from the entrance. Deep humming reaches the listener; its physical reply and footsteps reveal the destination. A clap from the same entrance does not wake it. The player then crosses the passage and enters the listener's room. The worn inscription suggests singing without explaining the underlying simulation.
+
+This is an information/discovery demonstration, not a forced hum puzzle: the measured route also completes without humming. That route's footsteps eventually wake the creature. The current authored solution is only 26.67 simulation seconds, so it does not establish chapter pacing, human discovery or the required overall game duration. The art remains provisional and the destination is faint. Continuous position robustness, reckless-bot danger, frozen-player fairness, complete checkpoint coverage and physical-phone/human listening remain open.
+
+## Full-world measurements
+
+All arms use the production player, freely moving creature and complete CPU fields, with five total-pressure sensors and all three attributed classes. Six stationary arms run for eight seconds each; two route arms run for 1,600 gameplay ticks each. The held deep hum lasts two seconds; the clap is the ordinary finite source. Sources and hearing are not retuned between arms.
+
+| Geometry / action | First listen tick | Maximum creature travel from home | Result |
+| --- | ---: | ---: | --- |
+| Matched control / quiet | none | 0 m | Sleeps |
+| Matched control / deep | 24 | 0.7913 m | Responds |
+| Matched control / clap | 25 | 0.7600 m | Responds |
+| Expanded passage / quiet | none | 0 m | Sleeps |
+| Expanded passage / deep | 26 | 0.7913 m | Responds |
+| Expanded passage / clap | none | 0 m | Sleeps |
+
+No stationary arm hunts or captures. The first deep-route script failed to finish because it demanded walking to the exact exit center while the creature stood nearby, even though the player had entered the normal interaction radius. That failed report is preserved. Centering the movement waypoints and interacting inside the existing exit radius produces completed deep and no-hum routes with zero hunts/captures. The no-hum route first listens at tick 260; both routes produce approximately 0.7991 m maximum creature displacement and end asleep. No runtime collision or exit rule changed to obtain the result.
+
+The independent saved-ear audit reproduces all 9,280 moving-pose hearing observations, self-sound eligibility, final hearing states and recorded outcome summaries across the initial and corrected reports. It validates content/replay binding but does not independently repropagate fields or replay pathfinding/collision. Two subsequent fresh production replays of the generated draft match exactly: completed, zero hunt entries/captures, 22,400 physical steps and 112,000 total sensor samples. Their complete-world final hash is `9adcd503d259663e79e8c352bcbf4a93e0b08f1e8e077ac7cec06b444c665f47`.
+
+Draft content hash: `1ce219efc2223faefd5c08990665c71acc3282de2485f80e598a65669478c943`. The original failed `chapter-4-draft.json` remains unchanged. The new content and bound solution are `chapter-4-filter-draft.json` and `chapter-4-filter-draft-solution.json`.
+
+## Verification record
+
+The full unit suite passes 231 tests, including replay binding, campaign isolation and player/creature clearance. An initial test fixture incorrectly passed extra point properties into the strict route schema; its 230/231 report is retained, and the fixture now supplies only x/y coordinates. Typecheck and lint pass.
+
+Both full CPU/GPU comparisons pass under the local Chrome software-GPU test profile. Each backend simulates its own player and creature from its own ears for 22,400 physical steps, checks 112,000 total and 336,000 attributed samples, and compares all five complete fields at nine measurement points. Both worlds complete with no hunts/captures; player states and creature decisions agree, and creature positions differ by zero. World-class pressure remains zero in this non-ambient draft while player and creature classes are active.
+
+The GPU world is restored from its own saved state at steps 392, 1,680, 9,814 and 18,494. These cover listening with an active voice/hum, investigation while humming, a later listening voice, and sleep before completion. It is never replaced with the CPU state to force agreement. Maximum normalized errors are identical across the tested backends: fields 5.2903e-7, total ears 6.1265e-6, attribution 6.1235e-6 and rattle energy 8.4213e-10, all below the unchanged 0.001 criterion. WebGPU uses offscreen rendering. The WebGPU case takes 4.3 minutes and WebGL2 1.9 minutes; these instrumented comparisons are not gameplay frame-rate measurements.
+
+The first four-case browser run passes desktop ordinary controls and both numerical backends, but the touch route fails at the final approach. Its trace shows the player and returning creature pressing against each other beside the exit. A second two-case run waits for sleep before crossing the lower side, but touch still blocks: a resting creature can leave insufficient clearance below. A third upper-side route likewise passes desktop and blocks on touch. All three failed JSON reports, screenshots and traces remain retained. Neither fixed side is a robust solution across these input timings.
+
+The first reactive test backs all the way to the room entrance before switching sides. It also passes desktop and fails touch after three blocked crossings: the long detour gives the creature time to reach the new approach. Its report and trace remain retained too. The final test retreats only 0.22 m from the blocked position before taking the opposite side, with at most four crossing attempts. It detects stalled movement from the player's own position; it does not read creature coordinates to choose a route, teleport actors, overwrite the field or change collision/thresholds. The wait for the creature to sleep is a test observation; the exported replay retains only ordinary player commands and their actual times.
+
+Both final ordinary-control cases pass in 154.25 seconds, with no skips/retries/errors. They check clap/deep response, keyboard or simultaneous touch movement/sneak, completion, no captures, restart and draft isolation from Continue. Desktop completes in 1,724 simulation ticks without a detour; touch completes in 2,587 ticks after two short detours. The response/exit captures were inspected: controls fit the portrait layout, but the small scene and creature remain visually provisional. Four distinct browser scenarios have passing evidence across the initial numerical run and final UI run; this is not a full-browser-suite result. These tests cannot replace human discovery, physical-phone coverage or fairness review.
+
+Both exported browser routes then complete in two fresh production CPU processes each. All four runs have zero hunt entries/captures and consume every command; each pair matches its full output and complete-world final hash. Desktop: 24,136 physical steps, 120,680 total samples, final hash `426844a0a9a41083a781207769abb239d08922866ee54a40e0dfb58e9550eb4c`. Touch: 36,218 steps, 181,090 samples, final hash `7eb4ae3e491afe83c0a36b7bb3f691cce5a903cb376a6e7322ae5f497df5b4b7`. The runner verifies the same build source before and after each replay. This establishes these concrete command sequences, not success for every timing or human strategy.
+
+Local browser runs use fake audio and cannot establish physical audio quality, phone compatibility or 60 fps. The authenticated Sauce inventory request succeeds and finds zero active matching jobs among 54 matching entries in the latest 100. The preceding phone allocation was rejected for zero public-device concurrency; no new phone allocation is claimed for this draft.
+
+## Reproduce
+
+Use unused report paths from the repository root:
+
+```sh
+node --import tsx tools/gameplay/chapter4-filter.ts artifacts/gameplay/new-filter-world.json
+node --import tsx tools/gameplay/chapter4-filter-audit.ts artifacts/gameplay/new-filter-audit.json artifacts/gameplay/new-filter-world.json
+node --import tsx tools/gameplay/listening-room.ts --draft=4
+npm run build
+npx playwright test tests/browser/chapter4-draft.spec.ts tests/browser/chapter4-parity.spec.ts
+```
+
+The full-world runner also accepts selected arm names after the output path. It saves content, all ordinary commands, per-tick total/class ears and actor state, final fields' hash, and source/HEAD guards. `chapter4-filter-layout.ts` can generate new content/replay paths from a completed, content-matching route report. Its outputs are validated and bound by content hash; it refuses existing files.
+
+Retained ignored reports are `artifacts/gameplay/chapter4-filter-world-20261015.json`, `chapter4-filter-routes-fixed-20261015.json`, `chapter4-filter-world-audit-20261015.json`, and `chapter4-filter-replay-{1,2}-20261015.json`. Unit reports are `artifacts/chapter4-filter-units-20261015.json` and `chapter4-filter-units-fixed-20261015.json`.
+
+Browser reports are `artifacts/chapter4-filter-browser-20261015.json`, `chapter4-filter-browser-route-{fixed,upper,detour,local-detour}-20261015.json`. The first four reports contain retained touch failures; the final report passes both UI cases. Failure captures/traces are preserved under `artifacts/chapter4-filter-{first,wait,upper,detour}-browser-traces-20261015/`. Current captures are `docs/shots/chapter4-{response,exit}-{desktop,touch}-20261015.png`.
+
+The browser command exports and paired CPU results are `artifacts/gameplay/chapter4-browser-{desktop,touch}-replay-20261015.json` and `chapter4-browser-{desktop,touch}-cpu-{1,2}-20261015.json`. `artifacts/chapter4-filter-browser-replay-check-20261015.json` records the checked pairs and exact source provenance. The ignored `chapter4-filter-replay-browser-routes-20261015.mjs` driver retains the extraction/verification procedure; reproduce a single result with `node --import tsx tools/gameplay/listening-room.ts --draft=4 --replay=<saved-replay.json>`.
+
+The verified development build uses source fingerprint `78114db23620f021e5bce12214ec84de3d0f4ea430de063118938bc4bfeb0ef3` and asset fingerprint `836d7bea9bc8f49d2d107ebe67d850d1645028792f2de5d06e5524be358ef0d4` at dirty base `e9907a9e5da93d1189367c154a2702b069786ae0`. `artifacts/chapter4-filter-build-audit-20261015.json` records the full build metadata and text audit: 987,716 bytes, 92 non-title strings, zero banned matches. No runtime source changed between the browser runs.
+
+`artifacts/chapter4-filter-evidence-20261015.json` binds 56 source, test, report, capture and failure-trace files; SHA-256 `82463fad08932a5e8824460d21e3347fcbd2c561f5ecbb9a895fe94e2b5825d7`. Its ignored Python builder asserts the final unit/UI/GPU results, fresh-process replay equality and unchanged SPEC before writing the manifest. The final typecheck/lint pass after the last test-route change. These are development checks at a dirty base, not a clean cumulative verifier run. No release gate or milestone is marked complete.

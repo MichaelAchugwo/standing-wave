@@ -1,6 +1,6 @@
 # Short-expansion candidate for chapter 4
 
-October 15, 2026. **Stationary hearing contrast measured; chapter remains unshipped.** The seven-chamber candidate passes at its center source but fails nearby position checks. An eleven-chamber follow-up passes all 25 tested source/listener combinations. No production physics, source, hearing or chapter asset changed. A subsequent [display exposure adjustment](REVEAL_EXPOSURE.md) improves faint-field visibility uniformly. See [earlier failures](DEEP_SHARP.md).
+October 15, 2026. **Stationary hearing contrast measured; chapter remains outside the campaign.** The seven-chamber candidate passes at its center source but fails nearby position checks. An eleven-chamber follow-up passes all 25 tested source/listener combinations. These experiments changed no production physics, source, hearing or chapter asset. A subsequent [display exposure adjustment](REVEAL_EXPOSURE.md) improves faint-field visibility uniformly. The later [folded-passage draft](CHAPTER4.md) integrates the measured geometry with a moving creature and ordinary controls; its results and remaining acceptance work are recorded separately. See [earlier failures](DEEP_SHARP.md).
 
 ## Protocol
 

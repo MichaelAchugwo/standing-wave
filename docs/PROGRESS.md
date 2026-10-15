@@ -1,5 +1,11 @@
 # Standing Wave progress
 
+## 2026-10-15 — Moving-creature folded-passage draft
+
+The eleven-expansion candidate now runs as `room.html?draft=4`, outside Continue and campaign progression. Six stationary full-world arms establish the intended contrast: both deep hum and clap wake the creature in the matched plain passage, whereas only deep hum wakes it in the expanded passage. Quiet controls remain asleep. Two corrected ordinary CPU routes exit without hunts/captures, and 9,280 saved moving-pose hearing observations reproduce in an independent audit. Two fresh production replays of the generated content have identical complete-world hashes. [CHAPTER4.md](CHAPTER4.md) records the unchanged physical rules, retained initial route failure, evidence and remaining acceptance work.
+
+All 231 unit tests, typecheck and lint pass. The initial 230/231 unit result retains a fixture error from passing extra point properties to the strict route schema; only the fixture changed. Both independent GPU-world comparisons pass, including four restores each and matching player/creature decisions. Final desktop/touch UI cases pass with normal controls, restart and Continue isolation. The touch route needs two short detours; four earlier failed touch approaches are preserved. Captures were inspected, with provisional visual quality explicitly retained. Both exported routes repeat exactly in fresh paired CPU processes, completing with zero hunts/captures; source guards remain intact. Sauce authentication succeeds and the inventory shows zero active matching jobs; the preceding allocation failure was zero public-device concurrency, not a rejected credential. No phone or performance pass is inferred.
+
 ## 2026-10-14 — Cloak against the full listener
 
 Completed sixteen full CPU worlds comparing still/walking controls with and without ordinary cloak use at four fixed distances. Movement and emitted source timing/cells match, wrapped footstep amplitudes are exactly one quarter, and silent controls remain silent/asleep. All walking arms still cause investigation: the cloak has not demonstrated a stealth solution in this open-floor scenario. No arm hunts or captures in the fixed interval, including the unwrapped positive controls. [CLOAK.md](CLOAK.md) records the full outcomes and limits.
