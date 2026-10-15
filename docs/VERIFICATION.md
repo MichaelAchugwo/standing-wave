@@ -453,3 +453,9 @@ All 230 unit tests pass. Eighteen fresh-process prototype/opening-chapter soluti
 The same focused physical-source diagnostic passes on Galaxy S23 FE Chrome/WebGL2 and iPhone 15 Safari/WebGPU. Both phone reports match source/assets and confirm cleanup; the final latest-100 audit finds 54 matching jobs and none active. This is correctness evidence, not full-game phone, touch/audio or performance acceptance. Typecheck, lint, build and source/asset validation pass. The full development bundle is 731,319 bytes with zero prohibited matches across 89 non-title text fields.
 
 The unchanged 100-seed reckless corpus passes again: 100/100 caught in each of chapters 2 and 3. All four 30-second silent-player challenges finish without capture, player displacement, player-attributed ear pressure or a capture receipt. These finite diagnostics preserve their existing scope; broader perception/checkpoint/ambient prerequisites remain open. Full campaign, perception prerequisites and release gates remain incomplete; further 60 fps optimization stays deferred under the user instruction.
+
+## 2026-10-15 — Short-expansion diagnostic
+
+Five full-field candidates plus one fresh-process repeat complete with source/HEAD guards intact. The seven-chamber variant gives the proposed stationary deep/clap contrast at all five receivers, with positive matched controls; four alternatives fail. All saved arm data and final field hashes repeat exactly. The maintained auditor reproduces 57,600 hearing observations and independent block RMS checks, reconstructs geometry and rejects eight altered reports. Typecheck/lint pass.
+
+[CORNER_FILTER](CORNER_FILTER.md) records complete scope and evidence identities. No runtime/chapter asset changed and no additional unit, browser, GPU, phone, human-listening or timing result is claimed. Faint scalar probe illumination does not establish visual usefulness. Chapter 4, the full campaign and release gates remain incomplete.
