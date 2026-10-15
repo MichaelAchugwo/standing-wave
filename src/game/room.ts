@@ -23,7 +23,7 @@ import { advanceRoomTick } from '../world/room-tick';
 import { SoundDoors } from '../world/sound-doors';
 import { bellRoom, bellRoomData, bellRoomSensors } from './bell-room';
 import { encounterRoom } from './encounter-room';
-import { loadChapter, campaignChapters } from './campaign';
+import { loadChapter, campaignChapters, chapterPlayerRoom } from './campaign';
 import { loadChapterDraft } from './chapter-drafts';
 import { strings } from '../ui/strings';
 import { saveChapterProgress } from './progress';
@@ -61,7 +61,7 @@ const { width, height, halo, materials, floors, map } = world;
 const earPositions = chapter?.sensors ?? (machineEnabled ? machineRoomSensors : bellEnabled ? bellRoomSensors : quietEars);
 const monsterDefinition = chapter?.monster ?? (machineEnabled ? machineRoomData.monster : encounterEnabled ? encounterData.monster : undefined);
 const carriedStone = chapter?.carriedStone ?? (!machineEnabled && !handBellEnabled);
-const playerRoom = { carriedStone, exit: roomData.exit, ...(cloak ? { cloak } : {}), ...(handBellEnabled ? { handBell: true } : {}), ...(chapter?.groundStones.length ? { groundStones: chapter.groundStones } : {}) };
+const playerRoom = chapter ? chapterPlayerRoom(chapter) : { carriedStone, exit: roomData.exit, ...(cloak ? { cloak } : {}), ...(handBellEnabled ? { handBell: true } : {}) };
 let handBell: HandBellState | undefined = handBellEnabled ? freshHandBell() : undefined;
 const glassDefinitions = 'glass' in world ? world.glass : [];
 let glass = glassDefinitions.length ? new GlassMechanisms(glassDefinitions, map, halo) : undefined;
@@ -256,7 +256,7 @@ function draw() {
     const target = anchor ? { x: (anchor.x + 0.5) * ACOUSTICS.cellSize, y: (anchor.y + 0.5) * ACOUSTICS.cellSize } : aim;
     context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(target.x / ACOUSTICS.cellSize * 10, target.y / ACOUSTICS.cellSize * 10); context.stroke();
   }
-  context.save(); context.globalAlpha = exitGlyphAlpha(chapter?.roomData, state.step, rattle.energy); context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10); context.restore();
+  context.save(); context.globalAlpha = exitGlyphAlpha(chapterNumber, chapter?.roomData, state.step, rattle.energy); context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10); context.restore();
   // Each behaviour has its own posture, drawn only where sound lights the creature.
   if (monster) drawCreature(context, monster.snapshot(), 10 / ACOUSTICS.cellSize, MONSTER_BODY.radius);
   document.querySelector('#inventory')!.textContent = caught ? strings.caughtInventory : state.completed ? strings.exitFound : [state.carrying ? strings.stoneCarried : state.stone?.remaining ? strings.stoneInFlight : state.stone ? strings.stoneOnGround : strings.handsEmpty,

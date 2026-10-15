@@ -1,4 +1,5 @@
 import { ACOUSTICS } from '../acoustics/config';
+import { campaignChapters } from './campaign-index';
 
 /** Presentation only: how strongly the exit glyph shows. It reads the measured
  * field at the exit cell (the rattle sensor's running mean square, which every
@@ -40,10 +41,16 @@ export class ExitReveal {
 }
 
 const pageReveals = new WeakMap<object, ExitReveal>();
-/** Glyph alpha for the page's room: `room` is the loaded chapter's room data, or
- * undefined for prototype rooms, which keep their exit always visible. */
-export function exitGlyphAlpha(room: ExitRevealRoom | undefined, step: number, meanSquare: number) {
-  if (!room) return 1;
+/** Only the campaign chapters opt in. Drafts (`?draft=N`) and prototype rooms
+ * keep their exit always visible: their owners have not measured or accepted a
+ * sound-revealed exit, even where the rattle sensor sits on the exit cell. */
+export function exitRevealChapter(chapterNumber: number | undefined) {
+  return chapterNumber !== undefined && (campaignChapters as readonly number[]).includes(chapterNumber);
+}
+/** Glyph alpha for the page's room: `chapterNumber` is the campaign chapter the
+ * page opened (undefined for drafts and prototype rooms) and `room` its room data. */
+export function exitGlyphAlpha(chapterNumber: number | undefined, room: ExitRevealRoom | undefined, step: number, meanSquare: number) {
+  if (!room || !exitRevealChapter(chapterNumber)) return 1;
   let reveal = pageReveals.get(room);
   if (!reveal) pageReveals.set(room, reveal = new ExitReveal(exitRevealMeasured(room)));
   return reveal.observe(step, meanSquare);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT_REVEAL, ExitReveal, exitGlyphAlpha, exitRevealMeasured } from '../../src/game/exit-reveal';
+import { EXIT_REVEAL, ExitReveal, exitGlyphAlpha, exitRevealChapter, exitRevealMeasured } from '../../src/game/exit-reveal';
 import { loadChapter } from '../../src/game/campaign';
 import { loadChapterDraft } from '../../src/game/chapter-drafts';
 import { roomData as listeningRoomData } from '../../src/game/listening-room';
@@ -26,17 +26,25 @@ describe('exit glyph revealed by the measured field', () => {
     expect(() => twoSeconds.observe(tick, -1)).toThrow(/Invalid/);
   });
 
-  it('applies where the rattle sensor is the exit cell and keeps other exits always visible', () => {
-    for (const number of [1, 2, 3]) expect(exitRevealMeasured(loadChapter(number).roomData)).toBe(true);
-    for (const number of [4, 5]) expect(exitRevealMeasured(loadChapterDraft(number).roomData)).toBe(true);
+  it('applies only to campaign chapters whose rattle sensor is the exit cell; other exits stay visible', () => {
+    for (const number of [1, 2, 3]) { expect(exitRevealMeasured(loadChapter(number).roomData)).toBe(true); expect(exitRevealChapter(number)).toBe(true); }
+    // Drafts 4 and 5 could measure their exit, but their owners have not opted
+    // in: the page passes no campaign chapter for ?draft=N, so the glyph stays.
+    for (const number of [4, 5]) {
+      const draft = loadChapterDraft(number).roomData;
+      expect(exitRevealMeasured(draft)).toBe(true);
+      for (const step of [0, tick, 100 * tick]) expect(exitGlyphAlpha(undefined, draft, step, 0)).toBe(1);
+      expect(exitGlyphAlpha(number, draft, 0, 0)).toBe(1);
+    }
+    for (const number of [undefined, 0, 4, 5, 7, 9]) expect(exitRevealChapter(number)).toBe(false);
     expect(exitRevealMeasured(loadChapterDraft(7).roomData)).toBe(false);
     expect(exitRevealMeasured(listeningRoomData)).toBe(false);
     expect(new ExitReveal(false).observe(0, 0)).toBe(1);
-    expect(exitGlyphAlpha(undefined, 0, 0)).toBe(1);
+    expect(exitGlyphAlpha(undefined, undefined, 0, 0)).toBe(1);
     const room = loadChapter(1).roomData, custom = { ...room, rattle: { x: room.rattle.x + 1, y: room.rattle.y } };
-    expect(exitGlyphAlpha(custom, 0, 0)).toBe(1);
-    expect(exitGlyphAlpha(room, 0, 0)).toBe(0);
-    expect(exitGlyphAlpha(room, tick, full)).toBe(1);
-    expect(exitGlyphAlpha(room, 2 * tick, 0)).toBeCloseTo(Math.exp(-1 / EXIT_REVEAL.decayTicks), 12);
+    expect(exitGlyphAlpha(1, custom, 0, 0)).toBe(1);
+    expect(exitGlyphAlpha(1, room, 0, 0)).toBe(0);
+    expect(exitGlyphAlpha(1, room, tick, full)).toBe(1);
+    expect(exitGlyphAlpha(1, room, 2 * tick, 0)).toBeCloseTo(Math.exp(-1 / EXIT_REVEAL.decayTicks), 12);
   });
 });
