@@ -16,7 +16,7 @@ The room and campaign now offer a **Keyboard controls** panel before entry and d
 
 Mouse and touch controls retain their existing behavior. Binding choices use physical key positions, labeled by QWERTY positions for letters. Available keys include letters, numbers, arrows, Shift, Space and punctuation. Tab, Enter, Escape, browser/function/modifier shortcuts and the existing backtick Tools shortcut are not assignable. Ctrl/Alt/Meta combinations are left to the browser. Space on a focused button, disclosure or link retains its native browser behavior. Form controls, editable text and the remapping panel do not emit gameplay shortcuts.
 
-Pitch shortcuts change the ordinary pitch control by 0.02 per key event, clamped to its existing range. Held-key repeats do not retrigger clap, interact or throw. If both keys for a held action are down, releasing one leaves the action held. A keyboard throw launches only when its last held alias is released.
+Pitch shortcuts change the ordinary pitch control by 0.02 per key event, clamped to its existing range. Held-key repeats do not retrigger clap, interact or throw. If both keys for a held action are down, releasing one leaves the action held. A keyboard throw launches only when its last held alias is released. It aims at the mouse pointer when the pointer moved over the room since the last throw; otherwise 2.5 m along the last movement direction, or the old default before any movement ([details](CHECKPOINTS.md#directional-default-aim)).
 
 ## World and lifecycle boundary
 
