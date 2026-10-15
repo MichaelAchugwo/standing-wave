@@ -1,6 +1,6 @@
 # Comfort and sound preferences
 
-October 14, 2026. The room's **Comfort and sound** panel now remembers brightness, softer flashes, alternate colours, output volume and extra local clap/step feedback. It is available before entering and during play, with keyboard and touch controls. Defaults preserve the previous presentation: brightness 1, the original colours, no softening, output gain 0.65 and local feedback enabled.
+October 14, 2026. The room's **Comfort and sound** panel now remembers brightness, softer flashes, alternate colours, output volume, extra local clap/step feedback and [sound captions](CAPTIONS.md). It is available before entering and during play, with keyboard and touch controls. Defaults preserve the previous presentation: brightness 1, the original colours, no softening, output gain 0.65 and local feedback enabled.
 
 These are presentation preferences. Brightness/colour adjustments remain a CSS filter on the field canvas. Volume changes the shared output gain after field-audio rendering and local feedback. Turning off extra feedback suppresses only the existing local synthesized clap/step overlay. Every acoustic source, physical update, ear sample and monster decision still runs when output is muted. No preference changes the solver's resolution, rate, material coefficients or hearing threshold.
 
@@ -8,7 +8,7 @@ The separate [Keyboard controls](KEY_CONTROLS.md) panel now saves main/secondary
 
 ## Persistence and lifecycle
 
-`src/game/settings.ts` owns the strict version-1 record at `standing-wave.settings`, separate from campaign progress and complete physical checkpoints. It validates every field and owns returned objects. The default record is immutable. No storage write occurs just from loading a page: a user change is required.
+`src/game/settings.ts` now owns the strict version-2 record at `standing-wave.settings`, separate from campaign progress and complete physical checkpoints. It validates every field and owns returned objects. The default record is immutable. Version-1 data migrates in memory with captions off, preserving every prior preference. No storage write occurs just from loading a page: a user change is required.
 
 Storage lookup, reads and writes are guarded. Failed storage leaves changes active in the current page and displays that they could not be saved. Invalid records load defaults and are replaced only after an explicit preference change. A newer-version record remains untouched; preferences still work for the current page. Every write rechecks the stored version and refuses known newer formats. Within one version, the last explicit save wins; cross-tab live synchronization and atomic multi-tab transactions are not implemented.
 
@@ -18,7 +18,7 @@ The current preferences survive room restart and pause/resume because they are i
 
 Unit coverage checks range/schema rejection, saved-value ownership, default preservation, corrupt/future records and getter/read/quota failures. Browser coverage uses ordinary keyboard or trusted touch input to change the controls, reload and recreate the room/audio graph. With volume zero and extra feedback disabled, a real field clap must still produce nonzero ear samples and make the chapter-2 creature respond; the audio renderer must continue consuming nonzero samples. Re-enabling feedback must create the actual local oscillator. The tests observe the real output GainNode's value, not just the slider label.
 
-The browser suite uses desktop Chrome/SwiftShader and touch-emulated Chrome, with explicit fake audio output on this VPS. These checks cannot establish speaker loudness, perceived click quality, real Android/iPhone lifecycle behavior or accessibility for individual users. Real-phone testing remains pending the user's deferred Sauce reconnect. Captions and further accessibility work remain unfinished.
+The browser suite uses desktop Chrome/SwiftShader and touch-emulated Chrome, with explicit fake audio output on this VPS. These checks cannot establish speaker loudness, perceived click quality, real Android/iPhone lifecycle behavior or accessibility for individual users. Real-phone testing remains pending the user's deferred Sauce reconnect. The sound-group caption layer is implemented; specific key-sound recognition, human accessibility review and further platform work remain unfinished. See CAPTIONS for its current evidence, separately from the historical results below.
 
 Run the focused checks with `npm test -- tests/unit/settings.test.ts` and, after `npm run build`, `npx playwright test tests/browser/settings.spec.ts`. The usual browser environment/port and explicit fake-output selection are described in AUDIO_GAMEPLAY and SAVES. This feature is not a complete M7 or release qualification.
 

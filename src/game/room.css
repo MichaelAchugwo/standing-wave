@@ -16,3 +16,5 @@ body[data-started] .intro,body[data-started] h1,body[data-started] .toolbar labe
 @media(min-height:561px){#stage{max-width:calc((100svh - 340px) * var(--room-aspect,1.5));margin-inline:auto}}
 
 @media(orientation:landscape) and (max-height:560px){#stage{max-width:calc((100svh - 90px) * var(--room-aspect,1.5));margin-inline:auto}}
+
+#sound-captions{position:absolute;bottom:.4rem;left:.4rem;right:.4rem;width:fit-content;max-width:calc(100% - 1.6rem);margin:auto;padding:.25rem .4rem;background:rgba(0,0,0,.88);color:#fff;text-align:center;white-space:pre-line;font-size:.875rem;line-height:1.4;pointer-events:none;border-radius:.25rem}#sound-captions[hidden]{display:none}#captions-help{font-size:.875rem;color:#adc0b5;max-width:42rem}

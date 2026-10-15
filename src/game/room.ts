@@ -34,6 +34,7 @@ import { machineRoom, machineRoomData, machineRoomSensors } from './machine-room
 import { startOffline } from '../platform/offline';
 import { freshHandBell, handBellAim, type HandBellState } from './hand-bell';
 import { handBellRoomData } from './hand-bell-room';
+import { SoundCaptions, captionText } from './sound-captions';
 
 startOffline(document.getElementById('offline-note')!);
 
@@ -133,17 +134,27 @@ let commands: PlayerCommand[] = [], measuredPeak = 0;
 const measuredClassPeaks = [0, 0, 0];
 let buildInfo: unknown;
 const audio = new FieldAudio();
+const captions = new SoundCaptions(), captionDisplay = document.querySelector<HTMLElement>('#sound-captions')!;
 const initialSettings = readSettings();
 let preferences = initialSettings.settings;
 const settingsNote = document.querySelector<HTMLParagraphElement>('#settings-note')!;
 settingsNote.textContent = initialSettings.status === 'newer' ? strings.settingsNewer : initialSettings.status === 'invalid' ? strings.settingsInvalid : initialSettings.status === 'unavailable' ? strings.settingsUnavailable : '';
 const brightness = document.querySelector<HTMLInputElement>('#brightness')!, softer = document.querySelector<HTMLInputElement>('#soft')!, alternate = document.querySelector<HTMLInputElement>('#palette')!;
 const volume = document.querySelector<HTMLInputElement>('#volume')!, localFeedback = document.querySelector<HTMLInputElement>('#local-feedback')!;
+const captionToggle = document.querySelector<HTMLInputElement>('#captions')!;
+document.querySelector('#captions-label')!.textContent = strings.captionsLabel;
+document.querySelector('#captions-help')!.textContent = strings.captionsHelp;
+function drawCaptions() {
+  const text = preferences.captions && active ? captionText(captions.snapshot().cues) : '';
+  if (captionDisplay.textContent !== text) captionDisplay.textContent = text;
+  captionDisplay.hidden = text.length === 0;
+}
 function applyPreferences() {
   brightness.value = String(preferences.brightness); softer.checked = preferences.softFlashes; alternate.checked = preferences.alternateColors;
   volume.value = String(preferences.volume); volume.setAttribute('aria-valuetext', `${Math.round(preferences.volume * 100)}%`); localFeedback.checked = preferences.localFeedback;
   field.style.filter = `brightness(${preferences.brightness * (preferences.softFlashes ? 0.55 : 1)}) hue-rotate(${preferences.alternateColors ? 65 : 0}deg)`;
   audio.setPreferences(preferences.volume, preferences.localFeedback);
+  captionToggle.checked = preferences.captions; drawCaptions();
 }
 applyPreferences();
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
@@ -216,6 +227,7 @@ function suspend() {
   clearTimeout(respawnTimer);
   audio.pause();
   active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = 'Resume'; status.textContent = failure ? 'The room stopped. Restart to try again.' : 'Paused. Held controls released.';
+  captions.reset(); drawCaptions();
 }
 async function frame() {
   if (!active || inFlight || !ticks) return;
@@ -234,7 +246,7 @@ async function frame() {
     caught = result.caught;
     input.forEach((command, sequence) => { if (inputLog.length < 100000) inputLog.push({ tick: samples.firstStep / 14 | 0, sequence, command }); else replayOverflow = true; });
     rattle.update(samples.pressure, samples.sensorCount, 2);
-    if (active) audio.push(samples);
+    if (active) { audio.push(samples); captions.advance(samples); drawCaptions(); }
     const localGain = cloakSourceGain(player.snapshot().cloak);
     if (active && input.some((command) => command.kind === 'clap')) audio.foley('clap', localGain);
     if (active && player.snapshot().pulses.some((pulse) => pulse.kind === 'foot' && pulse.index <= 14)) audio.foley('foot', localGain);
@@ -351,8 +363,8 @@ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) throwBu
   commands.push(name === 'pointerup' && active ? { kind: 'throw', phase: 'release', aim: { ...aim } } : { kind: 'throw', phase: 'cancel' });
 });
 document.querySelector('#lab-toggle')!.addEventListener('click', () => { document.querySelector<HTMLPreElement>('#diagnostics')!.hidden = !document.querySelector<HTMLPreElement>('#diagnostics')!.hidden; });
-for (const control of [brightness, softer, alternate, volume, localFeedback]) control.addEventListener('input', () => {
-  preferences = { version: 1, brightness: Number(brightness.value), softFlashes: softer.checked, alternateColors: alternate.checked, volume: Number(volume.value), localFeedback: localFeedback.checked };
+for (const control of [brightness, softer, alternate, volume, localFeedback, captionToggle]) control.addEventListener('input', () => {
+  preferences = { version: 2, brightness: Number(brightness.value), softFlashes: softer.checked, alternateColors: alternate.checked, volume: Number(volume.value), localFeedback: localFeedback.checked, captions: captionToggle.checked };
   applyPreferences();
   const saved = saveSettings(preferences);
   settingsNote.textContent = saved === 'saved' ? strings.settingsSaved : saved === 'newer' ? strings.settingsNewer : strings.settingsUnavailable;

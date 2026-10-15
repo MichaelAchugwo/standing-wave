@@ -2,21 +2,24 @@ import { booleanAt, literalAt, numberAt, objectAt } from '../core/validation';
 
 export const SETTINGS_KEY = 'standing-wave.settings';
 export interface PlayerSettings {
-  version: 1;
+  version: 2;
   brightness: number;
   softFlashes: boolean;
   alternateColors: boolean;
   volume: number;
   localFeedback: boolean;
+  captions: boolean;
 }
-export const defaultSettings: Readonly<PlayerSettings> = Object.freeze({ version: 1, brightness: 1, softFlashes: false, alternateColors: false, volume: 0.65, localFeedback: true });
+export const defaultSettings: Readonly<PlayerSettings> = Object.freeze({ version: 2, brightness: 1, softFlashes: false, alternateColors: false, volume: 0.65, localFeedback: true, captions: false });
 type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
 type StorageProvider = () => SettingsStorage;
 const browserStorage: StorageProvider = () => window.localStorage;
 
 export function parseSettings(value: unknown): PlayerSettings {
-  const data = objectAt(value, 'settings', ['version', 'brightness', 'softFlashes', 'alternateColors', 'volume', 'localFeedback']);
-  return { version: literalAt(data.version, 'settings.version', 1), brightness: numberAt(data.brightness, 'settings.brightness', 0.6, 1.8),
+  const legacy = value !== null && typeof value === 'object' && 'version' in value && value.version === 1;
+  const data = objectAt(value, 'settings', ['version', 'brightness', 'softFlashes', 'alternateColors', 'volume', 'localFeedback', ...(legacy ? [] : ['captions'])]);
+  literalAt(data.version, 'settings.version', legacy ? 1 : 2);
+  return { version: 2, captions: legacy ? false : booleanAt(data.captions, 'settings.captions'), brightness: numberAt(data.brightness, 'settings.brightness', 0.6, 1.8),
     softFlashes: booleanAt(data.softFlashes, 'settings.softFlashes'), alternateColors: booleanAt(data.alternateColors, 'settings.alternateColors'),
     volume: numberAt(data.volume, 'settings.volume', 0, 1), localFeedback: booleanAt(data.localFeedback, 'settings.localFeedback') };
 }
@@ -28,7 +31,7 @@ export function readSettings(storage: StorageProvider = browserStorage): { statu
   if (text === null) return { status: 'empty', settings: fallback };
   try {
     const value: unknown = JSON.parse(text);
-    if (value !== null && typeof value === 'object' && 'version' in value && typeof value.version === 'number' && value.version > 1) return { status: 'newer', settings: fallback };
+    if (value !== null && typeof value === 'object' && 'version' in value && typeof value.version === 'number' && value.version > 2) return { status: 'newer', settings: fallback };
     return { status: 'ready', settings: parseSettings(value) };
   } catch { return { status: 'invalid', settings: fallback }; }
 }

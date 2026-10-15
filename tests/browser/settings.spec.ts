@@ -82,17 +82,19 @@ for (const failure of ['getter', 'quota', 'newer', 'invalid'] as const) test(`pr
   await page.addInitScript(({ failure, key }) => {
     if (failure === 'getter') Object.defineProperty(window, 'localStorage', { get() { throw new Error('Test storage denial'); } });
     else if (failure === 'quota') Storage.prototype.setItem = () => { throw new DOMException('Test quota', 'QuotaExceededError'); };
-    else localStorage.setItem(key, failure === 'newer' ? '{"version":2,"retained":true}' : '{');
+    else localStorage.setItem(key, failure === 'newer' ? '{"version":3,"retained":true}' : '{');
   }, { failure, key: SETTINGS_KEY });
   await page.goto('/room.html?chapter=1&backend=webgl2');
   await page.locator('#comfort summary').click();
   if (failure === 'invalid') await expect(page.locator('#settings-note')).toHaveText(strings.settingsInvalid);
   await page.locator('#volume').focus(); await page.locator('#volume').press('Home');
   await page.locator('#soft').check();
+  await page.locator('#captions').check();
   await expect(page.locator('#settings-note')).toHaveText(failure === 'newer' ? strings.settingsNewer : failure === 'invalid' ? strings.settingsSaved : strings.settingsUnavailable);
-  if (failure === 'newer') expect(await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)).toBe('{"version":2,"retained":true}');
+  if (failure === 'newer') expect(await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)).toBe('{"version":3,"retained":true}');
   await page.locator('#start').click(); await expect.poll(async () => (await state(page)).active).toBe(true);
   expect((await state(page)).audio.gain).toBe(0);
   await page.locator('#clap').click(); await expect.poll(async () => (await state(page)).measuredPeak).toBeGreaterThan(0);
+  await expect(page.locator('#sound-captions')).toContainText(strings.captionPlayer);
   expect((await state(page)).failure).toBeUndefined();
 });
