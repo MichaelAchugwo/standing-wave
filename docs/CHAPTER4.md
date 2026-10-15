@@ -16,7 +16,20 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
   - The 6 Hz hum through the duct is not heard at all.
   - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return in behaviour v3: at least 8 s, scaled to twice the walk home.
 
-**Next.** A wider duct or a resonant speaking chamber, a quieter approach (moss floor in the passage), and an antechamber where the creature can be passed once lured.
+**Second probe series (`d2`–`d5`, October 15, current creature).** All are in `tools/gameplay/draft4-plans.ts` and keep d1's guarded exit: the creature sleeps in a 1.09 m corridor, and while it is home no player route reaches the exit (checked statically for each plan). Reports: `artifacts/gameplay/draft4/d{2,3,4,5}-*.json`.
+
+| Plan | Change | Result |
+| --- | --- | --- |
+| `d2` | d1 without the duct; a second, player-only south-west mouth from the vertical passage into the antechamber; moss floors on the approach | Reckless 3/3 caught. Ordinary route blocked: sneak steps woke the creature from the spawn room (tick 85), and every passage sound produced a far west-south-west belief, so it searched at the south-west mouth itself |
+| `d3` | d2 with moss instead of stone for the corridor fills | First wake moved from tick 85 to 192: the rigid stone fills had made the room ring. After the hum the creature went west correctly, but its search walked the front/back mirror probe east into the corridor, ahead of the player |
+| `d4` | d3 with the creature sleeping facing north | A west sound now mirrors west, so the search stays west. But the antechamber is too small for two mouths: random probes reached the south-west mouth and pinned the player |
+| `d5` | No second mouth. A moss-floored, player-only lower passage runs from the junction under the room and enters the corridor through a south gap beside the exit | **Ordinary sneak route completes** (tick 1,291, closest gap 0.88 m, no hunt). **Reckless 10/10 caught** (seeds 0–9, all at tick 265). Frozen player never heard (alert 0) |
+
+**What d5 actually teaches, and why it is not adopted.** In d5 the creature wakes when the player's sneak steps reach the junction (tick 843), before any hum. Their sound reaches it through the south gap. Because it sleeps facing north, that sound is front/back ambiguous, and it takes the north-west reading, so it searches the far corner while the player crosses. The deep hum then changes nothing (the hum and quiet arms are identical, `d5-2.json`). So d5 solves the danger gap, but its lesson becomes "the long, quiet way round is mislocalized", not "deep hum crosses the filter". It also relies on an ambiguity another creature seed or head turn might resolve the other way.
+
+Adopting d5 would replace the measured filter draft's content, solution, checkpoint, browser route and parity fixture. That is an owner decision, so the shipped draft 4 is unchanged.
+
+**Next.** Either accept d5's lesson (then rerun the full corpora and frozen-world fairness, and author a checkpoint), or keep the hum lesson. The hum lesson needs an approach the creature cannot hear: a longer moss-lined approach to the junction, or the lower passage starting west of the filter, so that only the hum, made through the filter, can draw it out.
 
 
 October 15 listening-policy regression: both ordinary desktop/emulated-touch routes and both independent CPU/GPU comparisons with four complete-world restores pass after the [stable head-turn change](MONSTER_LISTENING.md). The fresh CPU draft solution also repeats exactly in two processes without hunts/captures. The route and geometry are unchanged. These current local checks remain separate from the initial measurements below and do not establish a finished chapter or real-phone acceptance.
