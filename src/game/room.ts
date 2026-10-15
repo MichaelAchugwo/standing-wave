@@ -63,7 +63,7 @@ let glassState = glass?.snapshot();
 const doorDefinitions = 'doors' in world ? world.doors : [];
 let doors = doorDefinitions.length ? new SoundDoors(doorDefinitions, map, halo) : undefined;
 let doorState = doors?.snapshot();
-let monster = monsterDefinition ? new MonsterBody(map, monsterDefinition) : undefined;
+let monster = monsterDefinition ? new MonsterBody(map, monsterDefinition, floors) : undefined;
 let caught = false, catches = 0, respawnTimer = 0;
 if (machineEnabled) {
   document.querySelector('h1')!.textContent = strings.machineTitle;
@@ -285,7 +285,7 @@ async function openRoom() {
     }
     const hash = await hashJson(levelContent), config = { width, height, components: 3 as const, halo };
     const room = playerRoom;
-    entryCheckpoint ??= { version: handBellEnabled ? 6 : cloak ? 5 : doorDefinitions.length ? 4 : glassDefinitions.length ? 3 : monsterDefinition ? 2 : 1, ...(handBellEnabled ? { bell: freshHandBell() } : {}), ...(monsterDefinition ? { monster: new MonsterBody(map, monsterDefinition).snapshot() } : {}),
+    entryCheckpoint ??= { version: handBellEnabled ? 6 : cloak ? 5 : doorDefinitions.length ? 4 : glassDefinitions.length ? 3 : monsterDefinition ? 2 : 1, ...(handBellEnabled ? { bell: freshHandBell() } : {}), ...(monsterDefinition ? { monster: new MonsterBody(map, monsterDefinition, floors).snapshot() } : {}),
       ...(doorDefinitions.length ? { doors: new SoundDoors(doorDefinitions, map, halo).snapshot() } : {}),
       ...(glassDefinitions.length ? { glass: new GlassMechanisms(glassDefinitions, map, halo).snapshot() } : {}), levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
     const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room, glass: glassDefinitions, doors: doorDefinitions, sourceCells: world.ambient.cells, ...(monsterDefinition ? { monster: monsterDefinition } : {}) });

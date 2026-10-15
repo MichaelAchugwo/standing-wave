@@ -1,3 +1,4 @@
+import { checkMonsterFloors } from './monster-floors';
 import { checkRoomGlass } from './room-glass';
 import { checkBellRoom } from './bell-room';
 import { checkHandBell } from './hand-bell';
@@ -196,4 +197,4 @@ export async function runFullSolver(options: LabOptions) {
     return lastReport;
   } finally { running = false; document.removeEventListener('visibilitychange', hidden); }
 }
-Object.assign(window, { acousticLab: { parity, runFullSolver, checkReveal, checkBarrierVariants, checkRoomGlass, checkBellRoom, checkHandBell, checkChapter7 }, runPreflight: runFullSolver, preflightReport: () => lastReport });
+Object.assign(window, { acousticLab: { parity, runFullSolver, checkReveal, checkBarrierVariants, checkRoomGlass, checkBellRoom, checkHandBell, checkChapter7, checkMonsterFloors }, runPreflight: runFullSolver, preflightReport: () => lastReport });

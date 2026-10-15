@@ -63,7 +63,7 @@ export function restoreRoomCheckpoint(checkpoint: RoomCheckpoint, level: Checkpo
   const player = PlayerSimulation.restore(checkpoint.player, map, level.floors, level.room);
   if (cpu.stepIndex !== player.snapshot().step) throw new Error('Checkpoint field and player clocks disagree.');
   const rattle = new Rattle(); rattle.energy = numberAt(checkpoint.rattleEnergy, 'checkpoint.rattleEnergy', 0);
-  const monster = level.monster ? MonsterBody.restore(checkpoint.monster, map, level.monster) : undefined;
+  const monster = level.monster ? MonsterBody.restore(checkpoint.monster, map, level.monster, level.floors) : undefined;
   if (monster && monster.snapshot().state.step !== cpu.stepIndex) throw new Error('Checkpoint monster/field clocks disagree.');
   if (monster) {
     const p = player.snapshot(), m = monster.snapshot().state.pose;

@@ -135,13 +135,15 @@ try {
   endpoint = `https://ondemand.${region}.saucelabs.com/wd/hub`;
   const standard = args.standard === true;
   const workload = args.workload ?? 'bare';
-  if (!['bare', 'full', 'room'].includes(workload)) throw new Error('Choose --workload=bare|full|room.');
+  if (!['bare', 'full', 'room', 'monster-floors'].includes(workload)) throw new Error('Choose --workload=bare|full|room|monster-floors.');
+  const focusedFloors = workload === 'monster-floors', laboratory = workload === 'full' || focusedFloors;
+  if (focusedFloors && (standard || args.kernel || args.quality || args.components || args.delivery === 'tunnel')) throw new Error('Monster floor checks use --backends with direct WebDriver delivery, without timing options.');
   if (workload === 'room' && (standard || args.backends || args.kernel || args.quality || args.components || (args.delivery && args.delivery !== 'webdriver'))) throw new Error('Room checks use --quick and automatic graphics with direct WebDriver delivery.');
   const delivery = args.delivery ?? 'webdriver';
   if (!['webdriver', 'tunnel'].includes(delivery)) throw new Error('Choose --delivery=webdriver or --delivery=tunnel.');
   const benchmarkUrl = delivery === 'tunnel' ? TUNNEL_URL : INLINE_ORIGIN;
   const backends = String(args.backends ?? 'webgpu,webgl2').split(',');
-  const components = String(args.components ?? (standard || workload === 'full' ? '3' : '1,3')).split(',').map(Number);
+  const components = String(args.components ?? (standard || laboratory ? '3' : '1,3')).split(',').map(Number);
   if (backends.some((item) => !['webgpu', 'webgl2'].includes(item)) || new Set(backends).size !== backends.length
     || components.some((item) => ![1, 3].includes(item)) || new Set(components).size !== components.length) throw new Error('Invalid or repeated backend/component selection.');
   const kernel = String(args.kernel ?? (workload === 'full' ? 'fused' : 'baseline'));
@@ -153,15 +155,15 @@ try {
   const options = { backends, components, kernel, warmupSeconds: standard ? 10 : 1, measuredSeconds: standard ? 60 : 2, runs: standard ? 3 : 1, deviceLabel: args.device, ...(args.quality ? { quality: args.quality } : {}) };
   if (backends.length * components.length * options.runs * (options.warmupSeconds + options.measuredSeconds) > 480) throw new Error('This workload exceeds the bounded session. Split standard runs by component or backend.');
   output = resolve(args.out ?? `artifacts/perf-preflight/sauce-${args.device}-${standard ? 'standard' : 'quick'}-${Date.now()}.json`);
-  const manifestPath = resolve(args.manifest ?? (workload === 'room' ? 'artifacts/room-build/build-info.json' : workload === 'full' ? 'artifacts/acoustic-lab-build/build-info.json' : 'artifacts/perf-preflight/dist/build-info.json'));
+  const manifestPath = resolve(args.manifest ?? (workload === 'room' ? 'artifacts/room-build/build-info.json' : laboratory ? 'artifacts/acoustic-lab-build/build-info.json' : 'artifacts/perf-preflight/dist/build-info.json'));
   const expected = JSON.parse(await readFile(manifestPath, 'utf8'));
   const build = await verifiedBuild(process.cwd(), dirname(manifestPath));
-  if ((expected.source?.kind ?? 'bare') !== (workload === 'room' ? 'room-prototype' : workload === 'full' ? 'acoustic-lab' : 'bare')) throw new Error('Build provenance does not match selected workload.');
+  if ((expected.source?.kind ?? 'bare') !== (workload === 'room' ? 'room-prototype' : laboratory ? 'acoustic-lab' : 'bare')) throw new Error('Build provenance does not match selected workload.');
   if (workload === 'full' && (components.length !== 1 || components[0] !== 3 || !['fused', 'packed', 'temporal', 'partitioned', 'regions', 'regions-single', 'narrow', 'scalar', 'scalar-single', 'compact-regions', 'sparse-regions', 'rows2', 'rows2-sweep', 'lean', 'lean-sweep', 'vector', 'vector-temporal', 'vector-sweep', 'sweep'].includes(kernel))) throw new Error('Full solver requires three components and a supported full kernel.');
   const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   if (expected.schemaVersion !== 1 || expected.assetFingerprint !== hash(expected.assets) || expected.source?.fingerprint !== hash(expected.source?.files)) throw new Error('Expected benchmark manifest is invalid; rebuild the benchmark.');
   finalReport = { schemaVersion: 1, kind: `sauce-real-phone-${workload}-solver`, startedAt: startedAt.toISOString(),
-    requested: { region, deviceId: args.device, mode: workload === 'room' ? 'controls' : standard ? 'standard' : 'quick', ...(workload === 'room' ? { backend: 'automatic' } : options) },
+    requested: { region, deviceId: args.device, mode: workload === 'room' ? 'controls' : focusedFloors ? 'correctness' : standard ? 'standard' : 'quick', ...(workload === 'room' ? { backend: 'automatic' } : options) },
     benchmarkUrl, delivery, expectedBuild: { commit: expected.source.commit, sourceFingerprint: expected.source.fingerprint, assetFingerprint: expected.assetFingerprint },
     harnessSha256: createHash('sha256').update(await readFile(new URL(import.meta.url))).digest('hex'),
     ...(workload === 'room' ? { roomHarnessSha256: createHash('sha256').update(await readFile(new URL('./room-check.mjs', import.meta.url))).digest('hex') } : {}),
@@ -235,13 +237,23 @@ try {
   } else {
   finalReport.phase = 'starting-workload';
   log({ status: 'starting-workload', device: args.device, workload });
-  await execute((runOptions) => {
+  await execute((runOptions, focusedFloors) => {
     window.__standingWavePhoneRun = { done: false };
-    setTimeout(() => { Promise.resolve().then(() => window.runPreflight(runOptions)).then((result) => {
+    setTimeout(() => { Promise.resolve().then(async () => {
+      if (!focusedFloors) return window.runPreflight(runOptions);
+      let hiddenDuringRun = document.visibilityState !== 'visible';
+      const hidden = () => { if (document.visibilityState !== 'visible') hiddenDuringRun = true; };
+      document.addEventListener('visibilitychange', hidden);
+      try {
+        const buildInfo = await fetch('./build-info.json').then((response) => response.json()), checks = [];
+        for (const backend of runOptions.backends) checks.push(await window.acousticLab.checkMonsterFloors(backend));
+        return { kind: 'monster-floors', buildInfo, checks, hiddenDuringRun, canceled: false };
+      } finally { document.removeEventListener('visibilitychange', hidden); }
+    }).then((result) => {
       window.__standingWavePhoneRun.result = result; window.__standingWavePhoneRun.done = true;
     }, (error) => { window.__standingWavePhoneRun.error = String(error); window.__standingWavePhoneRun.done = true; }); }, 1000);
     return { started: true };
-  }, [options]);
+  }, [options, focusedFloors]);
   finalReport.status = 'running';
   finalReport.phase = 'polling-workload';
   while (true) {
@@ -261,6 +273,13 @@ try {
   }
   if (!finalReport.benchmark) throw new Error('The benchmark completed without a report.');
   finalReport.buildMatches = manifestsMatch(finalReport.benchmark.buildInfo, expected);
+  if (focusedFloors) {
+    const checks = finalReport.benchmark.checks;
+    const complete = finalReport.buildMatches && !finalReport.benchmark.hiddenDuringRun && !finalReport.benchmark.canceled
+      && Array.isArray(checks) && checks.length === backends.length && checks.every((entry, i) => entry.backend === backends[i] && entry.passed === true);
+    finalReport.correctnessPassed = complete;
+    finalReport.status = complete ? 'completed' : 'failed-correctness'; exitCode = complete ? 0 : 2;
+  } else {
   finalReport.caseOutcomes = finalReport.benchmark.cases.map(outcome);
   const complete = finalReport.buildMatches && !finalReport.benchmark.canceled && !finalReport.benchmark.hiddenDuringRun
     && finalReport.caseOutcomes.length === (workload === 'full' ? backends.reduce((sum, backend) => sum + fullKernelSequence(backend, kernel).length, 0) : backends.length * components.length)
@@ -268,6 +287,7 @@ try {
     && (workload !== 'full' || backends.flatMap((backend) => fullKernelSequence(backend, kernel).map((kernel) => ({ backend, kernel }))).every((expectedCase, i) => finalReport.benchmark.cases[i]?.backend === expectedCase.backend && finalReport.benchmark.cases[i]?.kernel === expectedCase.kernel));
   finalReport.status = complete ? 'completed' : 'incomplete-or-unavailable';
   exitCode = complete ? 0 : 2;
+  }
   }
 } catch (error) {
   if (finalReport) { finalReport.status = 'failed'; finalReport.error = errorText(error); }

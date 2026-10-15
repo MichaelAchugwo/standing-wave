@@ -24,7 +24,7 @@ async function runArm(distance: number, name: typeof names[number]) {
     walkable: Array.from(materials, (_, cell) => cell % p.width >= p.halo && cell % p.width < p.width - p.halo && Math.floor(cell / p.width) >= p.halo && Math.floor(cell / p.width) < p.height - p.halo) };
   const definition = { home: { x: p.spawn.x + distance, y: p.spawn.y, heading: Math.PI }, seed: p.seed };
   // All arms have the same available item. Only the ordinary use input differs.
-  const player = new PlayerSimulation(map, p.spawn, floors, { cloak: p.spawn }), monster = new MonsterBody(map, definition);
+  const player = new PlayerSimulation(map, p.spawn, floors, { cloak: p.spawn }), monster = new MonsterBody(map, definition, floors);
   const cpu = new CpuAcoustics({ width: p.width, height: p.height, halo: p.halo, components: 3, debug: false }, materials);
   const ears = (pos: { x: number; y: number }) => [{ x: (pos.x - 0.12) / ACOUSTICS.cellSize, y: pos.y / ACOUSTICS.cellSize },
     { x: (pos.x + 0.12) / ACOUSTICS.cellSize, y: pos.y / ACOUSTICS.cellSize }, { x: pos.x / ACOUSTICS.cellSize, y: pos.y / ACOUSTICS.cellSize }];

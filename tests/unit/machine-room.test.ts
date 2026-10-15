@@ -34,7 +34,7 @@ it('protects the entrance while both bodies can reach the exit, and places the p
 
 it('restores the running pump phase, active cloak, live fields and moving listener as one world', async () => {
   const world = machineRoom(), config = { width: world.width, height: world.height, halo: world.halo, components: 3 as const, debug: false };
-  const room = { cloak: data.cloak, exit: data.exit }, player = new PlayerSimulation(world.map, data.spawn, world.floors, room), monster = new MonsterBody(world.map, data.monster);
+  const room = { cloak: data.cloak, exit: data.exit }, player = new PlayerSimulation(world.map, data.spawn, world.floors, room), monster = new MonsterBody(world.map, data.monster, world.floors);
   const cpu = new CpuAcoustics(config, world.materials), ticks = new AcousticTicks(new AmbientBackend(new CpuAcousticBackend(cpu, [...ears(data.spawn), ...monster.ears()]), world.ambient), 5);
   for (let tick = 0; tick < 40; tick++) await advanceEncounter(player, monster, ticks, tick ? [] : [{ kind: 'interact' }, { kind: 'move', x: 1, y: 0 }], ears);
   const level = { hash: await hashJson(data), config, map: world.map, floors: world.floors, room, monster: data.monster };

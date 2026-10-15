@@ -15,7 +15,7 @@ it('a physical stone opens the passage while the same inputs without its throw r
   const outcomes = [];
   for (const decoy of [false, true]) {
     const player = new PlayerSimulation(c.map, c.roomData.spawn, c.floors, { carriedStone: true, exit: c.roomData.exit });
-    const monster = new MonsterBody(c.map, c.monster!);
+    const monster = new MonsterBody(c.map, c.monster!, c.floors);
     const cpu = new CpuAcoustics({ width: c.width, height: c.height, halo: c.halo, components: 3, debug: false }, c.materials);
     const ticks = new AcousticTicks(new CpuAcousticBackend(cpu, [...c.sensors(player.snapshot()), ...monster.ears()]), 5);
     let sideRoom = false, hunts = 0, minimumSeparation = Infinity, cursor = 0;

@@ -25,7 +25,7 @@ if (mode === 'frozen-world') {
 }
 const cpu = new CpuAcoustics({ width: c.width, height: c.height, halo: c.halo, components: 3, debug: false }, c.materials);
 const player = new PlayerSimulation(c.map, spawn, c.floors, { carriedStone: c.carriedStone, exit: c.roomData.exit });
-const monster = new MonsterBody(c.map, definition), native = new CpuAcousticBackend(cpu, [...c.sensors(spawn), ...monster.ears()]);
+const monster = new MonsterBody(c.map, definition, c.floors), native = new CpuAcousticBackend(cpu, [...c.sensors(spawn), ...monster.ears()]);
 const worldPulse = toneBurst(30, 0.12, 0.12), sourceCell = Math.floor(spawn.y / c.map.cellSizeMeters) * c.width + Math.floor(spawn.x / c.map.cellSizeMeters);
 const backend: TickBackend = { get stepIndex() { return native.stepIndex; }, advance(steps, positions) {
   const first = native.stepIndex;

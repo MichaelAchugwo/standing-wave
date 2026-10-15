@@ -237,6 +237,8 @@ Subsequent [physical masking measurements](MASKING.md) pass all eight fixed mach
 October 14 [honesty fixture](HONESTY.md): the complete permitted dependency graph passes, fifteen privileged payloads are rejected without accessor execution, and all eight fixed production-adapter scenarios preserve identical brain states/decisions under changed sound ownership and unselected sensors. Silent selected-ear controls stay asleep; audible controls exercise investigation, hunt and self-sound suppression. A5's standalone criteria pass and enter the verifier. Keep M4.6 open pending clean cumulative qualification; this is not universal fairness or physical-sound evidence.
 - [ ] M4.7 Integrate into a test room, run normal input replays, inspect fairness/tells and verify cleanly before content production.
 
+October 15: [monster surface integration](ENCOUNTER.md#surface-dependent-monster-footsteps--october-15) shares the existing player floor gains, preserves the planted-foot surface through complete-world restoration and supplies floors through every geometry rebuild. Focused source and replay checks do not complete M4 or replace the outstanding perception/fairness/campaign gates.
+
 Exit: a blind acoustic opponent with measured limitations and no privileged tracking.
 
 ### M5 — Chapters 1–3; second mandatory user checkpoint

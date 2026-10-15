@@ -115,3 +115,8 @@ October 15 fine-control follow-up: the room workload now has fourteen checks, ad
 
 
 The subsequent connection-confirmation run on clean commit e7b725a repeats all fourteen Listening Room checks successfully on each phone. Its final inventory finds 52 matching jobs and zero active; [audio and evidence details](AUDIO_GAMEPLAY.md#october-15--connection-confirmation-on-the-committed-build) preserve Android underruns and the limited acceptance scope.
+
+
+## Monster surface sources — October 15
+
+The focused monster-floor workload now passes on Galaxy S23 FE Chrome/WebGL2 and iPhone 15 Safari/WebGPU. Four controlled source fixtures and eight complete-world restores per phone match CPU within the unchanged 0.001 relative error limit, with exact motor/capture outcomes. Both reports match source/assets and confirm cleanup; the final bounded audit finds 54 matching jobs, zero active. [Encounter evidence](ENCOUNTER.md#surface-dependent-monster-footsteps--october-15) records exact errors, hashes and reproduction scope. This diagnostic does not run the touchscreen, audio, campaign route or timing benchmark.

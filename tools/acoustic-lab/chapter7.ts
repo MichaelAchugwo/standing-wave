@@ -28,7 +28,7 @@ export async function checkChapter7(backend: 'webgpu' | 'webgl2') {
   const cpu = new CpuAcoustics(config, world.materials);
   const initial: RoomCheckpoint = { version: 6, levelHash: hash, acoustic: cpu.snapshot(),
     player: new PlayerSimulation(world.map, world.roomData.spawn, world.floors, room).snapshot(),
-    monster: new MonsterBody(world.map, world.monster!).snapshot(), bell: freshHandBell(),
+    monster: new MonsterBody(world.map, world.monster!, world.floors).snapshot(), bell: freshHandBell(),
     glass: new GlassMechanisms(world.glass, world.map, world.halo).snapshot(),
     doors: new SoundDoors(world.doors, world.map, world.halo).snapshot(), rattleEnergy: 0 };
   let reference = restoreRoomCheckpoint(initial, level), tested = restoreRoomCheckpoint(initial, level);

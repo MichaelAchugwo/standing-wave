@@ -17,7 +17,7 @@ export async function encounterComparison(create: (snapshot: AcousticSnapshot, s
   assertReplayMatchesLevel(replay, c.roomData.id, await hashJson(c.content));
   const cpu = new CpuAcoustics({ width: c.width, height: c.height, halo: c.halo, components: 3, debug: false }, c.materials);
   const player = () => new PlayerSimulation(c.map, c.roomData.spawn, c.floors, { carriedStone: c.carriedStone, exit: c.roomData.exit });
-  const a = player(), b = player(), ma = new MonsterBody(c.map, c.monster!), mb = new MonsterBody(c.map, c.monster!);
+  const a = player(), b = player(), ma = new MonsterBody(c.map, c.monster!, c.floors), mb = new MonsterBody(c.map, c.monster!, c.floors);
   const sensors = [...c.sensors(a.snapshot()), ...ma.ears()], gpu = await create(cpu.snapshot(), sensors);
   const cpuTicks = new AcousticTicks(new AmbientBackend(new CpuAcousticBackend(cpu, sensors), c.ambient), 5), gpuTicks = new AcousticTicks(new AmbientBackend(gpu, c.ambient), 5);
   let cursor = 0, samples = 0, cpuPeak = 0, sensorError = 0, attributionError = 0, stateError = 0, bodyError = 0;

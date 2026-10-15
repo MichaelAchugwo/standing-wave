@@ -28,7 +28,7 @@ async function runArm(item: Item, walking: boolean) {
   const map = { width: p.width, height: p.height, cellSizeMeters: ACOUSTICS.cellSize, materials: [...materials],
     walkable: Array.from(materials, (_, cell) => cell % p.width >= p.halo && cell % p.width < p.width - p.halo && Math.floor(cell / p.width) >= p.halo && Math.floor(cell / p.width) < p.height - p.halo) };
   const room = { carriedStone: item === 'stone', handBell: item !== 'stone' }, definition = { home: p.home, seed: p.seed };
-  let player = new PlayerSimulation(map, p.spawn, floors, room), monster = new MonsterBody(map, definition);
+  let player = new PlayerSimulation(map, p.spawn, floors, room), monster = new MonsterBody(map, definition, floors);
   let bell: HandBellState | undefined = room.handBell ? freshHandBell() : undefined;
   const cpu = new CpuAcoustics(config, materials);
   const ears = (pos: { x: number; y: number }) => [{ x: (pos.x - 0.12) / ACOUSTICS.cellSize, y: pos.y / ACOUSTICS.cellSize },

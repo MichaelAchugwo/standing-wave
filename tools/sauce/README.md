@@ -306,3 +306,15 @@ The refreshed account successfully ran the expanded thirteen-check sequence on G
 
 
 October 15 fine-control follow-up: the room workload now has fourteen checks, adding a genuine second-finger fine-pitch press while Hum remains held and exact reversal. Both real phones pass on the updated build; [evidence and scope](../../docs/AUDIO_GAMEPLAY.md#october-15--fine-touch-tuning). The iOS click lookup respects accessible names. The W3C helper can release the fine-tuning finger while retaining Hum; no DOM value assignment or synthetic input is used.
+
+
+## Focused monster-floor correctness checks
+
+The monster surface diagnostic exercises production actor sources, the full three-class solver, independent CPU/GPU listeners and complete-world restoration. It runs four small controlled motor fixtures without a maximum-grid timing sweep. Build with npm run acoustic:build, then run each phone separately:
+
+~~~powershell
+pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=monster-floors --backends=webgl2 --device=Samsung_Galaxy_S23_FE_free --out=artifacts/sauce/android-monster-floors-UNIQUE.json
+pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=monster-floors --backends=webgpu --device=iPhone_15_free --out=artifacts/sauce/iphone-monster-floors-UNIQUE.json
+~~~
+
+Use a fresh output filename to retain earlier evidence. This mode requires direct authenticated WebDriver delivery and rejects standard timing, kernel, quality and component overrides. It returns benchmark.checks and correctnessPassed; it does not produce timing trials. Success requires the verified build, matching requested backends, every diagnostic passing and a continuously visible document. Normal session cleanup and bounded job reconciliation still apply; audit-jobs.ps1 includes these jobs. [October 15 results](../../docs/ENCOUNTER.md#surface-dependent-monster-footsteps--october-15) pass on both physical phones. No touch, audio, complete-chapter or performance acceptance is implied.

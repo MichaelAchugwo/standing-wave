@@ -57,7 +57,7 @@ const room = { carriedStone: chapter?.carriedStone ?? (!machine && !handBell), e
 let handBellState: HandBellState | undefined = handBell ? freshHandBell() : undefined;
 let player = new PlayerSimulation(map, roomData.spawn, floors, room);
 const definition = chapter?.monster ?? (machine ? machineRoomData.monster : encounter ? encounterData.monster : undefined);
-let monster = definition ? new MonsterBody(map, definition) : undefined;
+let monster = definition ? new MonsterBody(map, definition, floors) : undefined;
 const sensors = [...ears(player.snapshot()), ...(monster?.ears() ?? []), ...(glass?.sensors ?? []), ...(doors?.sensors ?? [])], backend = new CpuAcousticBackend(solver, sensors);
 const ticks = new AcousticTicks(new AmbientBackend(backend, ambient), sensors.length), rattle = new Rattle();
 let commandCursor = 0, samples = 0, sensorPeak = 0, huntEntries = 0, catches = 0, wasHunting = false;

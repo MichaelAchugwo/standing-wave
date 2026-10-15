@@ -32,7 +32,7 @@ try {
     if (await fingerprint() !== prefix.source.fingerprint || git('rev-parse', 'HEAD') !== prefix.source.commit) throw Error('Source changed');
     const world = machineRoom(), cpu = new CpuAcoustics({ width: world.width, height: world.height, halo: world.halo, components: 3, debug: false }, world.materials);
     const player = new PlayerSimulation(world.map, data.spawn, world.floors, { cloak: data.cloak, exit: data.exit });
-    const monster = new MonsterBody(world.map, data.monster), backend = new CpuAcousticBackend(cpu, [...ears(data.spawn), ...monster.ears()]);
+    const monster = new MonsterBody(world.map, data.monster, world.floors), backend = new CpuAcousticBackend(cpu, [...ears(data.spawn), ...monster.ears()]);
     const ticks = new AcousticTicks(new AmbientBackend(backend, machine ? world.ambient : new AmbientSources([], world)), 5);
     const commands = [], trace = []; let catches = 0, hunts = 0, heard = 0, worldEarPeak = 0, playerEarPeak = 0;
     for (let tick = 0; tick < 300; tick++) {

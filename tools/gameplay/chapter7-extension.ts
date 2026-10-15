@@ -39,7 +39,7 @@ try {
     if (source.fingerprint !== await fingerprint()) throw Error('Source changed during run');
     const world = parseChapter(data), config = { width: world.width, height: world.height, halo: world.halo, components: 3 as const, debug: false };
     const room = { carriedStone: false, handBell: true, exit: world.roomData.exit };
-    let player = new PlayerSimulation(world.map, world.roomData.spawn, world.floors, room), monster = new MonsterBody(world.map, world.monster!);
+    let player = new PlayerSimulation(world.map, world.roomData.spawn, world.floors, room), monster = new MonsterBody(world.map, world.monster!, world.floors);
     const cpu = new CpuAcoustics(config, world.materials), doors = new SoundDoors(world.doors, world.map, world.halo), glass = new GlassMechanisms(world.glass, world.map, world.halo);
     const backend = new CpuAcousticBackend(cpu, [...world.sensors(player.snapshot()), ...monster.ears(), ...glass.sensors, ...doors.sensors]);
     const ticks = new AcousticTicks(backend, 7), rattle = new Rattle(); let bell = freshHandBell(), hunts = 0, catches = 0;

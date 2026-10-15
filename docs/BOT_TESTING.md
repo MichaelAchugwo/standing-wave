@@ -71,3 +71,17 @@ The final browser suite reports **19 passed / one known Windows software WebGPU 
 The four final thirty-second frozen diagnostics also pass. Chapter 2's world challenge has 897 hunt ticks and 230 contact ticks; Chapter 3 has 1,677 and 1,190. None records a capture, player displacement, player-attribution ear pressure or receipt. Final report `artifacts/gameplay/bots-frozen-wall-final-20261014.json` has SHA-256 `9bd3551ae4657d67957a8611a898b1c416456ee83d030bf12470c58c1a1be51d`. The initial frozen report above belongs to the old Chapter 2 geometry and is not reused as evidence for the revision.
 
 No new clean milestone, full G2/G3 acceptance, phone/Colab execution, subjective audio or 60 fps result is claimed. The incomplete perception prerequisites, complete ambient/checkpoint coverage and remaining six chapters remain required.
+
+
+## October 15 — surface-source regression
+
+After applying the existing floor gains to monster footsteps, the unchanged 100-seed reckless corpus was rerun in fresh processes. Chapters 2 and 3 each catch 100/100 runs, with no escapes or timeouts. The four 30-second frozen entry/world challenges also finish without capture, player displacement, player-attributed ear pressure or a capture receipt. The world challenges still include 897 hunt / 230 contact ticks in Chapter 2 and 1,677 hunt / 1,190 contact ticks in Chapter 3. These contact cases continue to exercise the fairness rule rather than merely staying out of reach.
+
+Both reports pass source/HEAD guards and share source fingerprint ca9a7b34064cb39d543edaf1fc4640a5b9186c016971a558a0c206dc1b258608 on dirty base 34d89c3. The seed corpus hash remains 1267f6b9a4b8267a227a87fd822941755df21bc0979ab019ca1db3572c4e5dfa. Reckless execution took 739,401.9587 ms; frozen execution took 118,943.5901 ms. These are CPU test durations, not gameplay frame rates.
+
+| Ignored report | SHA-256 |
+| --- | --- |
+| artifacts/gameplay/monster-floors-reckless-100-20261015.json | 619c99fbfcc728526e72f621d37c0b888beba48f0acaedae9137eaedeef2189a |
+| artifacts/gameplay/monster-floors-frozen-20261015.json | 1304224323dcbc7220981612e67b196f91d59339dd842f233671f5d0943d4c70 |
+
+No bot steering, corpus, duration, source strength, hearing threshold or fairness rule was weakened. This revalidates the existing development corpus for the corrected footstep sources. It does not complete the outstanding perception prerequisites, all checkpoint/ambient cases, later chapters or universal frozen-player acceptance.

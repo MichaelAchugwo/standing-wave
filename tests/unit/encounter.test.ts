@@ -16,7 +16,7 @@ import { normalizeMovement } from '../../src/core/commands';
 async function fixture() {
   const world = encounterRoom(), config = { width: world.width, height: world.height, halo: world.halo, components: 3 as const, debug: false };
   const player = new PlayerSimulation(world.map, roomData.spawn, world.floors, { carriedStone: true, exit: roomData.exit });
-  const monster = new MonsterBody(world.map, definition.monster), cpu = new CpuAcoustics(config, world.materials);
+  const monster = new MonsterBody(world.map, definition.monster, world.floors), cpu = new CpuAcoustics(config, world.materials);
   const ticks = new AcousticTicks(new CpuAcousticBackend(cpu, [...roomSensors(player.snapshot()), ...monster.ears()]), 5);
   const level = { hash: await hashJson({ ...roomData, ...definition }), config, map: world.map, floors: world.floors, room: { carriedStone: true, exit: roomData.exit }, monster: definition.monster };
   return { world, player, monster, cpu, ticks, level };

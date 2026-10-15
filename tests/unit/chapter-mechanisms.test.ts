@@ -20,7 +20,7 @@ async function setup(checkpoint?: RoomCheckpoint) {
   const world = loadChapterDraft(7), config = { width: world.width, height: world.height, halo: world.halo, components: 3 as const, debug: false };
   const room = { handBell: true, carriedStone: false, exit: world.roomData.exit }, level = { ...world, monster: world.monster!, config, room, hash: await hashJson(data), sourceCells: world.ambient.cells };
   const fresh: RoomCheckpoint = { version: 6, levelHash: level.hash, acoustic: new CpuAcoustics(config, world.materials).snapshot(),
-    player: new PlayerSimulation(world.map, world.roomData.spawn, world.floors, room).snapshot(), monster: new MonsterBody(world.map, world.monster!).snapshot(),
+    player: new PlayerSimulation(world.map, world.roomData.spawn, world.floors, room).snapshot(), monster: new MonsterBody(world.map, world.monster!, world.floors).snapshot(),
     bell: freshHandBell(), glass: new GlassMechanisms(world.glass, world.map, world.halo).snapshot(), doors: new SoundDoors(world.doors, world.map, world.halo).snapshot(), rattleEnergy: 0 };
   let state = restoreRoomCheckpoint(checkpoint ?? fresh, level);
   const cpu = CpuAcoustics.restore(state.acoustic), backend = new CpuAcousticBackend(cpu, [...world.sensors(state.player.snapshot()), ...state.monster!.ears(), ...state.glass!.sensors, ...state.doors!.sensors]);

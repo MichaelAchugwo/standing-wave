@@ -19,7 +19,7 @@ function fixture(withMonster: boolean) {
   const definition = withMonster ? { home: { x: 2.25, y: 1.29, heading: Math.PI }, seed: 93 } : undefined;
   const level = { hash: 'a'.repeat(64), config, floors, map, room: { carriedStone: true }, ...(definition ? { monster: definition } : {}), glass: definitions };
   const player = new PlayerSimulation(map, { x: 12.5 * ACOUSTICS.cellSize, y: 16.5 * ACOUSTICS.cellSize }, floors, level.room);
-  const monster = definition ? new MonsterBody(map, definition) : undefined, glass = new GlassMechanisms(definitions, map, halo);
+  const monster = definition ? new MonsterBody(map, definition, floors) : undefined, glass = new GlassMechanisms(definitions, map, halo);
   const cpu = new CpuAcoustics(config, materials);
   const ears = (p: { x: number; y: number }) => [{ x: (p.x - 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, { x: (p.x + 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, { x: 15, y: 16 }];
   const sensors = [...ears(player.snapshot()), ...(monster?.ears() ?? []), ...glass.sensors];

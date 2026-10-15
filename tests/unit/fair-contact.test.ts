@@ -11,7 +11,7 @@ it('world sound can drive hunt/contact without capture, while identical player-o
   const c = loadChapter(3), spawn = { x: 6.3671875, y: 4.7265625 }, pulse = toneBurst(30, 0.12, 0.12);
   const worlds = [0, 2].map((component) => {
     const player = new PlayerSimulation(c.map, spawn, c.floors);
-    const monster = new MonsterBody(c.map, { ...c.monster!, seed: 3876525046 });
+    const monster = new MonsterBody(c.map, { ...c.monster!, seed: 3876525046 }, c.floors);
     const cpu = new CpuAcoustics({ width: c.width, height: c.height, halo: c.halo, components: 3, debug: false }, c.materials);
     const native = new CpuAcousticBackend(cpu, [...c.sensors(spawn), ...monster.ears()]);
     const backend: TickBackend = { get stepIndex() { return native.stepIndex; }, advance(steps, sensors) {

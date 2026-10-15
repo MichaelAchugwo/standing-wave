@@ -10,6 +10,7 @@ import { parseMaterialMap } from '../content/schema';
 import type { MaterialMap } from '../content/schema';
 import { arrayAt, booleanAt, integerAt, numberAt, objectAt } from '../core/validation';
 import { circleAxis, type CircleBody } from '../world/collision';
+import { copyFloors, FLOOR_GAIN } from '../world/floors';
 import { CLOAK, advanceCloak, freshCloak, restoreCloak, type CloakState } from './cloak';
 
 export type PlayerCommand = GameCommand;
@@ -17,7 +18,7 @@ export type PlayerCommand = GameCommand;
 // propagation and sample rate are unchanged; floors are separate from walls.
 export const PLAYER = Object.freeze({ radius: 0.18, walk: 1.8, sneak: 0.65, run: 3.4, stride: 0.6 });
 const pulses = { clap: toneBurst(30, 0.12, 0.12), foot: toneBurst(9, 0.18, 0.018), impact: toneBurst(18, 0.3, 0.12) };
-const floorGain = [1, 1, 2, 0.5, 0.65, 1.7, 1.2];
+
 interface Pulse { kind: keyof typeof pulses; cell: number; index: number; gain: number }
 export interface PlayerState {
   step: number; x: number; y: number; moveX: number; moveY: number;
@@ -44,8 +45,8 @@ export class PlayerSimulation {
   private pending = false;
   constructor(map: MaterialMap, spawn: { x: number; y: number }, floors: Uint8Array = new Uint8Array(map.width * map.height), private readonly room: PlayerRoom = {}) {
     this.map = parseMaterialMap(map);
-    if (map.cellSizeMeters !== ACOUSTICS.cellSize || floors.length !== map.width * map.height || floors.some((id) => id >= floorGain.length)) throw new Error('Invalid player floor/grid configuration.');
-    this.floors = floors.slice();
+    if (map.cellSizeMeters !== ACOUSTICS.cellSize) throw new Error('Invalid player floor/grid configuration.');
+    this.floors = copyFloors(floors, map.width * map.height);
     if (!Number.isFinite(spawn.x) || !Number.isFinite(spawn.y) || !this.fits(spawn.x, spawn.y)) throw new Error('Player spawn intersects blocked geometry.');
     this.state = { step: 0, x: spawn.x, y: spawn.y, moveX: 0, moveY: 0, sneak: false, run: false, hum: false, pitch: 0, phase: 0, humGain: 0, distance: 0, pulses: [], hiding: false, carrying: room.carriedStone ?? false, throwHeld: false, impacts: 0, completed: false, stone: null };
     this.room = structuredClone(room);
@@ -172,7 +173,7 @@ export class PlayerSimulation {
       }
       if (next.distance >= PLAYER.stride) {
         next.distance -= PLAYER.stride;
-        next.pulses.push({ kind: 'foot', cell, index: 0, gain: floorGain[this.floors[cell]!]! * (next.sneak ? 0.2 : next.run ? 2 : 1) });
+        next.pulses.push({ kind: 'foot', cell, index: 0, gain: FLOOR_GAIN[this.floors[cell]!]! * (next.sneak ? 0.2 : next.run ? 2 : 1) });
       }
       const sources: SourceIncrement[] = [];
       for (const pulse of next.pulses) {

@@ -57,7 +57,7 @@ describe('authored campaign opening', () => {
 
   it('the actual field carries a clap through the bars and elicits listening', async () => {
     const c = loadChapter(2), player = new PlayerSimulation(c.map, c.roomData.spawn, c.floors, { carriedStone: c.carriedStone, exit: c.roomData.exit });
-    const monster = new MonsterBody(c.map, c.monster!);
+    const monster = new MonsterBody(c.map, c.monster!, c.floors);
     const cpu = new CpuAcoustics({ width: c.width, height: c.height, halo: c.halo, components: 3, debug: false }, c.materials);
     const ticks = new AcousticTicks(new CpuAcousticBackend(cpu, [...c.sensors(player.snapshot()), ...monster.ears()]), 5);
     let listens = 0, earPeak = 0;

@@ -47,7 +47,7 @@ export async function advanceRoomTick(state: RoomActors, ticks: AcousticTicks, b
       placedMap = prepared.placement.map;
       // Prepare every fallible actor restore before committing GPU geometry.
       const nextPlayer = PlayerSimulation.restore({ ...p, pulses: [...p.pulses, { kind: 'impact', cell: prepared.placement.sourceCell, index: 0, gain: 1 }] }, placedMap, geometry.floors, geometry.room);
-      const nextMonster = m ? MonsterBody.restore(m, placedMap, geometry.monster!) : undefined;
+      const nextMonster = m ? MonsterBody.restore(m, placedMap, geometry.monster!, geometry.floors) : undefined;
       await backend.insertMaterials(Uint8Array.from(placedMap.materials));
       player = nextPlayer; monster = nextMonster;
     }
@@ -64,7 +64,7 @@ export async function advanceRoomTick(state: RoomActors, ticks: AcousticTicks, b
     // Rebuild geometry-owning actors together, preserving all motor, source,
     // listener and belief state. The new route service owns the opened map.
     player = PlayerSimulation.restore(player.snapshot(), map, geometry.floors, geometry.room);
-    monster = monster ? MonsterBody.restore(monster.snapshot(), map, geometry.monster!) : undefined;
+    monster = monster ? MonsterBody.restore(monster.snapshot(), map, geometry.monster!, geometry.floors) : undefined;
   }
   return { player, monster, glass, doors, bell, samples, caught: encounter?.caught ?? false, openings, doorOpenings, map };
 }

@@ -11,6 +11,7 @@ import { dataObject, parsePose, parseRouteReply, wrapAngle, type Pose, type Rout
 import type { MonsterMode } from '../monster/behavior';
 import { ListeningMonster } from './listening-monster';
 import { circleFits, circleAxis } from './collision';
+import { copyFloors, FLOOR_GAIN } from './floors';
 
 export const MONSTER_BODY = Object.freeze({ radius: 0.42, stride: 0.8, headSpeed: 3, selfNoiseTail: 210 });
 const voices = {
@@ -32,12 +33,14 @@ const copy = (state: BodyState): BodyState => ({ ...state, pose: { ...state.pose
  * from acoustic beliefs; no player position reaches it or its route service. */
 export class MonsterBody {
   private readonly map: MaterialMap;
+  private readonly floors: Uint8Array;
   private readonly routes: GridRoutes;
   private listener: ListeningMonster;
   private state: BodyState;
-  constructor(map: MaterialMap, definition: MonsterDefinition) {
+  constructor(map: MaterialMap, definition: MonsterDefinition, floors: Uint8Array) {
     this.map = parseMaterialMap(map); const home = parsePose(definition.home);
     if (map.cellSizeMeters !== ACOUSTICS.cellSize || !circleFits(this.map, home.x, home.y, MONSTER_BODY.radius)) throw new Error('Monster spawn intersects geometry.');
+    this.floors = copyFloors(floors, map.width * map.height);
     this.routes = new GridRoutes(this.map, MONSTER_BODY.radius);
     this.listener = new ListeningMonster(home, definition.seed, 3, 4);
     this.state = { step: 0, pose: home, velocity: { x: 0, y: 0 }, headTarget: home.heading, distance: 0, ownSoundUntil: 0, visibility: 0, mode: 'sleep', pulses: [], reply: null };
@@ -66,7 +69,10 @@ export class MonsterBody {
       const row: SourceIncrement[] = [];
       for (const pulse of next.pulses) {
         if (pulse.delay > 0) { pulse.delay--; continue; }
-        row.push({ cell: pulse.kind === 'foot' ? pulse.cell : cell, component: 1, value: voices[pulse.kind][pulse.index++]! });
+        // A planted foot keeps the strike surface for its complete pulse, even
+        // after movement or checkpoint restoration places the body elsewhere.
+        const gain = pulse.kind === 'foot' ? FLOOR_GAIN[this.floors[pulse.cell]!]! : 1;
+        row.push({ cell: pulse.kind === 'foot' ? pulse.cell : cell, component: 1, value: Math.fround(voices[pulse.kind][pulse.index++]! * gain) });
       }
       if (row.length) next.ownSoundUntil = next.step + MONSTER_BODY.selfNoiseTail;
       next.pulses = next.pulses.filter((pulse) => pulse.index < voices[pulse.kind].length);
@@ -89,11 +95,11 @@ export class MonsterBody {
     const contact = Math.hypot(player.x - this.state.pose.x, player.y - this.state.pose.y) <= PLAYER.radius + MONSTER_BODY.radius + 1e-9;
     return this.listener.canCapture(contact);
   }
-  static restore(value: unknown, map: MaterialMap, definition: MonsterDefinition): MonsterBody {
+  static restore(value: unknown, map: MaterialMap, definition: MonsterDefinition, floors: Uint8Array): MonsterBody {
     const snapshot = dataObject(value, 'body', ['version', 'state', 'listener']);
     if (snapshot.version !== 1) throw new Error('Unknown monster body checkpoint.');
     const s = dataObject(snapshot.state, 'body.state', ['step', 'pose', 'velocity', 'headTarget', 'distance', 'ownSoundUntil', 'visibility', 'mode', 'pulses', 'reply']);
-    const result = new MonsterBody(map, definition), listener = ListeningMonster.restore(snapshot.listener), brain = listener.snapshot().brain;
+    const result = new MonsterBody(map, definition, floors), listener = ListeningMonster.restore(snapshot.listener), brain = listener.snapshot().brain;
     const step = integerAt(s.step, 'body.step');
     if (step % 14 || brain.hearing.expected !== step + 1 || s.mode !== brain.mode || JSON.stringify(brain.home) !== JSON.stringify(parsePose(definition.home))
       || listener.leftSensor !== 3 || listener.rightSensor !== 4) throw new Error('Monster checkpoint clocks/identity disagree.');
