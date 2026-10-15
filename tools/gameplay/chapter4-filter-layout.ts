@@ -13,7 +13,9 @@ const arm = report.results.find((r: { arm: string }) => r.arm === 'route-deep');
 assert.ok(arm); assert.deepEqual(arm.content, chapter4Filter());
 assert.equal(arm.summary.completed, true); assert.equal(arm.summary.hunts, 0); assert.equal(arm.summary.catches, 0);
 const originalReplay = parseReplay(arm.replay); assertReplayMatchesLevel(originalReplay, arm.content.level.id, await hashJson(arm.content));
-const content = chapter4Filter(); content.level.id = 'chapter-4-filter-draft'; parseChapter(content);
+const content = chapter4Filter(); content.level.id = 'chapter-4-filter-draft';
+// Mid-level checkpoint just past the filter passage, below the listener room.
+content.level = { ...content.level, checkpoints: [...content.level.checkpoints, { id: 'passage-end', position: { x: 100, y: 40 } }] }; parseChapter(content);
 const replay = parseReplay({ ...originalReplay, levelId: content.level.id, levelHash: await hashJson(content) });
 await writeFile(contentPath, JSON.stringify(content), { flag: 'wx' }); await writeFile(replayPath, JSON.stringify(replay), { flag: 'wx' });
 console.log(JSON.stringify({ contentPath, replayPath, hash: replay.levelHash, commands: replay.commands.length }));

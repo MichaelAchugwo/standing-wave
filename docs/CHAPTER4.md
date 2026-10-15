@@ -29,7 +29,7 @@ No stationary arm hunts or captures. The first deep-route script failed to finis
 
 The independent saved-ear audit reproduces all 9,280 moving-pose hearing observations, self-sound eligibility, final hearing states and recorded outcome summaries across the initial and corrected reports. It validates content/replay binding but does not independently repropagate fields or replay pathfinding/collision. Two subsequent fresh production replays of the generated draft match exactly: completed, zero hunt entries/captures, 22,400 physical steps and 112,000 total sensor samples. Their complete-world final hash is `9adcd503d259663e79e8c352bcbf4a93e0b08f1e8e077ac7cec06b444c665f47`.
 
-Draft content hash: `1ce219efc2223faefd5c08990665c71acc3282de2485f80e598a65669478c943`. The original failed `chapter-4-draft.json` remains unchanged. The new content and bound solution are `chapter-4-filter-draft.json` and `chapter-4-filter-draft-solution.json`.
+Draft content hash: `1ce219efc2223faefd5c08990665c71acc3282de2485f80e598a65669478c943` before the October 15 mid-level checkpoint `passage-end` at cell (100, 40) was added; it is now `be8fcbf4d4d7c16012ef868e068da611c0343bdf26a8761a47d8120a2e647d60` with unchanged solution commands ([CHECKPOINTS.md](CHECKPOINTS.md)). The original failed `chapter-4-draft.json` remains unchanged. The new content and bound solution are `chapter-4-filter-draft.json` and `chapter-4-filter-draft-solution.json`.
 
 ## Verification record
 

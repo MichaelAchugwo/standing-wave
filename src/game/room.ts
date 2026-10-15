@@ -12,6 +12,7 @@ import { FieldAudio } from '../audio/output';
 import { listeningRoom, roomData as quietRoomData, roomSensors as quietEars } from './listening-room';
 import { Rattle } from './rattle';
 import { restoreRoomCheckpoint, type RoomCheckpoint } from './checkpoint';
+import { CheckpointProgress, ENTRY_CHECKPOINT, captureRoomCheckpoint, checkpointSites, roomCheckpointVersion, type ActiveCheckpoint } from './checkpoints';
 import { hashJson } from '../core/hash';
 import { parseReplay } from '../core/replay';
 import encounterData from '../content/encounter-room.json';
@@ -67,6 +68,20 @@ let doors = doorDefinitions.length ? new SoundDoors(doorDefinitions, map, halo) 
 let doorState = doors?.snapshot();
 let monster = monsterDefinition ? new MonsterBody(map, monsterDefinition, floors) : undefined;
 let caught = false, catches = 0, respawnTimer = 0;
+/** A capture's respawn survives pause/blur/hidden/orientation interruptions.
+ * Only a newer open (Start, Restart or this respawn itself) consumes it. */
+let respawnPending: { origin: ActiveCheckpoint<RoomCheckpoint> | undefined; dueAt: number } | undefined;
+const checkpointVersion = roomCheckpointVersion({ handBell: handBellEnabled, cloak: !!cloak, doors: doorDefinitions.length, glass: glassDefinitions.length, monster: !!monsterDefinition });
+const checkpoints = new CheckpointProgress<RoomCheckpoint>(chapter ? checkpointSites(chapter.level) : []);
+// The checkpoint the current run was restored from; replays start only at the entry.
+let runOrigin = ENTRY_CHECKPOINT, checkpointPending: string | undefined;
+let levelHashPromise: Promise<string> | undefined;
+/** Authored content is fixed for the document's lifetime; hash it once. */
+function levelHash() {
+  return levelHashPromise ??= hashJson(levelContent).catch((error: unknown) => { levelHashPromise = undefined; throw error; });
+}
+const checkpointLevel = (hash: string) => ({ hash, config: { width, height, components: 3 as const, halo }, map, floors, room: playerRoom, glass: glassDefinitions, doors: doorDefinitions,
+  sourceCells: world.ambient.cells, ...(monsterDefinition ? { monster: monsterDefinition } : {}) });
 if (machineEnabled) {
   document.querySelector('h1')!.textContent = strings.machineTitle;
   document.querySelector('.intro')!.textContent = strings.machineIntro;
@@ -160,24 +175,43 @@ function applyPreferences() {
 }
 applyPreferences();
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
-let throwPointer: { id: number; x: number; y: number } | undefined;
+let throwPointer: { id: number; x: number; y: number; dragged: boolean } | undefined;
+// Adapter-only aim state. Commands still carry an absolute world aim.
+let cursorAim = false, heading: { x: number; y: number } | undefined;
+const DEFAULT_THROW_REACH = 2.5;
+/** Without a fresh cursor or drag aim, aim along the last issued nonzero
+ * movement. Before any movement, the caller's existing default stays. */
+function headingAim(fallback: { x: number; y: number }) {
+  if (!heading) return fallback;
+  const p = player.snapshot();
+  return { x: p.x + heading.x * DEFAULT_THROW_REACH, y: p.y + heading.y * DEFAULT_THROW_REACH };
+}
+const keyboardAim = () => cursorAim ? aim : headingAim(aim);
+const buttonAim = () => { const p = player.snapshot(); return headingAim({ x: p.x + 2, y: p.y }); };
+const keyboardThrowHeld = () => [...keys].some((code) => actionForKey(bindings, code) === 'throw');
 const inputLog: { tick: number; sequence: number; command: PlayerCommand }[] = [];
 let replayOverflow = false;
 async function replay() {
+  // core/replay has no base-state field: a log recorded after a checkpoint
+  // respawn would replay from the entry and silently describe another run.
+  if (runOrigin !== ENTRY_CHECKPOINT) throw new Error(`This run resumed at checkpoint "${runOrigin}". Replays start at the level entry only; Restart to record a complete run.`);
   if (replayOverflow) throw new Error('Recording capacity exceeded; this run cannot be exported as complete.');
   const commands = structuredClone(inputLog), durationTicks = player.snapshot().step / 14;
-  return parseReplay({ version: 1, levelId: roomData.id, levelHash: await hashJson(levelContent), seed: 1, durationTicks, commands });
+  return parseReplay({ version: 1, levelId: roomData.id, levelHash: await levelHash(), seed: 1, durationTicks, commands });
 }
 const inputEvents: { type: string; trusted: boolean; pointerType?: string; action: string }[] = [];
 function record(event: Event, action: string) { inputEvents.push({ type: event.type, trusted: event.isTrusted, ...(event instanceof PointerEvent ? { pointerType: event.pointerType } : {}), action }); if (inputEvents.length > 64) inputEvents.shift(); }
 const pointers = new Map<number, string>(), keys = new Set<string>();
-let bindings = bindingPanel((next) => { bindings = next; }, () => { if (active) suspend(); else release(); });
+// Editing keys pauses play; it also holds a pending capture respawn until Resume.
+let bindings = bindingPanel((next) => { bindings = next; }, () => { if (active || respawnPending) suspend(); else release(); });
 function controls() {
   const held = new Set([...pointers.values(), ...[...keys].map((code) => actionForKey(bindings, code))]);
   // A touch stick, when engaged, owns direction and chooses a gait by how far
   // it is pushed; held Sneak/Run buttons and keys still apply on top of it.
   const stick = touchStick.reading();
   const move = stick.active ? normalizeMovement(stick.x, stick.y) : normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up')));
+  const length = Math.hypot(move.x, move.y);
+  if (length > 0) heading = { x: move.x / length, y: move.y / length };
   commands.push(move, { kind: 'run', held: held.has('run') || stick.gait === 'run' }, { kind: 'sneak', held: held.has('sneak') || stick.gait === 'sneak' },
     { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) button.setAttribute('aria-pressed', String(held.has(button.dataset.held!)));
@@ -205,6 +239,8 @@ function draw() {
   if (state.cloak?.fade) { context.save(); context.strokeStyle = '#80b99a'; context.lineWidth = 5; context.stroke(); context.restore(); }
   if (state.stone) { context.fillStyle = '#d9c6a0'; context.beginPath(); context.arc(state.stone.x / ACOUSTICS.cellSize * 10, state.stone.y / ACOUSTICS.cellSize * 10, 4, 0, 2 * Math.PI); context.fill(); }
   if (state.throwHeld || handBell?.held) {
+    // A held keyboard throw follows the player's heading until release.
+    if (!throwPointer && keyboardThrowHeld()) aim = keyboardAim();
     const anchor = handBell?.held ? handBellAim(state, aim) : undefined;
     const target = anchor ? { x: (anchor.x + 0.5) * ACOUSTICS.cellSize, y: (anchor.y + 0.5) * ACOUSTICS.cellSize } : aim;
     context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(target.x / ACOUSTICS.cellSize * 10, target.y / ACOUSTICS.cellSize * 10); context.stroke();
@@ -212,7 +248,8 @@ function draw() {
   context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10);
   // Each behaviour has its own posture, drawn only where sound lights the creature.
   if (monster) drawCreature(context, monster.snapshot(), 10 / ACOUSTICS.cellSize, MONSTER_BODY.radius);
-  document.querySelector('#inventory')!.textContent = caught ? 'Caught. A fresh start is close.' : state.completed ? 'You found the way out.' : `${state.carrying ? 'Stone carried' : state.stone?.remaining ? 'Stone in flight' : state.stone ? 'Stone on the ground' : 'Hands empty'}${state.hiding ? ' · Hidden in the moss or water' : ''}${state.cloak ? ' · ' + (!state.cloak.used ? strings.cloakReady : state.cloak.remaining || state.cloak.fade ? strings.cloakActive : strings.cloakSpent) : ''}`;
+  document.querySelector('#inventory')!.textContent = caught ? strings.caughtInventory : state.completed ? strings.exitFound : [state.carrying ? strings.stoneCarried : state.stone?.remaining ? strings.stoneInFlight : state.stone ? strings.stoneOnGround : strings.handsEmpty,
+    ...(state.hiding ? [strings.hiddenNote] : []), ...(state.cloak ? [!state.cloak.used ? strings.cloakReady : state.cloak.remaining || state.cloak.fade ? strings.cloakActive : strings.cloakSpent] : [])].join(' · ');
   if (handBell && !caught && !state.completed) document.querySelector('#inventory')!.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellCarried;
   const itemButton = document.querySelector<HTMLButtonElement>('#throw')!;
   if (handBell) { itemButton.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellPlace; itemButton.disabled = !!handBell.placed; }
@@ -225,8 +262,38 @@ function suspend() {
   lifecycleEpoch++;
   clearTimeout(respawnTimer);
   audio.pause();
-  active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = 'Resume'; status.textContent = failure ? 'The room stopped. Restart to try again.' : 'Paused. Held controls released.';
+  active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = strings.resumeButton;
+  status.textContent = failure ? strings.roomStopped : respawnPending ? strings.caughtHeld : strings.roomPaused;
+  // A held respawn always keeps a path forward: Resume completes it.
+  if (respawnPending && !failure && !opening) pause.disabled = false;
   captions.reset(); drawCaptions();
+}
+/** Complete a pending capture respawn once the page is visible again, keeping
+ * the remainder of the caught beat. A newer open supersedes this plan. */
+function armRespawn() {
+  clearTimeout(respawnTimer);
+  const plan = respawnPending;
+  if (!plan || opening || failure || document.visibilityState !== 'visible') return;
+  status.textContent = strings.caughtStatus; pause.disabled = true;
+  respawnTimer = window.setTimeout(() => { if (respawnPending === plan && !opening) void openRoom(plan.origin); }, Math.max(0, plan.dueAt - performance.now()));
+}
+/** Read-only capture at a committed tick boundary while this frame still owns
+ * the room: no tick runs, and an open awaits this frame before replacing it. */
+async function considerCheckpoint() {
+  const state = player.snapshot();
+  if (!checkpoints.zone(state)) { checkpointPending = undefined; return; }
+  const decision = checkpoints.decide({ player: state, tickInFlight: !!ticks?.inFlight || player.inFlight, creatureMode: monster?.snapshot().state.mode });
+  checkpointPending = decision.kind === 'pending' ? decision.site.id : undefined;
+  if (decision.kind !== 'activate' || !solver) return;
+  const { site } = decision, step = state.step, source = solver;
+  const actors = { player, monster, glass, doors, bell: handBell, rattleEnergy: rattle.energy };
+  try {
+    const hash = await levelHash(), acoustic = await source.snapshot();
+    const candidate = captureRoomCheckpoint(checkpointVersion, hash, acoustic, actors);
+    if (candidate.acoustic.step !== step || candidate.player.step !== step) throw new Error('Checkpoint capture crossed a tick boundary.');
+    restoreRoomCheckpoint(candidate, checkpointLevel(hash));
+    checkpoints.activate(site, step, candidate);
+  } catch (error) { checkpoints.fail(site, step, error); }
 }
 async function frame() {
   if (!active || inFlight || !ticks) return;
@@ -252,42 +319,54 @@ async function frame() {
     for (const value of samples.pressure) measuredPeak = Math.max(measuredPeak, Math.abs(value));
     samples.attribution?.pressure.forEach((value, i) => { measuredClassPeaks[i % 3] = Math.max(measuredClassPeaks[i % 3]!, Math.abs(value)); });
     draw();
-    if (caught && !opening) { catches++; suspend(); status.textContent = 'Caught. Starting again…'; pause.disabled = true; respawnTimer = window.setTimeout(() => { void openRoom(); }, 650); }
+    if (caught && !opening) {
+      // Respawn at the latest activated checkpoint, or the entry without one.
+      catches++; respawnPending = { origin: checkpoints.active, dueAt: performance.now() + 650 };
+      suspend(); armRespawn();
+    }
     else if (player.snapshot().completed && !opening) {
       saveProgress(true);
-      suspend(); status.textContent = chapterNumber === campaignChapters.at(-1) ? strings.openingEnd : 'You found the way out. Restart to explore again.'; pause.disabled = true;
+      suspend(); status.textContent = chapterNumber === campaignChapters.at(-1) ? strings.openingEnd : strings.exitFoundStatus; pause.disabled = true;
       if (chapterNumber !== undefined && campaignChapters.some((n) => n === chapterNumber + 1)) {
         nextHall.href = `./room.html?chapter=${chapterNumber + 1}&backend=${selected === 'WebGL2' ? 'webgl2' : 'webgpu'}`;
         nextHall.textContent = strings.nextChapter; nextHall.hidden = false;
       }
     }
+    else if (!opening && checkpoints.sites.length) await considerCheckpoint();
   } catch (error) { if (!opening) stopped(error); }
   finally { inFlight = false; if (active) scheduleTick(); }
 }
 function stopped(error: unknown) {
+  respawnPending = undefined; clearTimeout(respawnTimer);
   failure = String(error); failureAudio = audio.snapshot(); suspend(); pause.disabled = true; restart.disabled = !entryCheckpoint;
 }
-async function openRoom() {
+/** Start/Restart open the entry and clear checkpoint progress; a capture
+ * respawn opens its retained checkpoint (or the entry when none is active). */
+async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>) {
   if (opening) return;
   opening = true;
   const began = performance.now(), previousFrame = framePromise;
+  const previous = player.snapshot(), aimOffset = { x: aim.x - previous.x, y: aim.y - previous.y };
+  respawnPending = undefined;
   suspend(); const epoch = ++lifecycleEpoch;
   start.disabled = true; selector.disabled = true; pause.disabled = true; restart.disabled = true;
-  status.textContent = 'Preparing room…'; nextHall.hidden = true;
+  status.textContent = strings.roomPreparing; nextHall.hidden = true;
   try {
     // Keep activation inside the click handler. An outstanding old tick may
     // finish, but cannot feed audio or change the new run after this barrier.
-    const audioReady = audio.start(1);
+    const audioReady = audio.start((origin?.value.player.step ?? 0) + 1);
     await Promise.all([audioReady, previousFrame]);
     if (!buildInfo) {
       const manifest = await fetch('./build-info.json'); if (!manifest.ok) throw new Error('Build the prototype before starting.'); buildInfo = await manifest.json();
     }
-    const hash = await hashJson(levelContent), config = { width, height, components: 3 as const, halo };
-    const room = playerRoom;
-    entryCheckpoint ??= { version: handBellEnabled ? 6 : cloak ? 5 : doorDefinitions.length ? 4 : glassDefinitions.length ? 3 : monsterDefinition ? 2 : 1, ...(handBellEnabled ? { bell: freshHandBell() } : {}), ...(monsterDefinition ? { monster: new MonsterBody(map, monsterDefinition, floors).snapshot() } : {}),
-      ...(doorDefinitions.length ? { doors: new SoundDoors(doorDefinitions, map, halo).snapshot() } : {}),
-      ...(glassDefinitions.length ? { glass: new GlassMechanisms(glassDefinitions, map, halo).snapshot() } : {}), levelHash: hash, acoustic: new CpuAcoustics(config, materials).snapshot(), player: new PlayerSimulation(map, roomData.spawn, floors, room).snapshot(), rattleEnergy: 0 };
-    const restored = restoreRoomCheckpoint(entryCheckpoint, { hash, config, map, floors, room, glass: glassDefinitions, doors: doorDefinitions, sourceCells: world.ambient.cells, ...(monsterDefinition ? { monster: monsterDefinition } : {}) });
+    const hash = await levelHash(), config = { width, height, components: 3 as const, halo };
+    entryCheckpoint ??= captureRoomCheckpoint(checkpointVersion, hash, new CpuAcoustics(config, materials).snapshot(), { player: new PlayerSimulation(map, roomData.spawn, floors, playerRoom),
+      monster: monsterDefinition ? new MonsterBody(map, monsterDefinition, floors) : undefined, doors: doorDefinitions.length ? new SoundDoors(doorDefinitions, map, halo) : undefined,
+      glass: glassDefinitions.length ? new GlassMechanisms(glassDefinitions, map, halo) : undefined, bell: handBellEnabled ? freshHandBell() : undefined, rattleEnergy: 0 });
+    // A frame that finished during the barrier may have activated a checkpoint;
+    // a full restart from the entry discards it here, after that frame.
+    if (!origin) checkpoints.reset();
+    const restored = restoreRoomCheckpoint(origin?.value ?? entryCheckpoint, checkpointLevel(hash));
     solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
     // A fresh canvas also replaces lost graphics contexts and visual history.
     const fresh = field.cloneNode(false) as HTMLCanvasElement; field.replaceWith(fresh); field = fresh;
@@ -308,13 +387,14 @@ async function openRoom() {
     handBell = restored.bell;
     caught = false; rattle = restored.rattle; ticks = new AcousticTicks(new AmbientBackend(solver, world.ambient), sensors.length);
     failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
-    measuredClassPeaks.fill(0);
-    pitch.value = '0.35'; aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
+    measuredClassPeaks.fill(0); runOrigin = origin?.site.id ?? ENTRY_CHECKPOINT; checkpointPending = undefined;
+    // Keep the chosen pitch and the aim's offset from the player across runs.
+    const placed = player.snapshot(); aim = { x: placed.x + aimOffset.x, y: placed.y + aimOffset.y };
     release(); draw(); run++; restartMs = performance.now() - began;
     saveProgress(false);
     document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
     if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
-    active = true; pause.textContent = 'Pause'; status.textContent = 'Room running. Headphones recommended.';
+    active = true; pause.textContent = strings.pauseButton; status.textContent = strings.roomRunning;
     scheduleTick(true);
   } catch (error) {
     stopped(error); await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
@@ -324,6 +404,8 @@ async function openRoom() {
 start.addEventListener('click', (event) => { record(event, 'start'); void openRoom(); });
 restart.addEventListener('click', (event) => { record(event, 'restart'); void openRoom(); });
 pause.addEventListener('click', (event) => { record(event, 'pause');
+  // Resume after an interrupted caught beat completes that respawn now.
+  if (respawnPending) { const plan = respawnPending; if (!opening && document.visibilityState === 'visible') void openRoom(plan.origin); return; }
   if (active) suspend();
   else if (ticks && !failure && !inFlight && document.visibilityState === 'visible') {
     const epoch = ++lifecycleEpoch;
@@ -333,7 +415,7 @@ pause.addEventListener('click', (event) => { record(event, 'pause');
       // suspend that new session or replace its button/error state.
       if (epoch !== lifecycleEpoch) return;
       if (document.visibilityState !== 'visible') { suspend(); return; }
-      ticks!.resume(); release(); active = true; pause.textContent = 'Pause'; status.textContent = 'Room running. Headphones recommended.'; scheduleTick(true);
+      ticks!.resume(); release(); active = true; pause.textContent = strings.pauseButton; status.textContent = strings.roomRunning; scheduleTick(true);
     }).catch((error: unknown) => { if (epoch === lifecycleEpoch) stopped(error); }).finally(() => { if (epoch === lifecycleEpoch && !opening) pause.disabled = false; });
   }
 });
@@ -377,18 +459,22 @@ pressAction('#interact', 'interact');
 const throwButton = document.querySelector<HTMLButtonElement>('#throw')!;
 throwButton.addEventListener('pointerdown', (event) => {
   if (!active) return; event.preventDefault(); record(event, 'throw-hold');
-  throwPointer = { id: event.pointerId, x: event.clientX, y: event.clientY }; throwButton.setPointerCapture(event.pointerId);
-  aim = { x: player.snapshot().x + 2, y: player.snapshot().y }; commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } });
+  throwPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragged: false }; throwButton.setPointerCapture(event.pointerId);
+  aim = buttonAim(); commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } });
 });
 throwButton.addEventListener('pointermove', (event) => {
   if (throwPointer?.id !== event.pointerId) return;
   const dx = event.clientX - throwPointer.x, dy = event.clientY - throwPointer.y;
-  if (Math.hypot(dx, dy) > 6) aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 };
+  if (Math.hypot(dx, dy) > 6) { throwPointer.dragged = true; aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 }; }
 });
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) throwButton.addEventListener(name, (event) => {
   if (throwPointer?.id !== (event as PointerEvent).pointerId) return;
-  throwPointer = undefined; record(event, name === 'pointerup' ? 'throw-release' : 'throw-cancel');
-  commands.push(name === 'pointerup' && active ? { kind: 'throw', phase: 'release', aim: { ...aim } } : { kind: 'throw', phase: 'cancel' });
+  const { dragged } = throwPointer; throwPointer = undefined; record(event, name === 'pointerup' ? 'throw-release' : 'throw-cancel');
+  if (name === 'pointerup' && active) {
+    // A tap without a drag throws along the heading from the release position.
+    if (!dragged) aim = buttonAim();
+    commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); cursorAim = false;
+  } else commands.push({ kind: 'throw', phase: 'cancel' });
 });
 document.querySelector('#lab-toggle')!.addEventListener('click', () => { document.querySelector<HTMLPreElement>('#diagnostics')!.hidden = !document.querySelector<HTMLPreElement>('#diagnostics')!.hidden; });
 for (const control of [brightness, softer, alternate, volume, localFeedback, captionToggle]) control.addEventListener('input', () => {
@@ -402,7 +488,7 @@ stage.style.aspectRatio = `${width} / ${height}`;
 stage.style.setProperty('--room-aspect', String(width / height));
 stage.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
-  const rect = stage.getBoundingClientRect(); aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
+  const rect = stage.getBoundingClientRect(); cursorAim = true; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
 });
 stage.addEventListener('contextmenu', (event) => event.preventDefault());
 // Touch movement: a floating stick anywhere on the play area, plus a fixed pad
@@ -429,13 +515,24 @@ window.addEventListener('keydown', (event) => {
   if (action === 'interact' || action === 'clap') { commands.push({ kind: action }); return; }
   const alreadyThrowing = [...keys].some((code) => actionForKey(bindings, code) === 'throw');
   keys.add(event.code);
-  if (action === 'throw' && !alreadyThrowing) commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } });
+  if (action === 'throw' && !alreadyThrowing) { aim = keyboardAim(); commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } }); }
   controls();
 });
-window.addEventListener('keyup', (event) => { if (keys.delete(event.code)) { event.preventDefault(); if (actionForKey(bindings, event.code) === 'throw' && active && ![...keys].some((code) => actionForKey(bindings, code) === 'throw')) commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); controls(); } });
+window.addEventListener('keyup', (event) => {
+  if (!keys.delete(event.code)) return;
+  event.preventDefault();
+  if (actionForKey(bindings, event.code) === 'throw' && active && !keyboardThrowHeld()) { aim = keyboardAim(); commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); cursorAim = false; }
+  controls();
+});
+// Leaving pauses play and holds a pending capture respawn; returning to a
+// visible, focused page completes that respawn. Ordinary pauses stay explicit.
 window.addEventListener('blur', suspend);
-screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); });
+window.addEventListener('focus', armRespawn);
+screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); armRespawn(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') suspend(); else armRespawn(); });
 window.addEventListener('pagehide', () => { suspend(); });
-Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, bell: handBell ? structuredClone(handBell) : undefined, doors: doorState ? structuredClone(doorState) : undefined, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: nearbyNeedle().value, active, inFlight, opening, run, restartMs, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
+window.addEventListener('pageshow', armRespawn);
+Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, bell: handBell ? structuredClone(handBell) : undefined, doors: doorState ? structuredClone(doorState) : undefined, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), audio: audio.snapshot(), needle: nearbyNeedle().value, active, inFlight, opening, run, restartMs,
+  checkpoint: checkpoints.active ? { id: checkpoints.active.site.id, step: checkpoints.active.step, x: checkpoints.active.value.player.x, y: checkpoints.active.value.player.y } : null,
+  checkpointPending: checkpointPending ?? null, checkpointFailures: checkpoints.failures.map((entry) => ({ ...entry })), runOrigin, respawnPending: !!respawnPending, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();
