@@ -112,3 +112,6 @@ Every allocation has confirmed cleanup, and the latest-100 audit finds 47 matchi
 
 
 October 15 fine-control follow-up: the room workload now has fourteen checks, adding a genuine second-finger fine-pitch press while Hum remains held and exact reversal. Both real phones pass on the updated build; [evidence and scope](AUDIO_GAMEPLAY.md#october-15--fine-touch-tuning). The iOS click lookup respects accessible names. The W3C helper can release the fine-tuning finger while retaining Hum; no DOM value assignment or synthetic input is used.
+
+
+The subsequent connection-confirmation run on clean commit e7b725a repeats all fourteen Listening Room checks successfully on each phone. Its final inventory finds 52 matching jobs and zero active; [audio and evidence details](AUDIO_GAMEPLAY.md#october-15--connection-confirmation-on-the-committed-build) preserve Android underruns and the limited acceptance scope.

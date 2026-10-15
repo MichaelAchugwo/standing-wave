@@ -131,3 +131,19 @@ Both passing reports match source fingerprint `78e979a0203cdeabba0b3866b4d9b5bac
 | `artifacts/room/android-fine-pointer-20261015.json` | `fd261813db201f9a155db088183cfe133d379b36da36088d41b82283929ad818` |
 | `artifacts/room/iphone-fine-pointer-20261015.json` | `b93d55eb45cc3564da5b360200282d4e72923e1a64e38f41cd2e0bc3185ce111` |
 | `artifacts/sauce/fine-pitch-final-audit-20261015.json` | `604fb61b612d06403b7a80c036dc1df3440f3e2393e93de82115a13df5a245c0` |
+
+
+## October 15 — connection confirmation on the committed build
+
+After the user's connection confirmation, authenticated inventory succeeded and the clean committed runtime e7b725af3845a3be39b8aa0be9eb0aa7145b06f1 was rebuilt. Galaxy S23 FE / Android 16 / Chrome and iPhone 15 / iOS 26.7 / Safari each passed all fourteen existing Listening Room checks. Both reports match source fingerprint ae619058643f7cfaa77c12a5c389ed24f7ffb2beada070ff9fa8ae10a92413d0 and room asset fingerprint 4e5d2b494ab534d42e35e5ae49e781ceafe962bf0cbe2694da747c5d99fe8ae0. Game and harness code were unchanged.
+
+Coverage includes trusted concurrent movement/hum, pitch dragging and fine adjustment while humming, stone pickup/throw, hide/unhide, field response, gesture-started digital audio, coherent pause/resume, orientation and ordinary room completion. All thirteen primary controls fit both orientations: Android 384×699 / 755×298; iPhone 393×695 / 734×393. All four captures were inspected; primary controls remain visible and legible, with prototype art unchanged.
+
+Android recorded 10 audio underruns at the first clap checkpoint and 3 in its final output stream. iPhone recorded 0 at both checkpoints. Both produced nonzero 48 kHz output without a reported output failure. Counters restart with output streams around pause/resume, so these are not cumulative totals. No subjective listening, latency, sustained zero-underrun, campaign/gallery, offline, lock/background or 60 fps acceptance follows. Earlier performance failures remain unchanged.
+
+| Report under artifacts/room | SHA-256 |
+| --- | --- |
+| android-connection-confirmed-20261015.json | c12c8881d9eb92bbc37f1f142d35aeea2ed601c0ee04e40d60fae8abe5a1fc43 |
+| iphone-connection-confirmed-20261015.json | b5d634fada2999f288f917b116cfb55b0a232899322fd6032e7d900c93d7d1ac |
+
+Both sessions confirm cleanup. The final latest-100 inventory finds 52 matching jobs and zero active. Reports, captures, build identity and runner hashes are bound by ignored artifacts/connection-confirmed-evidence-20261015.json. Earlier failed-run evidence remains preserved. Only the room build and these physical-device checks were repeated; no unit or full release suite was rerun for this documentation-only update.
