@@ -36,13 +36,14 @@ for (const phone of [false, true]) test.describe(phone ? 'touch echo chapel' : '
     await expect.poll(async () => (await state(page)).player.step, { intervals: [10] }).toBeGreaterThanOrEqual(firstClap + 60 * 14);
     await activate('#clap');
     await expect.poll(async () => (await state(page)).player.step, { intervals: [10] }).toBeGreaterThanOrEqual(firstClap + 120 * 14);
-    await walk('left', (p) => p.x <= 46.5 * cell);
+    // West gap at x 58-66, moss aisle, then the choir corridor at x 64-77 (cells).
+    await walk('left', (p) => p.x <= 62.5 * cell);
     await walk('up', (p) => p.y <= 92.5 * cell);
     const aisle = await state(page);
     // The guard has left its post near the gate before the crossing begins.
     expect(Math.hypot(aisle.monster.state.pose.x - initial.monster.state.pose.x, aisle.monster.state.pose.y - initial.monster.state.pose.y)).toBeGreaterThan(0.5);
     await page.screenshot({ path: `docs/shots/chapter5-chapel-aisle-${phone ? 'touch' : 'desktop'}-20261015.png`, fullPage: true });
-    await walk('right', (p) => p.x >= 128.5 * cell);
+    await walk('right', (p) => p.x >= 70.5 * cell);
     await walk('up', (p) => p.y <= 46.5 * cell);
     await activate('#interact'); await expect.poll(async () => (await state(page)).player.completed).toBe(true);
     await expect.poll(async () => (await state(page)).inFlight).toBe(false);

@@ -73,6 +73,7 @@ export const strings = {
   chapter4Title: '4 · The folded passage — draft',
   chapter4Intro: 'The stone folds back on itself. Something sleeps beyond the last bend.',
   chapter4Note: 'A line worn into the lintel: When the small bells fell silent, we sang the old path home.',
+  moveStickLabel: 'Move: drag. A light push is quiet; drag past the ring to run.',
   chapter5Title: '5 · The echo hall — draft',
   chapter5Intro: 'The high walls answer long after your hands fall still.',
   chapter5Note: 'Beneath a faded choir: We heard them walking where no one stood.',

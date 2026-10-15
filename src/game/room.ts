@@ -35,6 +35,7 @@ import { startOffline } from '../platform/offline';
 import { freshHandBell, handBellAim, type HandBellState } from './hand-bell';
 import { handBellRoomData } from './hand-bell-room';
 import { SoundCaptions, captionText } from './sound-captions';
+import { TouchStick } from './touch-stick';
 
 startOffline(document.getElementById('offline-note')!);
 
@@ -172,11 +173,15 @@ const pointers = new Map<number, string>(), keys = new Set<string>();
 let bindings = bindingPanel((next) => { bindings = next; }, () => { if (active) suspend(); else release(); });
 function controls() {
   const held = new Set([...pointers.values(), ...[...keys].map((code) => actionForKey(bindings, code))]);
-  commands.push(normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up'))),
-    { kind: 'run', held: held.has('run') }, { kind: 'sneak', held: held.has('sneak') }, { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
+  // A touch stick, when engaged, owns direction and chooses a gait by how far
+  // it is pushed; held Sneak/Run buttons and keys still apply on top of it.
+  const stick = touchStick.reading();
+  const move = stick.active ? normalizeMovement(stick.x, stick.y) : normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up')));
+  commands.push(move, { kind: 'run', held: held.has('run') || stick.gait === 'run' }, { kind: 'sneak', held: held.has('sneak') || stick.gait === 'sneak' },
+    { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) button.setAttribute('aria-pressed', String(held.has(button.dataset.held!)));
 }
-function release() { pointers.clear(); keys.clear(); throwPointer = undefined; commands = [{ kind: 'throw', phase: 'cancel' }]; controls(); }
+function release() { pointers.clear(); keys.clear(); throwPointer = undefined; touchStick.reset(); commands = [{ kind: 'throw', phase: 'cancel' }]; controls(); }
 function nearbyNeedle(state = player.snapshot()) {
   const x = state.x / ACOUSTICS.cellSize, y = state.y / ACOUSTICS.cellSize;
   let distance = Math.hypot(x - roomData.rattle.x, y - roomData.rattle.y), value = rattle.needle;
@@ -343,7 +348,23 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')
   button.addEventListener('pointerdown', (event) => { if (!active) return; record(event, button.dataset.held!); event.preventDefault(); button.setPointerCapture(event.pointerId); pointers.set(event.pointerId, button.dataset.held!); controls(); });
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, (event) => { if (pointers.delete((event as PointerEvent).pointerId)) { record(event, button.dataset.held!); controls(); } });
 }
-document.querySelector('#clap')!.addEventListener('click', (event) => { record(event, 'clap'); if (active) commands.push({ kind: 'clap' }); });
+// Touch and pen act on press: a secondary finger (clapping while another finger
+// steers) never synthesizes a click. Mouse and keyboard keep the click, and a
+// press-generated click is not counted twice.
+function pressAction(selector: string, kind: 'clap' | 'interact') {
+  const button = document.querySelector<HTMLButtonElement>(selector)!;
+  let pressedAt = -Infinity;
+  button.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' || !active) return;
+    event.preventDefault(); pressedAt = event.timeStamp; record(event, kind); commands.push({ kind });
+  });
+  button.addEventListener('click', (event) => {
+    const pointerType = (event as PointerEvent).pointerType;
+    if (pointerType === 'touch' || pointerType === 'pen' || (event.detail > 0 && event.timeStamp - pressedAt < 800)) return;
+    record(event, kind); if (active) commands.push({ kind });
+  });
+}
+pressAction('#clap', 'clap');
 pitch.addEventListener('input', (event) => { record(event, 'pitch'); controls(); });
 for (const [id, delta, label] of [['pitch-deeper', -0.001, strings.pitchDeeper], ['pitch-sharper', 0.001, strings.pitchSharper]] as const) {
   const button = document.getElementById(id)!;
@@ -358,7 +379,7 @@ for (const [id, delta, label] of [['pitch-deeper', -0.001, strings.pitchDeeper],
   button.addEventListener('pointerdown', (event) => { event.preventDefault(); adjust(event); });
   button.addEventListener('click', (event) => { if (event.detail === 0) adjust(event); });
 }
-document.querySelector('#interact')!.addEventListener('click', (event) => { record(event, 'interact'); if (active) commands.push({ kind: 'interact' }); });
+pressAction('#interact', 'interact');
 const throwButton = document.querySelector<HTMLButtonElement>('#throw')!;
 throwButton.addEventListener('pointerdown', (event) => {
   if (!active) return; event.preventDefault(); record(event, 'throw-hold');
@@ -390,6 +411,9 @@ stage.addEventListener('pointermove', (event) => {
   const rect = stage.getBoundingClientRect(); aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
 });
 stage.addEventListener('contextmenu', (event) => event.preventDefault());
+// Touch movement: a floating stick anywhere on the play area, plus a fixed pad
+// where the page provides a [data-move-stick] host. Mouse input keeps its roles.
+const touchStick = new TouchStick(stage, (_reading, event) => { if (event) record(event, 'move-stick'); if (active) controls(); }, document.querySelector<HTMLElement>('[data-move-stick]'), () => active);
 stage.addEventListener('pointerdown', (event) => {
   if (!active || event.pointerType !== 'mouse') return;
   if (event.button === 0) { record(event, 'clap'); commands.push({ kind: 'clap' }); }

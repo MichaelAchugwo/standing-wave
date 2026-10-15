@@ -1,5 +1,60 @@
 # Chapter five: echo encounter development
 
+## The guarded chapel (current draft, branch `codex/gameplay-dynamics`)
+
+October 15, 2026, later. `room.html?draft=5` now loads a rebuilt **chapel**. It is still a development draft: isolated from Continue and campaign progression, with prototype art and no real-phone run yet. It uses [creature behaviour v3](CREATURE_DYNAMICS.md).
+
+### Why the empty hall was replaced
+
+The previous draft was a sealed 14.7 × 12.2 m stone box. Stone is rigid and lossless and air has no loss, so the first clap's sound never decayed. The creature's adaptive background estimate rose to that level within about 0.7 s, after which it could hear nothing at all.
+
+- **Danger failed.** The shortest route never came within 3.6 m of the creature, and alert could not pass 1. The reckless corpus at `bd0d1d0` escaped **13 of 13** completed trials (all at about 197 ticks, zero hunt). It was stopped once 11 escapes had mathematically ruled out 90/100: `artifacts/gameplay/ch5-baseline-reckless-100-20261015.json` (status `running`, 13 trials in the `.jsonl`).
+- **Frozen controls passed.** Four frozen controls were never caught (`ch5-baseline-frozen-2-20261015.json`), but the world challenge never produced a hunt, so it did not exercise danger.
+- **The documented "two-clap echo" was a mirror.** Only the first clap was heard, and its front/back mirror sent the creature the wrong way.
+
+### What the player meets
+
+Cell coordinates, 0.078125 m per cell. The 256 × 224 field, 32-cell halo, stone perimeter and creature seed are unchanged. Layout code: `tools/gameplay/chapel-fixture.ts` and `chapel-plans.ts` (plan `chapel`).
+
+- **Narthex (safe introduction).** The player starts on a moss floor at (108, 166), behind a stone screen at y 150–155. The screen has two gaps, at x 58–66 and x 104–112. Each gap is 0.70 m wide: wide enough for the player (0.36 m) but not the creature (0.84 m). A unit test proves the creature cannot reach the narthex.
+- **Nave.** A stone hall, y 89–149, with a moss floor along the west aisle (x 34–66) and moss banks along its north face, so the hall's ringing decays and repeated sounds are heard again.
+- **Choir corridor.** The creature sleeps inside a 1.09 m corridor (x 64–77, y 34–85); two bodies need 1.20 m. The exit is at its far end (70, 44). While it is home, no route reaches the exit (unit test).
+- **The lesson.** A sound made at the east gap leaks into the nave. The creature's belief lands in the nave toward that gap, so it leaves its corridor to look. The player slips through the west gap, up the quiet moss aisle and into the empty corridor.
+
+The carried stone from chapter 3 is available as an alternative lure. The scripted throw tested so far, landing at (108, 124), did not draw the creature far enough.
+
+### Ordinary solution
+
+`src/content/chapters/chapter-5-echo-draft-solution.json`: two claps at the east gap (ticks 0 and 60), a walk from tick 120, then the exit at tick 556. 557 ticks, no hunt, no capture. Two fresh CPU processes reproduce final hash `9d1242c584b019701337bc6d6cc91270c0942141df9b3bf70088c35c1b767f12`. Level hash: `39c45909…`. The solution was exported by `tools/gameplay/chapel-layout.ts` from probe `artifacts/gameplay/chapel/chapel-final-1.json`. The exporter refuses a report unless its lure route completes without a hunt and every probed reckless arm is caught.
+
+### Measured contrasts
+
+Each probe arm is a full CPU world: production player, moving creature, all fields and all three classes (`tools/gameplay/chapel-probe.ts`). The geometry is identical across arms (plan `c4`, equal to `chapel` apart from the carried stone).
+
+| Arm | Outcome | Notes |
+| --- | --- | --- |
+| Claps at the east gap, then walk (solution) | Exit at tick 556, no hunt | Closest gap 0.48 m: a tense pass while the creature searches |
+| Same walk, no claps | **Blocked** (no hunt) | Walking footsteps wake it too late; it returns to its post |
+| Same route sneaked, no claps | Exit at tick 1,325, no hunt | Sneak steps at the west gap are mislocalized beyond the narthex wall, so it leaves to look: an emergent lure |
+| Moss perimeter control with claps | Exit at tick 556, no hunt | The crossing works through the gaps, not because of stone echoes. Stone does mask the second clap (alert 1 vs 2) and changes how close it comes (0.48 vs 1.42 m) |
+| Scripted stone throw instead of claps | Blocked (no hunt) | The impact is placed beside the corridor mouth; the creature returns into the player's path and they press against each other (no time limit in return mode) |
+| Reckless, seeds 0–4 | **Caught 5/5** (ticks 149–805) | Running through the corridor meets the creature's body |
+
+Earlier candidates and their failures are retained under `artifacts/gameplay/chapel/`:
+- `screen`: reckless escaped, alert 1.
+- `c1`/`c2` (thin choir gate): one reckless escape (`chapel-2.json`, seed 3, exit at tick 180 after slipping past a hunting creature in open floor).
+- `c3` (corridor far from the west gap): the clap route was blocked when the creature returned in time.
+
+### Danger and fairness corpora
+
+Run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-run.ts --draft=5`). Results are recorded in the handoff once complete; see [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
+
+### Still open
+
+The chapel has prototype art (no apse, pews or banners), no checkpoint and no human playtest. It has had no real-phone run, and its GPU parity has not been rerun at this layout. `tools/acoustic-lab/chapter5.ts` now restores at ticks 30/150/300/450 and compares v3 decisions. The stone lure needs a placement that genuinely draws the creature away. Whether moss-versus-stone should matter more to the lesson is a design question for the owner. The measurement says the gaps carry the lure in both materials.
+
+## Earlier development (historical)
+
 October 15, 2026. A large echo-hall development draft is now available at `room.html?draft=5`, separate from campaign progression and Continue. Two ordinary claps send the creature east in the stone hall while a matched moss perimeter brings it west into the crossing. This is the first useful full-world escape contrast. The draft does not complete the chapel: architecture, teaching/pacing, danger/fairness and physical-phone acceptance remain open. The [qualified direction fixture](ECHO_LAYOUTS.md) is a separate scripted A2 measurement.
 
 The baseline below uses the original 0.4-second listening policy. The subsequent [stable head-angle change](MONSTER_LISTENING.md) improves ordinary two-clap direction estimates and retains separate fresh physical/regression evidence. It does not retroactively change these recorded failures or complete the chapel.

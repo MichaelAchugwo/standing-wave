@@ -155,6 +155,43 @@ export async function checkRoom(command, execute, evidence, platform, capture) {
   if (!evidence.finePitchObservations.some((s) => s.player.hum && s.player.pitch === finer && s.inputEvents.some((e) => e.action === 'pitch' && ['click', 'pointerdown'].includes(e.type) && e.trusted))) throw new Error('Fine adjustment while holding Hum was not observed.');
   await click('#pitch-deeper'); await wait((s) => s.player.pitch === beforeFine, 'fine pitch reversal');
   evidence.checks.push({ name: 'fine-pitch-while-humming', passed: true });
+  // Touch stick: one native finger drags on the play area. A fuller push walks
+  // left, then right; a light push sneaks; lifting stops. Net travel stays small
+  // so the later exit check is unaffected.
+  await execute(() => { document.querySelector('#stage').scrollIntoView({ block: 'center' }); });
+  let stagePoint = await execute(() => { const r = document.querySelector('#stage').getBoundingClientRect(); return { x: Math.round(r.x + r.width * 0.4), y: Math.round(r.y + r.height * 0.5) }; });
+  const stickContext = platform === 'iOS' ? await command('GET', '/context') : undefined;
+  if (stickContext) {
+    await command('POST', '/context', { name: 'NATIVE_APP' });
+    try {
+      const element = await command('POST', '/element', { using: 'accessibility id', value: 'The room' });
+      const id = element['element-6066-11e4-a52e-4f735466cecf'] ?? element.ELEMENT;
+      if (!id) throw new Error('Native play area unavailable.');
+      const rect = await command('GET', `/element/${encodeURIComponent(id)}/rect`);
+      stagePoint = { x: Math.round(rect.x + rect.width * 0.4), y: Math.round(rect.y + rect.height * 0.5) };
+    } finally { await command('POST', '/context', { name: stickContext }); }
+  }
+  evidence.stickPoint = stagePoint;
+  await execute(() => { window.__roomStick = []; window.__roomStickTimer = window.setInterval(() => { if (window.__roomStick.length < 120) window.__roomStick.push(window.roomPrototype.snapshot()); }, 50); });
+  try {
+    if (stickContext) await command('POST', '/context', { name: 'NATIVE_APP' });
+    const at = (dx) => ({ type: 'pointerMove', duration: 150, origin: 'viewport', x: stagePoint.x + dx, y: stagePoint.y });
+    await command('POST', '/actions', { actions: [{ type: 'pointer', id: 'room-stick', parameters: { pointerType: 'touch' }, actions: [
+      { type: 'pointerMove', duration: 0, origin: 'viewport', ...stagePoint }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 100 },
+      at(-45), { type: 'pause', duration: 900 }, at(45), { type: 'pause', duration: 900 }, at(20), { type: 'pause', duration: 700 }, { type: 'pointerUp', button: 0 },
+    ] }] });
+  } finally {
+    try { await command('DELETE', '/actions'); }
+    finally { if (stickContext) await command('POST', '/context', { name: stickContext }); await execute(() => window.clearInterval(window.__roomStickTimer)); }
+  }
+  const stick = await execute(() => window.__roomStick); evidence.stickObservations = stick;
+  const walkedLeft = stick.some((s) => s.player.moveX === -1 && !s.player.sneak && !s.player.run);
+  const walkedRight = stick.some((s) => s.player.moveX === 1 && !s.player.sneak && !s.player.run);
+  const sneaked = stick.some((s) => s.player.moveX === 1 && s.player.sneak);
+  const trustedStick = stick.some((s) => s.inputEvents.some((e) => e.action === 'move-stick' && e.trusted && e.pointerType === 'touch'));
+  if (!walkedLeft || !walkedRight || !sneaked || !trustedStick) throw new Error(`Touch stick gaits were not observed (left ${walkedLeft}, right ${walkedRight}, sneak ${sneaked}, trusted ${trustedStick}).`);
+  await wait((s) => s.player.moveX === 0 && s.player.moveY === 0 && !s.player.sneak, 'stick release');
+  evidence.checks.push({ name: 'touch-stick-gaits-and-release', passed: true });
   await click('#pause'); const paused = await wait((s) => !s.active && !s.inFlight, 'pause');
   await sleep(500); if ((await snapshot()).player.step !== paused.player.step) throw new Error('Player advanced while paused.');
   evidence.checks.push({ name: 'coherent-pause', passed: true });
@@ -184,7 +221,8 @@ export async function checkRoom(command, execute, evidence, platform, capture) {
   await click('#interact'); await wait((s) => s.player.completed && !s.active && !s.inFlight, 'ordinary exit');
   evidence.checks.push({ name: 'touch-room-completion', passed: true });
   const final = await snapshot();
-  evidence.trustedClicks = ['start', 'clap', 'pause'].every((action) => final.inputEvents.some((event) => event.type === 'click' && event.trusted && event.action === action));
+  // Touch presses on Clap act on pointerdown; mouse-like provider clicks remain clicks.
+  evidence.trustedClicks = ['start', 'clap', 'pause'].every((action) => final.inputEvents.some((event) => (event.type === 'click' || (action === 'clap' && event.type === 'pointerdown')) && event.trusted && event.action === action));
   if (!evidence.trustedClicks) throw new Error('Provider did not deliver trusted start/clap/pause clicks.');
   evidence.passed = true;
   evidence.scope = 'Small Listening Room input/physics, AudioWorklet digital output and ordinary exit. No subjective device listening, lock/background, campaign or full-size performance acceptance.';

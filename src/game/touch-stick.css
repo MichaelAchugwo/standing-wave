@@ -1,0 +1,33 @@
+/* Touch movement stick. Presentation tokens fall back to the room's palette;
+   the UI redesign may override them (see docs/GAMEPLAY_HANDOFF.md). */
+.move-stick, .move-pad {
+  --stick-ring: var(--sw-stick-ring, rgba(160, 214, 214, 0.55));
+  --stick-quiet: var(--sw-stick-quiet, rgba(128, 185, 154, 0.35));
+  --stick-knob: var(--sw-stick-knob, rgba(226, 244, 240, 0.9));
+  --stick-run: var(--sw-stick-run, rgba(240, 150, 90, 0.95));
+}
+.move-stick {
+  --stick-radius: 56px;
+  position: absolute; z-index: 3; width: calc(var(--stick-radius) * 2); height: calc(var(--stick-radius) * 2);
+  transform: translate(-50%, -50%); border: 2px solid var(--stick-ring); border-radius: 50%;
+  pointer-events: none; background: rgba(4, 14, 18, 0.25);
+}
+.move-stick[hidden] { display: none; }
+.move-stick-quiet {
+  position: absolute; left: 50%; top: 50%; width: 124%; height: 124%; transform: translate(-50%, -50%) scale(0.5);
+  border-radius: 50%; border: 1px dashed var(--stick-quiet); pointer-events: none;
+}
+.move-stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--stick-knob); opacity: 0.85; pointer-events: none; transition: background-color 80ms linear;
+}
+[data-gait='sneak'] > .move-stick-knob { background: var(--stick-quiet); opacity: 1; }
+[data-gait='run'] > .move-stick-knob, [data-gait='run'].move-stick, [data-gait='run'].move-pad { border-color: var(--stick-run); }
+[data-gait='run'] > .move-stick-knob { background: var(--stick-run); }
+/* The fixed pad appears only for touch-first devices; keyboard and mouse keep their controls. */
+.move-pad {
+  position: relative; display: none; width: 136px; height: 136px; flex: none; border-radius: 50%;
+  border: 2px solid var(--stick-ring); background: rgba(19, 39, 45, 0.6); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+@media (pointer: coarse) { .move-pad { display: block; } }
+@media (orientation: landscape) and (max-height: 560px) { .move-pad { width: 120px; height: 120px; } }
