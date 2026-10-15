@@ -33,21 +33,30 @@ export async function checkRoom(command, execute, evidence, platform, capture) {
     await command('POST', `/element/${encodeURIComponent(id)}/click`, {});
   };
   const touchHold = async (controls, duration) => {
-    let points = await execute((selectors) => {
+    const targets = await execute((selectors) => {
       document.querySelector('.controls').scrollIntoView({ block: 'center' });
-      return selectors.map((selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; });
+      return selectors.map((selector) => {
+        const element = document.querySelector(selector), r = element.getBoundingClientRect();
+        const fraction = element.type === 'range' ? (Number(element.value) - Number(element.min)) / (Number(element.max) - Number(element.min)) : null;
+        return { rect: { x: r.x, y: r.y, width: r.width, height: r.height }, fraction };
+      });
     }, [controls.map((control) => control.selector)]);
+    // Drag a range from its current thumb. A track-centre press is not the
+    // same gesture on every browser; do not set the value through script.
+    const pointAt = (rect, fraction) => ({ x: Math.round(rect.x + (fraction === null ? rect.width / 2 : 16 + (rect.width - 32) * fraction)), y: Math.round(rect.y + rect.height / 2) });
+    let points = targets.map(({ rect, fraction }) => pointAt(rect, fraction));
     const context = platform === 'iOS' ? await command('GET', '/context') : undefined;
     try {
       if (context) {
         await command('POST', '/context', { name: 'NATIVE_APP' }); points = [];
-        for (const { label } of controls) {
+        for (const [index, { label }] of controls.entries()) {
           const element = await command('POST', '/element', { using: 'accessibility id', value: label });
           const id = element['element-6066-11e4-a52e-4f735466cecf'] ?? element.ELEMENT;
           const rect = await command('GET', `/element/${encodeURIComponent(id)}/rect`);
-          points.push({ x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) });
+          points.push(pointAt(rect, targets[index].fraction));
         }
       }
+      (evidence.gestures ??= []).push({ controls: controls.map(({ label }) => label), points, fractions: targets.map(({ fraction }) => fraction), duration });
       await command('POST', '/actions', { actions: points.map((point, index) => ({ type: 'pointer', id: `room-extra-${index}`, parameters: { pointerType: 'touch' }, actions: [
         { type: 'pointerMove', duration: 0, origin: 'viewport', ...point }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 100 },
         ...(controls[index].dx ? [{ type: 'pointerMove', duration, origin: 'viewport', x: point.x + controls[index].dx, y: point.y }] : [{ type: 'pause', duration }]), { type: 'pointerUp', button: 0 },

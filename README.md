@@ -24,6 +24,8 @@ The dated October 12 **full physical solver** and moving-player/ear comparisons 
 
 The [temporary cloak](docs/CLOAK.md) is available through **Try the cloak** in the quiet room. It muffles new player sounds for ten simulation seconds, supports keyboard/touch use, and restores with the complete room checkpoint. The [Pump Hall prototype](docs/MACHINE_ROOM.md), available through **Try the pump hall**, now combines the cloak, machinery and a freely moving creature with ordinary keyboard/touch play and complete restoration. Eight focused browser checks and sixteen paired CPU exit replays pass. Matched controls demonstrate masked footsteps, but escape is also possible with the pump off; the chapter-six challenge is still unfinished.
 
+The October 15 [physical-phone follow-up](docs/AUDIO_GAMEPLAY.md#october-15--reconnected-physical-device-checks) passes thirteen Listening Room checks on Galaxy S23 FE and iPhone 15, including actual touch pickup, simultaneous hum/pitch, portrait/landscape controls, audio pause/resume and ordinary exit. It fixes an Android short-landscape overflow and corrects an iPhone test gesture. Full campaign, offline/settings/captions, audible quality and 60 fps acceptance remain open.
+
 ## Project documents
 
 Chapter 4 is under [physical investigation](docs/DEEP_SHARP.md). The current draft fails its intended deep-hum/clap lesson and remains unavailable in the game; its geometry and failed measurements are retained for the next iteration.

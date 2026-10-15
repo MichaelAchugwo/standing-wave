@@ -8,7 +8,7 @@ The user directed: “keep going till done. if 60fps is not attainable you can s
 
 Treat the instruction to keep going as standing authorization to continue development across the earlier M3/M5 review stops. Still prepare playable milestone builds, captures and candid reviews. Do not invent human playtest feedback or mark incomplete milestones complete merely to advance. The full-release ledger must continue to expose outstanding performance and other evidence requirements.
 
-Real-phone testing on this host currently requires reconnecting Sauce Labs: the saved DPAPI credential cannot be decrypted. The user chose to reconnect later. Continue independent development/local tests and retain pending phone checks explicitly; do not reuse older results as evidence for changed code.
+The saved Sauce Labs DPAPI credential failed during earlier phone attempts, and the user initially chose to reconnect later. On October 15 the user confirmed reconnection through the enlarged native form; authenticated inventory and job audit now succeed in eu-central-1. Resume pending real-phone tests on the current build. Retain each changed-code result separately; older phone passes do not cover new features.
 
 ## 2026-10-11 — Full PC and phone support
 

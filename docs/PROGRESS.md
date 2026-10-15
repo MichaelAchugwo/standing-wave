@@ -725,3 +725,12 @@ The final five-arm CPU comparison finds a useful choice: placing the bell and hu
 This remains a measured candidate outside the playable draft, pending ordinary browser/touch integration, GPU/full-world restore checks, discovery, fairness and full chapter pacing. No full unit/browser/release claim is made for a diagnostic-only change. On the same turn the user reconnected Sauce Labs; authenticated inventory succeeds in Europe, lists iPhone 15 and Galaxy S23 FE, and the latest-100 matching-job audit finds 43 ended jobs with zero active. Fresh physical-phone checks follow on the current game build.
 
 The successful candidate also repeats exactly in a fresh process, including all trace data and its complete final-field/actor/mechanism hash. Its report and source/content identities are retained in the chapter evidence manifest.
+
+
+## 2026-10-15 — Real-phone control regressions resumed
+
+Sauce connection now works. Built the current runtime and ran the expanded Listening Room suite on both physical phones. The first Android run passed ten checks before detecting Interact below its 755×298 landscape viewport. A four-row CSS layout fixes this without shrinking targets or changing gameplay. A local bounds/nonoverlap regression covers that viewport and three others; it and five caption/chapter-seven regressions pass.
+
+The corrected Galaxy S23 FE run passes all thirteen checks. The first iPhone run passes eight, then observes Hum without any pitch change; its harness pressed the track centre. The corrected harness targets the current native thumb and the iPhone 15 passes all thirteen checks, with pitch changing 0.35 to 0.51 while humming. Android uses WebGL2 and iPhone WebGPU. Both passing runs match the same source/assets. Captures were inspected and show usable primary controls; art remains preliminary.
+
+All four allocations confirm cleanup, and the latest-100 audit shows 47 matching jobs with zero active. Both passing phones report two final audio underruns; these are digital-output/control checks, not listening quality or performance acceptance. Phone campaign, persistence/offline/settings/captions and lock/background recovery remain pending. [AUDIO_GAMEPLAY](AUDIO_GAMEPLAY.md#october-15--reconnected-physical-device-checks) records exact evidence. Typecheck/lint/build and source/asset audit pass. The full unit suite is unchanged from its prior 219-test result and was not repeated for CSS/harness work. Further 60 fps optimization stays deferred.

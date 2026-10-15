@@ -102,3 +102,10 @@ These are prototype integration checks with direct authenticated WebDriver deliv
 ## Easier local account reconnection — October 14
 
 The [Sauce runbook](../tools/sauce/README.md#quick-connect-on-this-pc) now starts with a desktop shortcut and native masked-key connection window. Europe is preselected; a settings link, asynchronous check and clear success/failure status replace the need to type a terminal command. The shared helper verifies an inventory GET, then saves a fresh DPAPI credential outside Git. Offline mock/DPAPI checks and an inspected blank-form smoke test pass, including this PC's narrow desktop layout. No existing private credential was read, no real account request was made during these tests, and no new phone session was allocated. The user still needs to enter the account details in the private window.
+
+
+## Reconnected current-build controls — October 15
+
+The enlarged native connection form now uses wide inputs, larger type and scrolling. The user connected successfully, and authenticated inventory resumed. On the current runtime, Galaxy S23 FE / Android 16 / Chrome / WebGL2 and iPhone 15 / iOS 26.7 / Safari / WebGPU each pass thirteen Listening Room checks, including pickup, concurrent hum/pitch, real orientation changes, layout and normal exit. An Android landscape overflow and iPhone test-gesture failure were retained and corrected in separate follow-ups. [AUDIO_GAMEPLAY](AUDIO_GAMEPLAY.md#october-15--reconnected-physical-device-checks) records exact hashes, screenshot review, two final audio underruns on each phone and remaining scope.
+
+Every allocation has confirmed cleanup, and the latest-100 audit finds 47 matching jobs with none active. These are current small-room control/audio checks, not campaign, deployment/offline, lock recovery or timing acceptance. Reconnection no longer blocks the remaining phone tests.
