@@ -125,11 +125,14 @@ export class BlindMonster {
       moving = this.pauseUntil < 0;
       if (!moving) held = this.pauseHeading;
       if (this.mode === 'investigate' && target) {
-        // A newer sound episode sends it on again; otherwise stand and listen.
-        // A newer sound sends it on: forget the old arrival and ask for a fresh route.
-        if (this.arrivedAt >= 0 && this.episode && this.episode.start !== this.arrivedEpisode) { this.arrivedAt = -1; this.arrived = false; this.routeAt = -840; this.legStep = step; }
+        // A newer sound episode sends it on: once that episode has a bearing (so
+        // memory points at it), forget the old arrival and ask for a fresh route.
+        // Until then it keeps standing and listening at the old belief.
+        if (this.arrivedAt >= 0 && this.episode && this.episode.start !== this.arrivedEpisode && this.episode.bearing !== null) { this.arrivedAt = -1; this.arrived = false; this.routeAt = -840; this.legStep = step; }
         const close = this.arrived || Math.hypot(target.x - pose.x, target.y - pose.y) < BEHAVIOR.arriveNear;
-        if (this.arrivedAt < 0 && close && this.pauseUntil < 0) { this.arrivedAt = step; this.arrivedEpisode = this.episode?.start ?? -1; this.pauseHeading = pose.heading; this.waypoint = null; }
+        // An episode still waiting for its bearing is not the one it arrived for:
+        // leave it unrecorded so that, once located, it sends the creature on.
+        if (this.arrivedAt < 0 && close && this.pauseUntil < 0) { this.arrivedAt = step; this.arrivedEpisode = this.episode && this.episode.bearing !== null ? this.episode.start : -1; this.pauseHeading = pose.heading; this.waypoint = null; }
         if (this.arrivedAt >= 0) { moving = false; held = wrapAngle(this.pauseHeading + (step - this.arrivedAt >= BEHAVIOR.searchHold / 2 ? this.scanSign * BEHAVIOR.listenTurn : 0)); }
       }
     } else if (this.mode === 'return') { target = this.home; moving = true; }

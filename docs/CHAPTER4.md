@@ -7,16 +7,32 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 **Measured.**
 - First prefix: 1 of 3 reckless trials caught, frozen 6 of 6 uncaught (`artifacts/gameplay/draft4-prefix-3.json`).
 - Two escapes were heard runners pinned against an attacking creature 20–80 µm short of exact contact. The capture contact tolerance is now 1 mm ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
-- After that fix, 7 of 10 reckless trials are caught (`draft4-contact-prefix-10.json`). The remaining escapes are photo finishes at about tick 220: the exit sits 0.89 m from the sleeping creature, so a runner can reach it as the attack tell ends. Draft 4 therefore still fails the 90/100 danger criterion.
+- After that fix, 7 of 10 reckless trials are caught (`draft4-contact-prefix-10.json`). The remaining escapes are photo finishes at about tick 220: the exit sits 0.89 m from the sleeping creature, so a runner can reach it as the attack tell ends. So draft 4 has not shown it meets the 90/100 danger criterion; three escapes in ten make that doubtful.
 
 **First redesign candidate (`d1`, failed, retained).** `tools/gameplay/draft4-plans.ts`, probed with `chapel-probe.ts --family=draft4` (`artifacts/gameplay/draft4/d1-1.json`). It moves the exit behind the creature in a 1.09 m corridor and adds a 0.23 m sound-only duct from the filter passage to the room's far corner.
 - Reckless seeds 0 and 2 are caught (tick 205).
 - The hum, clap and quiet routes all stay blocked:
   - Sneaking footsteps carry along the narrow passages and wake the creature from about 9 m.
   - The 6 Hz hum through the duct is not heard at all.
-  - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return (8 s) in behaviour v3.
+  - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return in behaviour v3: at least 8 s, scaled to twice the walk home.
 
-**Next.** A wider duct or a resonant speaking chamber, a quieter approach (moss floor in the passage), and an antechamber where the creature can be passed once lured.
+**Second probe series (`d2`–`d5`, October 15, current creature).** All are in `tools/gameplay/draft4-plans.ts` and keep d1's guarded exit: the creature sleeps in a 1.09 m corridor, and while it is home no player route reaches the exit (checked statically for each plan). Reports: `artifacts/gameplay/draft4/d{2,3,4,5}-*.json`.
+
+| Plan | Change | Result |
+| --- | --- | --- |
+| `d2` | d1 without the duct; a second, player-only south-west mouth from the vertical passage into the antechamber; moss floors on the approach | Reckless 3/3 caught. Ordinary route blocked: sneak steps woke the creature from the spawn room (tick 85), and every passage sound produced a far west-south-west belief, so it searched at the south-west mouth itself |
+| `d3` | d2 with moss instead of stone for the corridor fills | First wake moved from tick 85 to 192: the rigid stone fills had made the room ring. After the hum the creature went west correctly, but its search walked the front/back mirror probe east into the corridor, ahead of the player |
+| `d4` | d3 with the creature sleeping facing north | A west sound now mirrors west, so the search stays west. But the antechamber is too small for two mouths: random probes reached the south-west mouth and pinned the player |
+| `d5` | No second mouth. A moss-floored, player-only lower passage runs from the junction under the room and enters the corridor through a south gap beside the exit | Ordinary sneak route completes (tick 1,291, closest gap 0.88 m, no hunt). Reckless bot 10/10 caught (seeds 0–9, all at tick 265). Frozen player never heard (alert 0). **But running straight through the lower passage escapes** (exit at tick 235, never hunted; `d5-5-direct.json`). The bot was caught only because its shortest path is the vertical passage. **Failed, retained** |
+| `d6` | The lower passage starts at the spawn leg, west of the filter, and is lined with moss, so that only a hum through the filter should lure | Reckless bot escapes 2/2 (ticks 214–215): its shortest path is now the lower passage, and its own noise draws the creature west. The quiet route completes anyway (its steps are the lure), and the hum route fails on timing. **Failed, retained** |
+
+**What the series shows.** In this room the north-facing creature hears every passage sound as coming from the west or north-west. Sound from the south gap is front/back ambiguous and takes the northern reading. So any noise, including a runner's, draws it out of the corridor to the north mouth. A second entrance into the corridor is then an escape route for a noisy player, and the hum is never needed: in d5 and d6 the player's own steps are the lure (d5's hum and quiet arms are identical, `d5-2.json`). The danger rule has to hold for every route a player can take, not just the bot's shortest one. The `run` arm (`chapel-probe.ts --arms=run`) now tests that.
+
+**Next.** The lever is the creature's facing. Facing west, a sound from the south gap lies on its ear axis and is unambiguous, so a noisy intruder there draws it to the gap, where it can catch them. But a west sound then mirrors east, and the d3 failure returns: the search walks the mirror probe back into the corridor. A layout that works needs both:
+- noise at the second entrance localized to that entrance;
+- a lure whose mirror points away from the corridor.
+
+The shipped draft 4 is unchanged. Its only danger evidence is the 10-trial prefix (7 caught, 3 escapes). That cannot show it fails 90/100 (the best case is 97/100), but it does not show it passes either. The 100-trial corpus decides.
 
 
 October 15 listening-policy regression: both ordinary desktop/emulated-touch routes and both independent CPU/GPU comparisons with four complete-world restores pass after the [stable head-turn change](MONSTER_LISTENING.md). The fresh CPU draft solution also repeats exactly in two processes without hunts/captures. The route and geometry are unchanged. These current local checks remain separate from the initial measurements below and do not establish a finished chapter or real-phone acceptance.

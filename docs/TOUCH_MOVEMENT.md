@@ -6,7 +6,7 @@ October 15, 2026, branch `codex/gameplay-dynamics`. This replaces held arrow but
 
 The four arrow buttons (`[data-held="up|left|down|right"]`) gave only eight directions. A diagonal needed two fingers on two small buttons, and a finger could not slide from one direction to another, because each button captures its own pointer. Choosing between quiet, normal and loud movement needed yet another held button (Sneak or Run). Holding three buttons at once is impractical while also reaching Clap or Throw.
 
-A second, real defect came to light while testing the stick: **Clap and Interact did nothing when pressed by a second finger while another finger was moving**. Browsers do not turn a secondary touch into a click, and these two buttons listened only for clicks. Chapter 5's lure, which needs a clap while steering, could not be played that way on a phone.
+A second, real defect came to light while testing the stick: **Clap and Interact did nothing when pressed by a second finger while another finger was moving**. Browsers do not turn a secondary touch into a click, and these two buttons listened only for clicks. So a player could not clap or interact without first lifting the steering thumb. (The current chapter-5 route claps while standing still, so it did not depend on this fix.)
 
 ## What the player does now
 
