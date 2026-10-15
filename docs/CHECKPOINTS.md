@@ -57,6 +57,16 @@ So the authored solutions pass through both zones, but activation needs the crea
 
 The specification's limits (checkpoints at most 90 s of play apart, respawn at most 2 s) are not established in general. Both drafts take under 30 simulated seconds. Respawn timing was measured only in software Chrome on a loaded six-core host, not on phones.
 
+### Known route failures seen while verifying (not from this change)
+
+`chapter7-draft.spec.ts` is not reliable on this host at `33f5702` or after this work. Every failure below also reproduced on a pure build of the base commit:
+
+- Touch: the scripted route stalls holding right at about (15.7, 72.0) cells. The creature, in `return` at about (17.5, 64.5), stays in body contact (0.60 m) for more than 20 s.
+- Desktop, in some runs: the gallery pane broke at steps 7637–8284, before the bell and hum, so the route's intact-glass assertion failed. No checkpoint was active and the creature was far from the pane.
+- Desktop, separately: a slow-poll overshoot below the opened latch stalled the walk. The spec now corrects this; assertions are unchanged.
+
+The final desktop run passed and the touch run failed with the creature contact above. These need gameplay or route follow-up and are not counted as passes.
+
 ## Respawn cost, pitch and aim
 
 The level content hash is computed once per document (`levelHash()`) instead of on every `openRoom()` and `replay()`. A respawn or restart keeps the hum pitch control and the aim's offset from the player instead of resetting the pitch to 0.35 and the aim to the spawn. Hum commands already carry pitch, so replays are unaffected.
