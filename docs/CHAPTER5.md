@@ -71,7 +71,10 @@ First run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-
 - **Reckless, 100 seeds: execution failed.** Trials 0–43 were all caught. Most catches came at ticks 147–206 (median 176), but three came late: seed 19 at tick 804, seed 3 at tick 805 and seed 9 at tick 1,465 (about 24 s). Trial 44's child process then exited non-zero with empty stderr, and the runner stopped (`artifacts/gameplay/chapel/chapel-reckless-100.json`, status `execution-failed`, 44 trials in the `.jsonl`). This is not a pass, and the corpus must be rerun.
 - **Frozen, 2 seeds × entry/world: 4/4 never caught** (`chapel-frozen-2.json`). The world challenges produced contact (1,630 and 231 ticks) but no hunt, so they exercised the veto only weakly.
 
-The rerun at the final commit is recorded in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
+**Rerun at `00df01f`** (clean run worktree; the creature then had the bounded return, review fixes and contact slide; draft content unchanged). Reports are in `artifacts/gameplay/final/drafts-00df01f/`:
+
+- **Reckless, 100 seeds: 93 caught, 0 escaped, 7 timed out. This meets the 90/100 criterion, narrowly.** Catches came at ticks 147–264 (median 176). The seven timeouts (seeds 3, 4, 9, 19, 65, 66, 75) are stalemates, not escapes: the runner stays pressed against the guard at the corridor mouth. Its claps ring together in the stone corridor and rarely register as new sounds, so the guard never reaches a hunt. Before the contact slide, some of these were caught late, when a pinned guard happened to hear a clap (seed 4 at tick 804). See the `chapel2` comparison above. `reckless-draft5.json` SHA-256 prefix `928d831efdf5022e`.
+- **Frozen, 2 seeds × entry/world: 4/4 never caught.** No receipts, no player movement. The world challenges produced contact (1,621 and 253 ticks) but no hunt, so they exercise the veto only weakly. `frozen-draft5.json` prefix `b033244d2668f38f`.
 
 ### Still open
 

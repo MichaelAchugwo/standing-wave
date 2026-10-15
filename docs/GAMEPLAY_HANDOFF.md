@@ -82,7 +82,7 @@ Filled in at the end of the session; see "Final verification" below.
 
 ## Remaining priorities
 
-1. **Draft 4 danger (not shown).** After the contact fix, 7 of 10 reckless trials are caught (`artifacts/gameplay/draft4-contact-prefix-10.json`). Escapes are photo finishes, because the exit sits 0.89 m from the creature. Six guarded-corridor layouts were probed (`d1`–`d6`, [CHAPTER4.md](CHAPTER4.md)); none is adopted.
+1. **Draft 4 danger (fails).** The full 100-seed corpus at `00df01f` catches 69 and lets 31 escape. Every escape is a photo finish, because the exit sits 0.89 m from the creature. Frozen fairness holds (4/4). Six guarded-corridor layouts were probed (`d1`–`d6`, [CHAPTER4.md](CHAPTER4.md)); none is adopted.
    - **d5 nearly worked.** It used a quiet lower passage into the corridor: the ordinary route completed and the bot was caught 10/10. But running straight through that passage escapes, because in this room every passage sound is heard from the west, so a runner's noise draws the guard out.
    - **Next lever.** The creature's facing, analysed in CHAPTER4.md.
    - **New check.** The new `run` probe arm tests every route a player could run, not just the bot's.
