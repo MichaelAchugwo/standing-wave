@@ -79,3 +79,25 @@ it('waits for actual propagation to the player ears and labels the arriving clas
   expect(first).toBeGreaterThan(42); expect(first).toBeLessThan(300);
   expect(captions.snapshot().cues).toEqual([]); cpu.assertFinite();
 });
+
+it('names a received high creature call as a cry for a while, and low steps as ordinary creature sounds', () => {
+  const tone = (frequency: number, amplitude: number) => (step: number) => amplitude * Math.sin(2 * Math.PI * frequency * step / 840);
+  const run = (signal: (step: number) => number, ticks: number, captions = new SoundCaptions(), start = 0) => {
+    for (let tick = start; tick < start + ticks; tick++) {
+      const pressure = new Float32Array(14 * 3), attribution = new Float32Array(14 * 3 * 3);
+      for (let k = 0; k < 14; k++) for (let ear = 0; ear < 2; ear++) { const v = signal(tick * 14 + k); pressure[k * 3 + ear] = v; attribution[(k * 3 + ear) * 3 + 1] = v; }
+      captions.advance({ firstStep: tick * 14 + 1, count: 14, sensorCount: 3, pressure, attribution: { components: 3, pressure: attribution } });
+    }
+    return captions;
+  };
+  const cry = run(tone(34, 0.01), 20);
+  expect(cry.snapshot().cues).toEqual([{ kind: 'creature', side: 'both', tone: 'cry' }]);
+  expect(captionText(cry.snapshot().cues)).toBe(strings.captionCreatureCry);
+  expect(run(tone(9, 0.01), 30).snapshot().cues).toEqual([{ kind: 'creature', side: 'both' }]);
+  expect(run(tone(18, 0.01), 30).snapshot().cues).toEqual([{ kind: 'creature', side: 'both' }]);
+  // Steps continuing after the cry read as ordinary sounds once the cry's hold ends.
+  run(tone(9, 0.01), 80, cry, 20);
+  expect(cry.snapshot().cues).toEqual([{ kind: 'creature', side: 'both' }]);
+  // An inaudible cry is never named.
+  expect(run(tone(34, 0.00001), 20).snapshot().cues).toEqual([]);
+});

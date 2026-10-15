@@ -29,6 +29,7 @@ export const strings = {
   captionsHelp: 'Names your sounds, creature sounds and room sounds. Left and right follow what reaches your ears, including echoes. Works with the volume turned down.',
   captionPlayer: 'Your sounds',
   captionCreature: 'Creature sounds',
+  captionCreatureCry: 'Creature cry',
   captionWorld: 'Room sounds',
   captionMixed: 'Overlapping sounds',
   captionLeft: 'louder on the left',
