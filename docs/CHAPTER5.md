@@ -50,7 +50,7 @@ Earlier candidates and their failures are retained under `artifacts/gameplay/cha
 
 First run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-run.ts --draft=5`, source clean):
 
-- **Reckless, 100 seeds: execution failed.** Trials 0–43 were all caught (ticks 149–206). Trial 44's child process then exited non-zero with empty stderr, and the runner stopped (`artifacts/gameplay/chapel/chapel-reckless-100.json`, status `execution-failed`, 44 trials in the `.jsonl`). This is not a pass, and the corpus must be rerun.
+- **Reckless, 100 seeds: execution failed.** Trials 0–43 were all caught. Most catches came at ticks 147–206 (median 176), but three came late: seed 19 at tick 804, seed 3 at tick 805 and seed 9 at tick 1,465 (about 24 s). Trial 44's child process then exited non-zero with empty stderr, and the runner stopped (`artifacts/gameplay/chapel/chapel-reckless-100.json`, status `execution-failed`, 44 trials in the `.jsonl`). This is not a pass, and the corpus must be rerun.
 - **Frozen, 2 seeds × entry/world: 4/4 never caught** (`chapel-frozen-2.json`). The world challenges produced contact (1,630 and 231 ticks) but no hunt, so they exercised the veto only weakly.
 
 The rerun at the final commit is recorded in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).

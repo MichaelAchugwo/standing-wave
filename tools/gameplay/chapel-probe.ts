@@ -13,6 +13,7 @@ import { chapelContent, type PerimeterMaterial } from './chapel-fixture';
 import { CHAPEL_PLANS, CHAPEL_ROUTES, type ChapelRoute } from './chapel-plans';
 import { DRAFT4_PLANS, DRAFT4_ROUTES, draft4Content } from './draft4-plans';
 import { BOT_PROTOCOL, botCorpus, RecklessBot } from './bots';
+import { sourceState } from './source-state';
 
 /** Development probe for chapel layouts. Every arm runs the production player,
  * moving creature, all three source classes and the unchanged solver. Ordinary
@@ -20,7 +21,8 @@ import { BOT_PROTOCOL, botCorpus, RecklessBot } from './bots';
  * Exit 0 means the probe ran, not that a layout qualifies. */
 const args = process.argv.slice(2);
 const option = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-const planName = option('plan'), arms = (option('arms') ?? 'claps,quiet,moss').split(','), output = option('out'), timeout = Number(option('ticks') ?? 900);
+const planName = option('plan'), arms = (option('arms') ?? 'claps,quiet,moss').split(','), output = option('out'), ticks = option('ticks') ?? '900', timeout = Number(ticks);
+if (!/^[1-9]\d*$/.test(ticks)) throw Error('--ticks must be a whole number of ticks, at least 1.');
 const routeName = option('route') ?? planName, family = option('family') ?? 'chapel';
 // Two layout families share the probe: the chapter-five chapel and chapter-four candidates.
 const plans: Record<string, unknown> = family === 'draft4' ? DRAFT4_PLANS : CHAPEL_PLANS, routes = family === 'draft4' ? DRAFT4_ROUTES : CHAPEL_ROUTES;
@@ -40,7 +42,13 @@ for (const name of arms) {
     : name === 'stone' && (!route.throw || !stoneCarried) ? `needs a throw target and a carried stone (route ${routeName}: ${route.throw ? 'has' : 'no'} throw, plan ${planName}: ${stoneCarried ? 'has' : 'no'} stone)`
     : name.startsWith('reckless:') && !botCorpus()[Number(name.slice(9))] ? 'names a seed outside the frozen corpus' : null;
   if (problem) throw Error(`Arm ${name} ${problem}.`);
+  // A scripted arm must be able to finish its route inside the budget: refuse a
+  // start, a waypoint wait, or a sound of its own that falls on or after the last tick.
+  if (name === 'frozen' || name.startsWith('reckless:')) continue;
+  const last = Math.max(route.start, ...route.waypoints.map((w) => w[2] ?? 0), ...(['claps', 'moss'].includes(name) ? route.claps : []), ...(name === 'hum' && route.hum ? [route.hum.end] : []));
+  if (last >= timeout) throw Error(`Arm ${name} still waits or sounds at tick ${last} on route ${routeName}; --ticks=${timeout} cannot show its outcome.`);
 }
+const source = await sourceState();
 
 class Script {
   private cursor = 0;
@@ -112,4 +120,4 @@ for (const name of arms) {
     huntEntries: result.huntEntries, maxAlert: result.maxAlert, minimumGap: result.minimumGap, modes: result.modes.map((m) => `${m.tick}:${m.mode}`).join(' ') }));
 }
 await mkdir(dirname(output), { recursive: true });
-await writeFile(output, JSON.stringify({ family, plan: planName, route: routeName, planData: plans[planName], routeData: route, scope: 'Development probe; not chapter qualification.', results }), { flag: 'wx' });
+await writeFile(output, JSON.stringify({ family, plan: planName, route: routeName, ticks: timeout, source, planData: plans[planName], routeData: route, scope: 'Development probe; not chapter qualification.', results }), { flag: 'wx' });

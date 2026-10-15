@@ -43,6 +43,15 @@ node --import tsx tools/gameplay/bots-run.ts --trials=1 --modes=frozen-entry,fro
 
 `npm run test:bots --` accepts the same arguments. Its default is 100 reckless trials in each current eligible chapter; frozen variants are requested explicitly. Use a fresh output path for every attempt. Exit 1 means a measured reckless catch fraction is below 0.9, a frozen invariant failed, or execution failed; inspect the completed report/journal to distinguish these. A prefix cannot establish the 100-run criterion. Exit 0 does not establish G2/G3 acceptance while their prerequisites/coverage are incomplete. No real-phone, audible-output or 60 fps result is implied.
 
+**Silent process crashes (October 15, `codex/gameplay-dynamics`).**
+- **What happened.** On this host, a trial's child process can die with a non-zero exit and no stderr or stdout. The 100-seed chapter-five corpus at `1d2ef2a` was lost that way after 44/44 catches.
+- **Retry rule.** Such a crash is retried once with the same seed. Trials are deterministic, so the retry runs the identical trial.
+  - A second silent crash stops the corpus.
+  - So does any failure that prints anything, including a crash after partial output.
+- **Where crashes are recorded.** Every crash goes into the report's `crashes` list (chapter, mode, seed, exit code and signal), into the JSONL journal as a `{"crash": …}` line, and into the printed summary.
+- **What is not affected.** This rule covers only a trial that produced no result. A completed trial's result is never rerun or replaced, and pass criteria are unchanged.
+- **Source scope.** The source fingerprint (`tools/gameplay/source-state.ts`) covers `src/`, `tools/gameplay/` and the package manifests. It is shared with the draft replay runner and the chapel probe.
+
 ## Revising the shared hall
 
 Chapter 2's route now turns through the creature's reachable hall before the exit, instead of offering a quick bypass along the bottom. Physical stone and moss define the corridor; the safe barred alcove remains. The creature starts inside that hall. There is still enough space to sneak around its body, and an ordinary 977-tick solution uses the right edge before turning toward the upper exit. No forced wait, sound trigger, hunt override or bot-specific rule was introduced.

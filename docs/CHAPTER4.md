@@ -7,7 +7,7 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 **Measured.**
 - First prefix: 1 of 3 reckless trials caught, frozen 6 of 6 uncaught (`artifacts/gameplay/draft4-prefix-3.json`).
 - Two escapes were heard runners pinned against an attacking creature 20–80 µm short of exact contact. The capture contact tolerance is now 1 mm ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
-- After that fix, 7 of 10 reckless trials are caught (`draft4-contact-prefix-10.json`). The remaining escapes are photo finishes at about tick 220: the exit sits 0.89 m from the sleeping creature, so a runner can reach it as the attack tell ends. Draft 4 therefore still fails the 90/100 danger criterion.
+- After that fix, 7 of 10 reckless trials are caught (`draft4-contact-prefix-10.json`). The remaining escapes are photo finishes at about tick 220: the exit sits 0.89 m from the sleeping creature, so a runner can reach it as the attack tell ends. So draft 4 has not shown it meets the 90/100 danger criterion; three escapes in ten make that doubtful.
 
 **First redesign candidate (`d1`, failed, retained).** `tools/gameplay/draft4-plans.ts`, probed with `chapel-probe.ts --family=draft4` (`artifacts/gameplay/draft4/d1-1.json`). It moves the exit behind the creature in a 1.09 m corridor and adds a 0.23 m sound-only duct from the filter passage to the room's far corner.
 - Reckless seeds 0 and 2 are caught (tick 205).
@@ -32,7 +32,7 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 - noise at the second entrance localized to that entrance;
 - a lure whose mirror points away from the corridor.
 
-The shipped draft 4 is unchanged and still fails the danger criterion (7 of 10).
+The shipped draft 4 is unchanged. Its only danger evidence is the 10-trial prefix (7 caught, 3 escapes). That cannot show it fails 90/100 (the best case is 97/100), but it does not show it passes either. The 100-trial corpus decides.
 
 
 October 15 listening-policy regression: both ordinary desktop/emulated-touch routes and both independent CPU/GPU comparisons with four complete-world restores pass after the [stable head-turn change](MONSTER_LISTENING.md). The fresh CPU draft solution also repeats exactly in two processes without hunts/captures. The route and geometry are unchanged. These current local checks remain separate from the initial measurements below and do not establish a finished chapter or real-phone acceptance.

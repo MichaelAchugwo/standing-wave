@@ -188,6 +188,29 @@ describe('review fixes', () => {
     }
     expect(second).toBeGreaterThan(0); expect(rerouted).toBe(true);
   });
+  it('goes to a newer sound that starts as it arrives, before that sound has a bearing', () => {
+    // Same honest harness. First find the undisturbed arrival and its belief, then
+    // start the second sound on that tick and on each of the two ticks before it:
+    // every run must walk toward a point away from the undisturbed belief before searching.
+    const run = (second: number | null, away: { x: number; y: number } | null) => {
+      const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7), pose = { x: 2, y: 2, heading: 0 };
+      let reply: { id: number; next: { x: number; y: number } | null; reached: boolean } | null = null, arrived = -1, belief: { x: number; y: number } | null = null, moved = false, searched = false;
+      for (let tick = 0; tick < 260 && !searched; tick++) {
+        const sound = tick < 8 ? 0.4 : second !== null && tick >= second && tick < second + 8 ? -1.2 : null;
+        const ears = frame(tick, 0, sound ?? 0, sound === null ? 0 : 0.03), intent = monster.update({ ...ears, pose: { ...pose } }, reply), s = monster.snapshot();
+        if (arrived < 0 && s.arrivedAt >= 0) { arrived = tick; belief = { x: s.memory!.x, y: s.memory!.y }; }
+        if (away && intent.mode === 'investigate' && intent.route && Math.hypot(intent.route.to.x - away.x, intent.route.to.y - away.y) > 0.25) moved = true;
+        if (intent.tell === 'search') searched = true;
+        pose.x += intent.velocity.x / 60; pose.y += intent.velocity.y / 60; pose.heading = intent.headHeading;
+        const near = intent.route && Math.hypot(intent.route.to.x - pose.x, intent.route.to.y - pose.y) < 0.05;
+        reply = intent.route ? { id: intent.route.id, next: near ? null : { ...intent.route.to }, reached: !!near } : null;
+      }
+      return { arrived, belief, moved };
+    };
+    const base = run(null, null);
+    expect(base.arrived).toBeGreaterThan(0);
+    for (let k = 0; k <= 2; k++) expect(run(base.arrived - k, base.belief).moved).toBe(true);
+  });
   it('gives a long, unobstructed walk home time to finish', async () => {
     const { BEHAVIOR } = await import('../../src/monster/behavior');
     const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7);

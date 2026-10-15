@@ -9,7 +9,7 @@ Base: `831db9a` (main, October 15, 2026). Worktree: `D:\standing-wave-gameplay`.
 - **Chapter 1 (Arrival).** The exit is hidden in the dark until sound reaches it, and the first room's way out must be found by clapping. Intros set the scene without instructions. See [CAMPAIGN.md](CAMPAIGN.md).
 - **Chapter 5 draft (echo chapel).** Start in a safe narthex. Make a sound at the east gap so it leaks into the nave and draws the guard out of its choir corridor, then slip up the quiet west aisle. Running in gets you caught. See [CHAPTER5.md](CHAPTER5.md).
 - **Checkpoints and recovery.** Captures in drafts 4 and 7 can respawn at a mid-level checkpoint, taken only while the creature is calm. A capture beat interrupted by focus loss, rotation or the key panel no longer leaves the room stuck. Keyboard-only and tapped throws go along your last movement. See [CHECKPOINTS.md](CHECKPOINTS.md).
-- **Hand bell.** It can no longer be placed where it would permanently wall the player off from the exit.
+- **Hand bell.** It can no longer be placed where it would permanently wall the player off from the exit. The check uses the player's actual body, so a placement that leaves a passable diagonal gap is still allowed.
 - **Fair capture.** A heard runner pinned against a hunting creature is now actually caught; before, they stood untouched micrometres away. A silent player still cannot be caught.
 
 ## Commits
@@ -81,7 +81,10 @@ Filled in at the end of the session; see "Final verification" below.
 
 ## Remaining priorities
 
-1. **Draft 4 danger.** After the contact fix, 7 of 10 reckless trials are caught (`artifacts/gameplay/draft4-contact-prefix-10.json`). Escapes are photo finishes at about tick 220, because the exit sits 0.89 m from the creature. Recommended: move the exit behind the creature in a 1.09 m passage (as in chapters 3 and 5). Then turn the deep-hum lesson into a lure, with a speaking tube from the filter passage that opens away from the passage mouth, and measure stone/moss and hum/clap controls.
+1. **Draft 4 danger (not shown).** After the contact fix, 7 of 10 reckless trials are caught (`artifacts/gameplay/draft4-contact-prefix-10.json`). Escapes are photo finishes, because the exit sits 0.89 m from the creature. Six guarded-corridor layouts were probed (`d1`–`d6`, [CHAPTER4.md](CHAPTER4.md)); none is adopted.
+   - **d5 nearly worked.** It used a quiet lower passage into the corridor: the ordinary route completed and the bot was caught 10/10. But running straight through that passage escapes, because in this room every passage sound is heard from the west, so a runner's noise draws the guard out.
+   - **Next lever.** The creature's facing, analysed in CHAPTER4.md.
+   - **New check.** The new `run` probe arm tests every route a player could run, not just the bot's.
 2. **Draft 7.** The creature sleeps through the bell/glass phase, so the puzzle has no pressure. The touch browser route stalls with the returning creature in contact; this was present before this branch. Glass breaking and doors latching are silent and should become physical world-class sounds.
 3. **Real phones.** The Sauce Labs runner needs PowerShell 7 and the encrypted Sauce credential, and neither exists in this session's Windows profile; I did not attempt a workaround. With the credential's owner, run `npm run room:build` and then `pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=room --device=Samsung_Galaxy_S23_FE_free --out=artifacts/room/android-stick.json` (and `iPhone_15_free`). The harness now includes a native stick drag.
 4. **Items.** Stone impact loudness should follow the landing floor. Add re-striking a placed bell, wearing the cloak later instead of on pickup, and needle feedback that persists after humming.
