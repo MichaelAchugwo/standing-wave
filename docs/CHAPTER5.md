@@ -39,6 +39,7 @@ Each probe arm is a full CPU world: production player, moving creature, all fiel
 | Moss perimeter control with claps | Exit at tick 556, no hunt | The crossing works through the gaps, not because of stone echoes. Stone does mask the second clap (alert 1 vs 2) and changes how close it comes (0.48 vs 1.42 m) |
 | Scripted stone throw instead of claps | Blocked (no hunt) | The impact is placed beside the corridor mouth; the creature returns into the player's path and they press against each other. A return now ends after a distance-scaled deadline, so this arm needs re-measuring |
 | Reckless, seeds 0–4 | **Caught 5/5** (ticks 149–805) | Running through the corridor meets the creature's body |
+| Solution route at a run, no claps (current creature, `2baf37c`+; `chapel-run-1.json`) | Blocked (no hunt) | Loophole check after draft 4's run-through escape: the runner's noise draws the creature out into its path, and they press together at alert 1. The chapel has one way into the guarded corridor, so a noisy player cannot slip past |
 
 Earlier candidates and their failures are retained under `artifacts/gameplay/chapel/`:
 - `screen`: reckless escaped, alert 1.
