@@ -1,5 +1,75 @@
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
+import type { CDPSession } from '@playwright/test';
 import { PROGRESS_KEY } from '../../src/game/progress';
+
+interface GpuDiagnostics {
+  browser: string;
+  renderer: string;
+  drivers: string[];
+  processCrashCount: number | null;
+}
+interface GpuReadiness { session: CDPSession; before: GpuDiagnostics }
+
+async function gpuDiagnostics(session: CDPSession, browser: string): Promise<GpuDiagnostics> {
+  const { gpu } = await session.send('SystemInfo.getInfo') as {
+    gpu: {
+      devices: { vendorString?: string; deviceString?: string; driverVersion?: string }[];
+      auxAttributes?: { glRenderer?: string; processCrashCount?: number };
+    };
+  };
+  return {
+    browser,
+    renderer: [...gpu.devices.flatMap((device) => [device.vendorString, device.deviceString]), gpu.auxAttributes?.glRenderer].filter(Boolean).join(' / '),
+    drivers: gpu.devices.map((device) => device.driverVersion ?? 'unavailable'),
+    processCrashCount: gpu.auxAttributes?.processCrashCount ?? null,
+  };
+}
+
+function expectNvidiaWithoutCrashes(diagnostics: GpuDiagnostics): void {
+  const evidence = JSON.stringify(diagnostics);
+  expect(diagnostics.renderer, evidence).toMatch(/nvidia/i);
+  expect(diagnostics.renderer, evidence).not.toMatch(/swiftshader|software|llvmpipe|softpipe|basic render|\bwarp\b/i);
+  expect(diagnostics.processCrashCount, evidence).toBe(0);
+}
+
+const test = base.extend<{ audit: void }, { gpuReadiness: GpuReadiness | undefined }>({
+  gpuReadiness: [async ({ browser }, use, workerInfo) => {
+    if (workerInfo.project.name !== 'chrome-colab-hardware') {
+      await use(undefined);
+      return;
+    }
+    const session = await browser.newBrowserCDPSession();
+    try {
+      const before = await gpuDiagnostics(session, browser.version());
+      expectNvidiaWithoutCrashes(before);
+      await use({ session, before });
+    } finally {
+      await session.detach();
+    }
+  }, { scope: 'worker', auto: true }],
+  audit: [async ({ page, baseURL, gpuReadiness }, use, testInfo) => {
+    const consoleErrors: string[] = [];
+    const crossOriginRequests: string[] = [];
+    const failedRequests: string[] = [];
+    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('pageerror', (error) => { consoleErrors.push(error.message); });
+    page.on('request', (request) => {
+      if (new URL(request.url()).origin !== new URL(baseURL!).origin) crossOriginRequests.push(request.url());
+    });
+    page.on('requestfailed', (request) => { failedRequests.push(request.url()); });
+    page.on('response', (response) => { if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`); });
+    await use();
+    await testInfo.attach('browser-audit', { body: JSON.stringify({ consoleErrors, crossOriginRequests, failedRequests, browser: page.context().browser()?.version(), audioOutput: testInfo.config.metadata.audioOutput }), contentType: 'application/json' });
+    if (gpuReadiness) {
+      const after = await gpuDiagnostics(gpuReadiness.session, gpuReadiness.before.browser);
+      await testInfo.attach('gpu-startup', { body: JSON.stringify({ before: gpuReadiness.before, after }), contentType: 'application/json' });
+      expectNvidiaWithoutCrashes(after);
+    }
+    expect(consoleErrors).toEqual([]);
+    expect(crossOriginRequests).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  }, { auto: true }],
+});
 
 test.describe('UI/UX upgrade: sanctuary presentation, state chrome, and responsive ergonomics', () => {
   test('title screen establishes clear CTA hierarchy, readiness card, and architectural layers', async ({ page }) => {
