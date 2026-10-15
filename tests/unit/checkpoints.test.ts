@@ -16,9 +16,10 @@ import { loadChapterDraft } from '../../src/game/chapter-drafts';
 import { loadChapter, parseChapter } from '../../src/game/campaign';
 import { parseReplay } from '../../src/core/replay';
 import { hashJson } from '../../src/core/hash';
+import { listeningRoom, roomData as quietRoomData } from '../../src/game/listening-room';
 
 const level = { map: { cellSizeMeters: 0.125 }, checkpoints: [{ id: 'entry', position: { x: 1, y: 1 } }, { id: 'hall', position: { x: 10, y: 10 } }, { id: 'stairs', position: { x: 30, y: 10 } }, { id: 'landing', position: { x: 33, y: 10 } }] };
-const at = (x: number, y: number, extra: Partial<CheckpointWorld['player']> = {}): CheckpointWorld => ({ player: { x, y, completed: false, pulses: [], stone: null, ...extra }, tickInFlight: false, creatureMode: 'sleep' });
+const at = (x: number, y: number, extra: Partial<CheckpointWorld['player']> = {}): CheckpointWorld => ({ player: { x, y, completed: false, pulses: [], stone: null, hum: false, humGain: 0, ...extra }, tickInFlight: false, creatureMode: 'sleep' });
 
 describe('mid-level checkpoint activation rule', () => {
   it('lists non-entry sites at cell centres in authored order', () => {
@@ -41,10 +42,14 @@ describe('mid-level checkpoint activation rule', () => {
     expect(checkpointDecision(sites, -1, at(1, 1, { pulses: [{ kind: 'foot' }] }))).toMatchObject({ kind: 'pending', blocked: ['pulse'] });
     expect(checkpointDecision(sites, -1, at(1, 1, { stone: { remaining: 0.1 } }))).toMatchObject({ kind: 'pending', blocked: ['stone'] });
     expect(checkpointDecision(sites, -1, at(1, 1, { stone: { remaining: 0 } }))).toEqual({ kind: 'activate', site: hall });
+    // Hum is a continuous player source: held, or still ramping down after release.
+    expect(checkpointDecision(sites, -1, at(1, 1, { hum: true, humGain: 1 }))).toMatchObject({ kind: 'pending', blocked: ['hum'] });
+    expect(checkpointDecision(sites, -1, at(1, 1, { hum: true, humGain: 0 }))).toMatchObject({ kind: 'pending', blocked: ['hum'] });
+    expect(checkpointDecision(sites, -1, at(1, 1, { hum: false, humGain: 1 / 28 }))).toMatchObject({ kind: 'pending', blocked: ['hum'] });
     expect(checkpointDecision(sites, -1, at(1, 1, { completed: true }))).toEqual({ kind: 'none' });
     expect(checkpointDecision(sites, -1, at(Number.NaN, 1))).toEqual({ kind: 'none' });
-    expect(checkpointDecision(sites, -1, { ...at(1, 1, { pulses: [{}], stone: { remaining: 1 } }), tickInFlight: true, creatureMode: 'hunt' }))
-      .toMatchObject({ kind: 'pending', blocked: ['tick', 'pulse', 'stone', 'creature'] });
+    expect(checkpointDecision(sites, -1, { ...at(1, 1, { pulses: [{}], stone: { remaining: 1 }, hum: true, humGain: 0.5 }), tickInFlight: true, creatureMode: 'hunt' }))
+      .toMatchObject({ kind: 'pending', blocked: ['tick', 'pulse', 'hum', 'stone', 'creature'] });
   });
 
   it('uses authored order: the latest overlapping site wins and earlier ones are ignored once later is active', () => {
@@ -64,9 +69,38 @@ describe('mid-level checkpoint activation rule', () => {
     expect(progress.active?.site).toBe(hall); expect(progress.failures).toEqual([{ id: 'landing', step: 42, error: 'Error: readback failed' }]);
     expect(progress.decide(at(4.1875, 1.3125))).toEqual({ kind: 'activate', site: stairs });
     expect(() => progress.activate(landing!, 56, 'x')).toThrow();
-    progress.activate(stairs!, 56, 'b'); expect(progress.zone({ x: 1, y: 1, completed: false, pulses: [], stone: null })).toBeUndefined();
+    progress.activate(stairs!, 56, 'b'); expect(progress.zone(at(1, 1).player)).toBeUndefined();
     progress.reset(); expect(progress.active).toBeUndefined(); expect(progress.failures).toHaveLength(1);
     expect(progress.decide(at(4.1875, 1.3125))).toEqual({ kind: 'activate', site: landing });
+  });
+
+  it('waits for a real player hum to be released and fully ramped down', async () => {
+    // Ordinary PlayerSimulation state from ordinary hum commands, with a
+    // recording backend in place of the field: only the player's sources matter.
+    const world = listeningRoom(), spawn = quietRoomData.spawn;
+    const backend = { stepIndex: 0, async advance(steps: readonly unknown[]) {
+      const firstStep = this.stepIndex + 1; this.stepIndex += steps.length;
+      return { firstStep, count: steps.length, sensorCount: 1, pressure: new Float32Array(steps.length) };
+    } };
+    const ticks = new AcousticTicks(backend, 1), player = new PlayerSimulation(world.map, spawn, world.floors, {});
+    const size = world.map.cellSizeMeters;
+    const room = { map: { cellSizeMeters: size }, checkpoints: [{ id: 'entry', position: { x: 0, y: 0 } }, { id: 'here', position: { x: Math.floor(spawn.x / size), y: Math.floor(spawn.y / size) } }] };
+    const progress = new CheckpointProgress<null>(checkpointSites(room));
+    const decide = () => progress.decide({ player: player.snapshot(), tickInFlight: ticks.inFlight || player.inFlight, creatureMode: 'sleep' });
+    expect(decide()).toMatchObject({ kind: 'activate' });
+    const seen: { hum: boolean; humGain: number; kind: string; blocked?: readonly string[] }[] = [];
+    for (let tick = 0; tick < 8; tick++) {
+      await player.advance(ticks, tick === 0 ? [{ kind: 'hum', held: true, pitch: 0.3 }] : tick === 3 ? [{ kind: 'hum', held: false, pitch: 0.3 }] : []);
+      const p = player.snapshot(), decision = decide();
+      seen.push({ hum: p.hum, humGain: p.humGain, kind: decision.kind, ...(decision.kind === 'pending' ? { blocked: decision.blocked } : {}) });
+    }
+    // Held for three ticks (gain reaches 1), released, then ramped down. The
+    // player emits its hum source while humGain > 0, including a floating-point
+    // residue of the ramp, and the rule follows exactly that condition.
+    expect(seen.slice(0, 3).every((s) => s.hum && s.kind === 'pending' && s.blocked!.join() === 'hum')).toBe(true);
+    expect(seen[3]).toMatchObject({ hum: false, kind: 'pending', blocked: ['hum'] }); expect(seen[3]!.humGain).toBeGreaterThan(0);
+    for (const s of seen) expect(s.kind).toBe(!s.hum && s.humGain === 0 ? 'activate' : 'pending');
+    expect(seen.at(-1)).toMatchObject({ hum: false, humGain: 0, kind: 'activate' });
   });
 
   it('shares one checkpoint format per room and authored drafts carry meaningful clear sites', () => {
@@ -130,30 +164,43 @@ describe('mid-level checkpoint capture on an ordinary chapter-seven route', () =
       expect(() => restoreRoomCheckpoint(checkpoint, a.levelInfo)).not.toThrow();
       expect(a.snapshot()).toEqual(before);
       progress.activate(decision.site, p.step, checkpoint); activatedAt = tick;
-      expect(calmCreature(mode)).toBe(true);
+      expect(calmCreature(mode)).toBe(true); expect(p.hum).toBe(false); expect(p.humGain).toBe(0);
     }
     expect(activatedAt).toBeGreaterThanOrEqual(850);
     expect([...blocked].some((reason) => reason.startsWith('creature:'))).toBe(true);
     const checkpoint = progress.active!.value;
+    // An independent deep copy: the retained value is compared against it, never against itself.
+    const frozen = structuredClone(checkpoint), frozenHash = await hashJson(plain(frozen));
     expect(progress.active!.site.id).toBe('gallery-approach');
     expect(checkpoint.version).toBe(6); expect(checkpoint.acoustic.step).toBe((activatedAt! + 1) * 14);
     expect(checkpoint.doors!.doors[0]!.openedAt).not.toBeNull(); expect(checkpoint.bell!.placed).not.toBeNull();
     expect(checkpoint.glass!.panes[0]!.brokenAt).not.toBeNull(); expect(checkpoint.player.pulses).toEqual([]);
-    const b = await draftSeven(structuredClone(checkpoint));
-    expect(b.snapshot()).toEqual(checkpoint);
+    // Restore directly from the retained value, as the runtime does on every respawn.
+    const b = await draftSeven(progress.active!.value);
+    expect(b.snapshot()).toEqual(frozen);
     // Ordinary continuation: the authored exit walk, shifted to the activation.
     const shift = activatedAt! + 1 - 850;
     let completed = false;
+    const early: { commands: PlayerCommand[]; samples: unknown }[] = [];
     for (let tick = activatedAt! + 1; tick <= activatedAt! + 1 + 70 && !completed; tick++) {
       const commands = commandsAt(tick - shift);
       const [ra, rb] = [await a.advance(commands), await b.advance(commands)];
       expect(rb.samples).toEqual(ra.samples); expect(rb.caught).toBe(ra.caught);
+      if (early.length < 12) early.push({ commands, samples: rb.samples });
       completed = a.state.player.snapshot().completed;
     }
     expect(completed).toBe(true); expect(b.state.player.snapshot().completed).toBe(true);
     expect(b.snapshot()).toEqual(a.snapshot());
     expect(await hashJson(plain(b.snapshot()))).toBe(await hashJson(plain(a.snapshot())));
-    // The retained checkpoint was never mutated by restoration or play.
-    expect(plain(progress.active!.value)).toEqual(plain(checkpoint));
+    // The retained checkpoint was not mutated by restoration or by the play
+    // that followed: it still equals the independent copy taken at activation.
+    expect(progress.active!.value).toBe(checkpoint);
+    expect(plain(progress.active!.value)).toEqual(plain(frozen)); expect(await hashJson(plain(progress.active!.value))).toBe(frozenHash);
+    // A second respawn from the same retained value restores the same world and
+    // replays the same opening sensor blocks.
+    const c = await draftSeven(progress.active!.value);
+    expect(c.snapshot()).toEqual(frozen);
+    for (const { commands, samples } of early) expect((await c.advance(commands)).samples).toEqual(samples);
+    expect(plain(progress.active!.value)).toEqual(plain(frozen));
   }, 180000);
 });

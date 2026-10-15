@@ -39,6 +39,7 @@ import { SoundCaptions, captionText } from './sound-captions';
 import { TouchStick } from './touch-stick';
 import { drawCreature } from './creature-tells';
 import { StageCamera } from './phone-camera';
+import { MovementHeading } from './throw-heading';
 
 startOffline(document.getElementById('offline-note')!);
 
@@ -70,8 +71,11 @@ let doorState = doors?.snapshot();
 let monster = monsterDefinition ? new MonsterBody(map, monsterDefinition, floors) : undefined;
 let caught = false, catches = 0, respawnTimer = 0;
 /** A capture's respawn survives pause/blur/hidden/orientation interruptions.
- * Only a newer open (Start, Restart or this respawn itself) consumes it. */
-let respawnPending: { origin: ActiveCheckpoint<RoomCheckpoint> | undefined; dueAt: number } | undefined;
+ * Only a newer open (Start, Restart or this respawn itself) consumes it. A
+ * lifecycle hold completes on return to a visible, focused page; a hold made by
+ * the key panel, or left by a failed automatic open, waits for Resume. */
+type RespawnPlan = { origin: ActiveCheckpoint<RoomCheckpoint> | undefined; dueAt: number; resumeOnly: boolean };
+let respawnPending: RespawnPlan | undefined, respawnFailure: string | undefined;
 const checkpointVersion = roomCheckpointVersion({ handBell: handBellEnabled, cloak: !!cloak, doors: doorDefinitions.length, glass: glassDefinitions.length, monster: !!monsterDefinition });
 const checkpoints = new CheckpointProgress<RoomCheckpoint>(chapter ? checkpointSites(chapter.level) : []);
 // The checkpoint the current run was restored from; replays start only at the entry.
@@ -178,14 +182,19 @@ applyPreferences();
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
 let throwPointer: { id: number; x: number; y: number; dragged: boolean } | undefined;
 // Adapter-only aim state. Commands still carry an absolute world aim.
-let cursorAim = false, heading: { x: number; y: number } | undefined;
+// aimFromHeading marks an aim derived from this run's movement heading, which
+// does not outlive the run.
+let cursorAim = false, aimFromHeading = false;
+const heading = new MovementHeading();
 const DEFAULT_THROW_REACH = 2.5;
-/** Without a fresh cursor or drag aim, aim along the last issued nonzero
- * movement. Before any movement, the caller's existing default stays. */
+/** Without a fresh cursor or drag aim, aim along this run's last issued nonzero
+ * movement. Before any movement in the run, the caller's existing default stays. */
 function headingAim(fallback: { x: number; y: number }) {
-  if (!heading) return fallback;
+  const direction = heading.current(performance.now());
+  aimFromHeading = !!direction;
+  if (!direction) return fallback;
   const p = player.snapshot();
-  return { x: p.x + heading.x * DEFAULT_THROW_REACH, y: p.y + heading.y * DEFAULT_THROW_REACH };
+  return { x: p.x + direction.x * DEFAULT_THROW_REACH, y: p.y + direction.y * DEFAULT_THROW_REACH };
 }
 const keyboardAim = () => cursorAim ? aim : headingAim(aim);
 const buttonAim = () => { const p = player.snapshot(); return headingAim({ x: p.x + 2, y: p.y }); };
@@ -203,16 +212,16 @@ async function replay() {
 const inputEvents: { type: string; trusted: boolean; pointerType?: string; action: string }[] = [];
 function record(event: Event, action: string) { inputEvents.push({ type: event.type, trusted: event.isTrusted, ...(event instanceof PointerEvent ? { pointerType: event.pointerType } : {}), action }); if (inputEvents.length > 64) inputEvents.shift(); }
 const pointers = new Map<number, string>(), keys = new Set<string>();
-// Editing keys pauses play; it also holds a pending capture respawn until Resume.
-let bindings = bindingPanel((next) => { bindings = next; }, () => { if (active || respawnPending) suspend(); else release(); });
+// Editing keys pauses play; it also holds a pending capture respawn until
+// Resume, like an ordinary pause: returning to the page does not complete it.
+let bindings = bindingPanel((next) => { bindings = next; }, () => { if (respawnPending) { respawnPending.resumeOnly = true; suspend(); } else if (active) suspend(); else release(); });
 function controls() {
   const held = new Set([...pointers.values(), ...[...keys].map((code) => actionForKey(bindings, code))]);
   // A touch stick, when engaged, owns direction and chooses a gait by how far
   // it is pushed; held Sneak/Run buttons and keys still apply on top of it.
   const stick = touchStick.reading();
   const move = stick.active ? normalizeMovement(stick.x, stick.y) : normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up')));
-  const length = Math.hypot(move.x, move.y);
-  if (length > 0) heading = { x: move.x / length, y: move.y / length };
+  heading.update(move, performance.now());
   commands.push(move, { kind: 'run', held: held.has('run') || stick.gait === 'run' }, { kind: 'sneak', held: held.has('sneak') || stick.gait === 'sneak' },
     { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) button.setAttribute('aria-pressed', String(held.has(button.dataset.held!)));
@@ -265,20 +274,25 @@ function suspend() {
   clearTimeout(respawnTimer);
   audio.pause();
   active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = strings.resumeButton;
-  status.textContent = failure ? strings.roomStopped : respawnPending ? strings.caughtHeld : strings.roomPaused;
+  status.textContent = failure ? (recoverable() ? strings.roomStoppedCheckpoint : strings.roomStopped) : respawnPending ? strings.caughtHeld : strings.roomPaused;
   // A held respawn always keeps a path forward: Resume completes it.
   if (respawnPending && !failure && !opening) pause.disabled = false;
   captions.reset(); drawCaptions();
 }
-/** Complete a pending capture respawn once the page is visible again, keeping
- * the remainder of the caught beat. A newer open supersedes this plan. */
+/** Complete a pending capture respawn once the page is visible and focused
+ * again, keeping the remainder of the caught beat. Ordinary play never runs in
+ * an unfocused window (blur pauses it), and neither does a respawn. A hold that
+ * waits for Resume is left alone. A newer open supersedes this plan. */
 function armRespawn() {
   clearTimeout(respawnTimer);
   const plan = respawnPending;
-  if (!plan || opening || failure || document.visibilityState !== 'visible') return;
+  if (!plan || plan.resumeOnly || opening || failure || document.visibilityState !== 'visible' || !document.hasFocus()) return;
   status.textContent = strings.caughtStatus; pause.disabled = true;
-  respawnTimer = window.setTimeout(() => { if (respawnPending === plan && !opening) void openRoom(plan.origin); }, Math.max(0, plan.dueAt - performance.now()));
+  respawnTimer = window.setTimeout(() => { if (respawnPending === plan && !opening) void openRoom(plan.origin, plan); }, Math.max(0, plan.dueAt - performance.now()));
 }
+/** After a failure, Resume can reopen the latest active checkpoint: it is
+ * CPU-side data, independent of the lost device, context or audio graph. */
+const recoverable = () => !!failure && !!checkpoints.active && !!entryCheckpoint;
 /** Read-only capture at a committed tick boundary while this frame still owns
  * the room: no tick runs, and an open awaits this frame before replacing it. */
 async function considerCheckpoint() {
@@ -323,7 +337,7 @@ async function frame() {
     draw();
     if (caught && !opening) {
       // Respawn at the latest activated checkpoint, or the entry without one.
-      catches++; respawnPending = { origin: checkpoints.active, dueAt: performance.now() + 650 };
+      catches++; respawnPending = { origin: checkpoints.active, dueAt: performance.now() + 650, resumeOnly: false };
       suspend(); armRespawn();
     }
     else if (player.snapshot().completed && !opening) {
@@ -338,13 +352,18 @@ async function frame() {
   } catch (error) { if (!opening) stopped(error); }
   finally { inFlight = false; if (active) scheduleTick(); }
 }
+/** A failure ends the run. Checkpoint progress is kept: with an active
+ * checkpoint, Resume reopens it on a fresh solver, device and audio graph, and
+ * Restart remains the full chapter restart. A held respawn's catch is already
+ * counted; its origin is the latest active checkpoint or the entry. */
 function stopped(error: unknown) {
   respawnPending = undefined; clearTimeout(respawnTimer);
-  failure = String(error); failureAudio = audio.snapshot(); suspend(); pause.disabled = true; restart.disabled = !entryCheckpoint;
+  failure = String(error); failureAudio = audio.snapshot(); suspend(); pause.disabled = !recoverable() || opening; restart.disabled = !entryCheckpoint;
 }
 /** Start/Restart open the entry and clear checkpoint progress; a capture
- * respawn opens its retained checkpoint (or the entry when none is active). */
-async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>) {
+ * respawn opens its retained checkpoint (or the entry when none is active).
+ * `automatic` is the plan of a respawn opened by its timer, outside a gesture. */
+async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>, automatic?: RespawnPlan) {
   if (opening) return;
   opening = true;
   const began = performance.now(), previousFrame = framePromise;
@@ -389,9 +408,13 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>) {
     handBell = restored.bell;
     caught = false; rattle = restored.rattle; ticks = new AcousticTicks(new AmbientBackend(solver, world.ambient), sensors.length);
     failure = undefined; failureAudio = undefined; measuredPeak = 0; inputLog.length = 0; replayOverflow = false;
-    measuredClassPeaks.fill(0); runOrigin = origin?.site.id ?? ENTRY_CHECKPOINT; checkpointPending = undefined;
-    // Keep the chosen pitch and the aim's offset from the player across runs.
-    const placed = player.snapshot(); aim = { x: placed.x + aimOffset.x, y: placed.y + aimOffset.y };
+    measuredClassPeaks.fill(0); runOrigin = origin?.site.id ?? ENTRY_CHECKPOINT; checkpointPending = undefined; respawnFailure = undefined;
+    // Keep the chosen pitch. A fresh cursor aim stays at the cursor; another
+    // chosen aim keeps its offset from the player. A movement heading belongs
+    // to one run: its aim returns to the room default (+2 m in x).
+    const placed = player.snapshot();
+    if (!cursorAim) aim = aimFromHeading ? { x: placed.x + 2, y: placed.y } : { x: placed.x + aimOffset.x, y: placed.y + aimOffset.y };
+    heading.reset(); aimFromHeading = false;
     release(); cameraSnap = true; draw(); run++; restartMs = performance.now() - began;
     saveProgress(false);
     document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
@@ -399,15 +422,27 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>) {
     active = true; pause.textContent = strings.pauseButton; status.textContent = strings.roomRunning;
     scheduleTick(true);
   } catch (error) {
-    stopped(error); await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
-    delete document.body.dataset.started; start.disabled = false; selector.disabled = false;
-  } finally { opening = false; }
+    if (automatic) {
+      // The timer opens outside a gesture, where a browser may refuse to resume
+      // audio. Return to the held caught state, also after an interruption during
+      // the open: Resume is a gesture and retries. Opens are exclusive, so no
+      // newer open owns the room here.
+      await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
+      respawnFailure = String(error); respawnPending = { ...automatic, resumeOnly: true }; suspend();
+      pause.disabled = false; restart.disabled = !entryCheckpoint;
+    } else {
+      stopped(error); await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
+      delete document.body.dataset.started; start.disabled = false; selector.disabled = false;
+    }
+  } finally { opening = false; if (failure) pause.disabled = !recoverable(); }
 }
 start.addEventListener('click', (event) => { record(event, 'start'); void openRoom(); });
 restart.addEventListener('click', (event) => { record(event, 'restart'); void openRoom(); });
 pause.addEventListener('click', (event) => { record(event, 'pause');
   // Resume after an interrupted caught beat completes that respawn now.
   if (respawnPending) { const plan = respawnPending; if (!opening && document.visibilityState === 'visible') void openRoom(plan.origin); return; }
+  // After a failure, Resume reopens the latest active checkpoint (not a catch).
+  if (failure) { const origin = checkpoints.active; if (origin && recoverable() && !opening && document.visibilityState === 'visible') void openRoom(origin); return; }
   if (active) suspend();
   else if (ticks && !failure && !inFlight && document.visibilityState === 'visible') {
     const epoch = ++lifecycleEpoch;
@@ -467,7 +502,7 @@ throwButton.addEventListener('pointerdown', (event) => {
 throwButton.addEventListener('pointermove', (event) => {
   if (throwPointer?.id !== event.pointerId) return;
   const dx = event.clientX - throwPointer.x, dy = event.clientY - throwPointer.y;
-  if (Math.hypot(dx, dy) > 6) { throwPointer.dragged = true; aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 }; }
+  if (Math.hypot(dx, dy) > 6) { throwPointer.dragged = true; aimFromHeading = false; aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 }; }
 });
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) throwButton.addEventListener(name, (event) => {
   if (throwPointer?.id !== (event as PointerEvent).pointerId) return;
@@ -499,7 +534,7 @@ stage.style.aspectRatio = `${width} / ${height}`;
 stage.style.setProperty('--room-aspect', String(width / height));
 stage.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
-  const rect = stage.getBoundingClientRect(); cursorAim = true; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
+  const rect = stage.getBoundingClientRect(); cursorAim = true; aimFromHeading = false; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
 });
 stage.addEventListener('contextmenu', (event) => event.preventDefault());
 // Touch movement: a floating stick anywhere on the play area, plus a fixed pad
@@ -536,7 +571,8 @@ window.addEventListener('keyup', (event) => {
   controls();
 });
 // Leaving pauses play and holds a pending capture respawn; returning to a
-// visible, focused page completes that respawn. Ordinary pauses stay explicit.
+// visible, focused page completes a lifecycle hold. Ordinary pauses and key-panel
+// holds stay explicit.
 window.addEventListener('blur', suspend);
 window.addEventListener('focus', armRespawn);
 screen.orientation?.addEventListener('change', () => { if (ticks) suspend(); armRespawn(); });
@@ -544,6 +580,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', () => { suspend(); });
 window.addEventListener('pageshow', armRespawn);
 Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumber, levelId: roomData.id, bell: handBell ? structuredClone(handBell) : undefined, doors: doorState ? structuredClone(doorState) : undefined, glass: glassState ? structuredClone(glassState) : undefined, monster: monster?.snapshot(), caught, catches, player: player.snapshot(), camera: camera.snapshot(), audio: audio.snapshot(), needle: nearbyNeedle().value, active, inFlight, opening, run, restartMs,
-  checkpoint: checkpoints.active ? { id: checkpoints.active.site.id, step: checkpoints.active.step, x: checkpoints.active.value.player.x, y: checkpoints.active.value.player.y } : null,
-  checkpointPending: checkpointPending ?? null, checkpointFailures: checkpoints.failures.map((entry) => ({ ...entry })), runOrigin, respawnPending: !!respawnPending, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
+  // Diagnostics only: checkpoint.mode and checkpointPending reflect the creature's hidden mode and must not drive player-facing UI.
+  checkpoint: checkpoints.active ? { id: checkpoints.active.site.id, step: checkpoints.active.step, x: checkpoints.active.value.player.x, y: checkpoints.active.value.player.y, mode: checkpoints.active.value.monster?.state.mode ?? null } : null,
+  checkpointPending: checkpointPending ?? null, checkpointFailures: checkpoints.failures.map((entry) => ({ ...entry })), runOrigin, respawnPending: !!respawnPending,
+  respawnHold: respawnPending ? (respawnPending.resumeOnly ? 'resume' : 'return') : null, respawnFailure: respawnFailure ?? null, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
 draw();

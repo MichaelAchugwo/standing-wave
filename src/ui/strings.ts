@@ -85,6 +85,7 @@ export const strings = {
   roomRunning: 'Room running. Headphones recommended.',
   roomPaused: 'Paused. Held controls released.',
   roomStopped: 'The room stopped. Restart to try again.',
+  roomStoppedCheckpoint: 'The room stopped. Resume to return to the last checkpoint, or Restart the chapter.',
   pauseButton: 'Pause',
   resumeButton: 'Resume',
   caughtStatus: 'Caught. Starting again…',
