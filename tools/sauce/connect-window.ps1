@@ -3,34 +3,65 @@ param([switch]$CheckLayout)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+$null = [Windows.Forms.Application]::SetHighDpiMode([Windows.Forms.HighDpiMode]::PerMonitorV2)
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = [Windows.Forms.Form]::new()
 $form.Text = 'Standing Wave - Connect Sauce Labs'
-$form.AutoScaleMode = 'None'
-$form.ClientSize = [Drawing.Size]::new(500, 440)
+$form.AutoScaleMode = 'Dpi'
 $form.StartPosition = 'CenterScreen'
-$form.FormBorderStyle = 'FixedDialog'
-$form.MaximizeBox = $false
-$form.Font = [Drawing.Font]::new('Segoe UI', 10)
-function Add-Label([string]$Text, [int]$Y, [int]$Height = 25) {
-    $label = [Windows.Forms.Label]::new(); $label.Text = $Text
-    $label.SetBounds(24, $Y, 452, $Height); $form.Controls.Add($label); return $label
+$form.FormBorderStyle = 'Sizable'
+$form.MaximizeBox = $true
+$form.Font = [Drawing.Font]::new('Segoe UI', 24, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+$screenArea = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form.ClientSize = [Drawing.Size]::new([Math]::Min(760, $screenArea.Width - 40), [Math]::Min(840, $screenArea.Height - 80))
+$form.MinimumSize = [Drawing.Size]::new([Math]::Min(420, $screenArea.Width), [Math]::Min(480, $screenArea.Height))
+$scroll = [Windows.Forms.Panel]::new(); $scroll.Dock = 'Fill'; $scroll.AutoScroll = $true; $form.Controls.Add($scroll)
+$content = [Windows.Forms.Panel]::new(); $scroll.Controls.Add($content)
+$script:sauceRows = [Collections.Generic.List[Windows.Forms.Control]]::new()
+function Add-Row([Windows.Forms.Control]$Control) {
+    $content.Controls.Add($Control); $script:sauceRows.Add($Control); return $Control
 }
-$null = Add-Label 'Connect for real Android and iPhone tests.' 20
-$null = Add-Label '1. Open settings. Copy your username and access key.' 54
-$settings = [Windows.Forms.LinkLabel]::new(); $settings.Text = 'Open Sauce account settings'
-$settings.SetBounds(24, 83, 350, 27); $form.Controls.Add($settings)
-$null = Add-Label '2. Paste them here. Your access key stays hidden.' 121
-$null = Add-Label 'Username' 157
-$username = [Windows.Forms.TextBox]::new(); $username.SetBounds(130, 154, 346, 30); $username.MaxLength = 256; $form.Controls.Add($username)
-$null = Add-Label 'Access key' 199
-$key = [Windows.Forms.TextBox]::new(); $key.SetBounds(130, 196, 346, 30); $key.MaxLength = 512; $key.UseSystemPasswordChar = $true; $form.Controls.Add($key)
-$null = Add-Label 'Region' 241
-$region = [Windows.Forms.ComboBox]::new(); $region.SetBounds(130, 238, 346, 30)
-$region.DropDownStyle = 'DropDownList'; $null = $region.Items.Add('Europe (eu-central-1)'); $null = $region.Items.Add('US West (us-west-1)'); $region.SelectedIndex = 0; $form.Controls.Add($region)
-$connect = [Windows.Forms.Button]::new(); $connect.Text = 'Connect'; $connect.SetBounds(130, 282, 140, 38); $form.Controls.Add($connect)
-$close = [Windows.Forms.Button]::new(); $close.Text = 'Close'; $close.SetBounds(336, 282, 140, 38); $form.Controls.Add($close)
-$status = Add-Label 'Encrypted on this Windows account, outside the game folder. This only checks your account; it does not start a phone test.' 339 75
+function Add-Label([string]$Text) {
+    $label = [Windows.Forms.Label]::new(); $label.Text = $Text
+    $label.AutoSize = $false; $null = Add-Row $label; return $label
+}
+$heading = Add-Label 'Connect Sauce Labs'
+$heading.Font = [Drawing.Font]::new('Segoe UI', 30, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+$null = Add-Label 'Copy your account details from Sauce Labs.'
+$settings = [Windows.Forms.LinkLabel]::new(); $settings.Text = 'Open Sauce account settings'; $null = Add-Row $settings
+$null = Add-Label 'Username'
+$username = [Windows.Forms.TextBox]::new(); $username.AutoSize = $false; $username.MaxLength = 256; $null = Add-Row $username
+$null = Add-Label 'Access key'
+$key = [Windows.Forms.TextBox]::new(); $key.AutoSize = $false; $key.MaxLength = 512; $key.UseSystemPasswordChar = $true; $null = Add-Row $key
+$null = Add-Label 'Region'
+$region = [Windows.Forms.ComboBox]::new(); $region.DropDownStyle = 'DropDownList'
+$null = $region.Items.Add('Europe (eu-central-1)'); $null = $region.Items.Add('US West (us-west-1)'); $region.SelectedIndex = 0; $null = Add-Row $region
+$connect = [Windows.Forms.Button]::new(); $connect.Text = 'Connect'; $null = Add-Row $connect
+$close = [Windows.Forms.Button]::new(); $close.Text = 'Close'; $null = Add-Row $close
+$status = Add-Label 'Your key is encrypted on this Windows account, outside the game folder. Connecting does not start a phone test.'
+function Update-SauceLayout {
+    # A single wide column keeps fields readable on narrow remote desktops.
+    # Reserve scrollbar space from the start, avoiding width/height oscillation.
+    $contentWidth = [Math]::Max(280, $scroll.ClientSize.Width - [Windows.Forms.SystemInformation]::VerticalScrollBarWidth)
+    $rowWidth = $contentWidth - 48; $nextY = 24
+    $content.Width = $contentWidth
+    foreach ($control in $script:sauceRows) {
+        $rowHeight = if ($control -is [Windows.Forms.TextBox]) { [Math]::Max(52, $control.PreferredHeight + 16) }
+            elseif ($control -is [Windows.Forms.ComboBox]) { $control.PreferredHeight }
+            elseif ($control -is [Windows.Forms.Button]) { [Math]::Max(56, $control.Font.Height + 20) }
+            else { [Math]::Max(32, $control.GetPreferredSize([Drawing.Size]::new($rowWidth, 0)).Height + 8) }
+        $control.SetBounds(24, $nextY, $rowWidth, $rowHeight)
+        $nextY = $control.Bottom + 12
+    }
+    $content.Height = $nextY + 12
+    $scroll.AutoScrollMinSize = [Drawing.Size]::new(0, $content.Height)
+}
+$form.Add_Resize({ Update-SauceLayout })
+$form.Add_Shown({ Update-SauceLayout; $username.Focus() })
+$status.Add_TextChanged({
+    Update-SauceLayout
+    $scroll.AutoScrollPosition = [Drawing.Point]::new(0, [Math]::Max(0, $status.Bottom - $scroll.ClientSize.Height + 24))
+})
 $settings.TabIndex = 0; $username.TabIndex = 1; $key.TabIndex = 2; $region.TabIndex = 3; $connect.TabIndex = 4; $close.TabIndex = 5
 $form.AcceptButton = $connect; $form.CancelButton = $close
 $script:sauceWorker = $null; $script:saucePending = $null
@@ -78,19 +109,30 @@ $timer.Add_Tick({
 })
 $close.Add_Click({ $form.Close() })
 $form.Add_FormClosing({ param($sender, $eventArgs) if ($script:saucePending) { $eventArgs.Cancel = $true } })
-$form.ClientSize = [Drawing.Size]::new(500, 440)
+Update-SauceLayout
 try {
     if ($CheckLayout) {
         if (!$key.UseSystemPasswordChar -or $region.SelectedIndex -ne 0 -or $key.Text.Length -or $username.Text.Length) { throw 'Unsafe initial prompt.' }
-        $form.Show(); [Windows.Forms.Application]::DoEvents(); $form.PerformLayout()
-        foreach ($control in $form.Controls) { if ($control.Right -gt $form.ClientSize.Width -or $control.Bottom -gt $form.ClientSize.Height) { throw ("A prompt control is clipped: {0}; client {1}; bounds {2}" -f $control.GetType().Name, $form.ClientSize, $control.Bounds) } }
-        $bitmap = [Drawing.Bitmap]::new($form.Width, $form.Height)
-        try {
-            $form.DrawToBitmap($bitmap, [Drawing.Rectangle]::new(0, 0, $form.Width, $form.Height))
-            $directory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\artifacts'))
-            $null = New-Item -ItemType Directory -Path $directory -Force
-            $bitmap.Save((Join-Path $directory 'sauce-connect-layout.png'))
-        } finally { $bitmap.Dispose() }
+        $form.Show(); [Windows.Forms.Application]::DoEvents()
+        foreach ($size in @([Drawing.Size]::new(500, 740), [Drawing.Size]::new(740, 740))) {
+            $form.ClientSize = $size; Update-SauceLayout; $scroll.AutoScrollPosition = [Drawing.Point]::Empty; [Windows.Forms.Application]::DoEvents()
+            $previousBottom = 0
+            foreach ($control in $script:sauceRows) {
+                if ($control.Left -lt 0 -or $control.Right -gt $content.ClientSize.Width -or $control.Top -lt $previousBottom -or $control.Bottom -gt $content.Height) { throw 'A prompt control overlaps or is clipped.' }
+                $previousBottom = $control.Bottom
+            }
+            foreach ($field in @($username, $key)) {
+                if ($field.Width -lt 350 -or $field.Height -lt 52 -or $field.Font.Height -lt 24) { throw ('Account field is too small: {0} x {1}, font {2}, form {3}, content {4}' -f $field.Width, $field.Height, $field.Font.Size, $form.ClientSize, $content.Size) }
+            }
+            if ($connect.Height -lt 56 -or !$scroll.AutoScroll -or !$form.MaximizeBox) { throw 'Large-form navigation is unavailable.' }
+            $bitmap = [Drawing.Bitmap]::new($form.Width, $form.Height)
+            try {
+                $form.DrawToBitmap($bitmap, [Drawing.Rectangle]::new(0, 0, $form.Width, $form.Height))
+                $directory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\artifacts'))
+                $null = New-Item -ItemType Directory -Path $directory -Force
+                $bitmap.Save((Join-Path $directory ('sauce-connect-large-' + $size.Width + '.png')))
+            } finally { $bitmap.Dispose() }
+        }
         # Blank-form validation only: never connect, decrypt an existing key or capture user input.
         $connect.PerformClick()
         if ($script:saucePending -or $status.Text -notlike 'Paste both*') { throw 'Blank-input validation failed.' }
@@ -100,7 +142,10 @@ try {
         $deadline = [DateTime]::UtcNow.AddSeconds(10)
         while ($script:saucePending -and [DateTime]::UtcNow -lt $deadline) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
         if ($script:saucePending -or !$connect.Enabled -or $key.Text.Length -or $status.Text -notlike 'Enter your Sauce username*') { throw 'Asynchronous invalid-input recovery failed.' }
+        $statusBounds = $status.RectangleToScreen($status.ClientRectangle)
+        $viewportBounds = $scroll.RectangleToScreen($scroll.ClientRectangle)
+        if ($statusBounds.Top -lt $viewportBounds.Top -or $statusBounds.Bottom -gt $viewportBounds.Bottom) { throw 'Connection result is outside the visible scroll area.' }
         $username.Clear()
-        Write-Output 'Prompt layout, masked/cleared key, blank-input rejection and asynchronous recovery passed; no account request made.'
+        Write-Output 'Large prompt at 500/740 pixels, large full-width inputs, scrolling, masked/cleared key and asynchronous recovery passed; no account request made.'
     } else { $null = $form.ShowDialog() }
 } finally { $key.Clear(); $timer.Dispose(); $form.Dispose() }
