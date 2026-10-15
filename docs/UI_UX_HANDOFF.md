@@ -108,16 +108,44 @@ When merging `codex/ui-ux-upgrade` with the gameplay branch, the following optio
   - `npm run build` (`node tools/build.mjs`): **PASS** (exit 0, `dist/build-info.json` provenance updated)
 - **Unit & Audit Suite**:
   - `npm test` (`vitest run`): **47 / 47 test files passed (236 / 236 tests)**, including `tests/unit/audit.test.ts` (player-facing vocabulary audit) and `tests/unit/perf-preflight.test.ts` (build provenance verification).
-- **Playwright Browser Suite (`SW_BROWSER_PORT=4179 SW_AUDIO_OUTPUT=fake`)**:
-  - `tests/browser/ui-ux.spec.ts`: **PASS**
-  - `tests/browser/short-landscape.spec.ts`: **PASS**
-  - `tests/browser/settings.spec.ts`: **PASS**
-  - `tests/browser/keybindings.spec.ts`: **PASS**
-  - `tests/browser/bell-room.spec.ts`: **PASS**
-  - `tests/browser/sound-captions.spec.ts`: **PASS**
-  - `tests/browser/foundations.spec.ts`: **PASS**
-  - `tests/browser/campaign.spec.ts`: **PASS**
+- **Playwright Browser Suite (`SW_BROWSER_PORT=4179 SW_AUDIO_OUTPUT=fake` locally on Windows)**:
+  - `tests/browser/ui-ux.spec.ts` (3/3): **PASS**
+  - `tests/browser/short-landscape.spec.ts` (1/1): **PASS**
+  - `tests/browser/settings.spec.ts` (6/6): **PASS**
+  - `tests/browser/keybindings.spec.ts` (7/7): **PASS**
+  - `tests/browser/bell-room.spec.ts` (2/2): **PASS**
+  - `tests/browser/foundations.spec.ts` (14/14): **PASS**
+  - `tests/browser/campaign.spec.ts` (2/2): **PASS**
 
-### 6.2 Remaining Limitations
-- **Physical Phone Acceptance Not Complete**: All mobile viewport, safe-area, and multi-touch checks in this environment were executed using headless/emulated Chromium touch (`CDP Input.dispatchTouchEvent` and responsive viewports `390×844`, `390×699`, `390×695`, `844×390`, `755×298`, `640×280`). Per `docs/REQUIREMENTS.md`, emulated touch is a regression guard only and is **not** physical-phone evidence; real Android Chrome and iPhone Safari device acceptance on midrange hardware remains required.
+### 6.2 Google Colab Hardware GPU Verification (`colab-hardware` under Authenticated Xvfb)
+- **Allocation & Provisioning**:
+  - Followed the H100-first runbook (`tools/colab/README.md`, `docs/COLAB_TESTING.md`): H100 allocation attempts (`standing-wave-uiux-h100-9a2b61fcaf8e`, `standing-wave-uiux-h100-f41ecc35ff19`) returned HTTP 503 (`Service Unavailable`); session absence was verified before allocating `G4`.
+  - `G4` allocated an **NVIDIA RTX PRO 6000 Blackwell Server Edition** (`driver_version: 580.82.07`, Vulkan `1.4.312`, `PHYSICAL_DEVICE_TYPE_DISCRETE_GPU`).
+  - Provisioned **Node `v24.19.0`**, **npm `11.17.0`**, **Google Chrome `155.0.8059.79`** (`chrome_deb_sha256: b7726070ca707965e9a17b38e4f15ba283bf6f65c339626c092862af7b19badc`), and private NVIDIA Vulkan userspace libraries (`--extract-only`).
+- **Iterative Hardware Finding & Fix**:
+  - On the initial G4 hardware run at commit `5c59fd3956dcc0fdbdc68c8696226c708815e242` (retained archive `standing-wave-uiux-g4-fc6761184b3f-evidence.tar.gz`, SHA-256 `196eb8638f5c42948d035521f216fba203e8293eaa6ce50e225d44d1c1df9967`), `tests/browser/ui-ux.spec.ts` test #1 caught a `0.2s` CSS `border-color` transition lag on `.entry-links a` in `src/ui/style.css` when `#continue` un-hid on the fast Linux Chrome 155 runtime (`383ms` total test runtime).
+  - Removed `border-color 0.2s` from `.entry-links a` transition in `src/ui/style.css` so primary/secondary CTA borders switch instantaneously when `#continue` becomes visible.
+- **Clean Hardware GPU Verification Pass (Commit `c2df00d8c6d64131db15139980897a032ec86152`)**:
+  - Cloned from uploaded bundle (`bundle_sha256: 24a3b32c18130dcad23fa6fb4c080efd42b53a91cad564be9094dee19398b232`), verified `source_clean_before: true`.
+  - `lint`, `typecheck`, `unit` (**236 / 236 unit tests passed across 75 suites**), `build`, and `room:build` all exited `0`.
+  - **29 / 29 UI/UX, short-landscape, settings, keybindings, M0 foundation, and room prototype browser tests passed** (`0` skipped, `0` unexpected, `0` flaky, `33.84s`) under `SW_BROWSER_PROFILE=colab-hardware` + `xvfb-run -a -s '-screen 0 1440x1000x24'`:
+    - `tests/browser/ui-ux.spec.ts` (`3/3` passed)
+    - `tests/browser/short-landscape.spec.ts` (`1/1` passed)
+    - `tests/browser/settings.spec.ts` (`6/6` passed)
+    - `tests/browser/keybindings.spec.ts` (`7/7` passed)
+    - `tests/browser/foundations.spec.ts` (`12/12` M0 foundation + room prototype tests passed)
+  - Hardware capability & CDP `SystemInfo.getInfo` (`gpu-startup`) attachments verified `nvidia / blackwell` (`isFallbackAdapter: false`) for WebGPU, `Google Inc. (NVIDIA) / ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA RTX PRO 6000 Blackwell Server Edition (0x00002BB5)), NVIDIA-580.82.7.0)` for WebGL2, zero console/network errors across all 32 audit attachments, and `processCrashCount: 0` before and after every test.
+  - Downloaded and verified evidence archive `artifacts/colab/standing-wave-uiux-g4-3fd6a7e6f730-evidence.tar.gz` (SHA-256: `d221272a11edf2ad1de038ba5ecc02a9b7feda68c1d9327bac04ee2a9ef90147`, `32` manifest files verified).
+  - Stopped session `standing-wave-uiux-g4-3fd6a7e6f730` and confirmed `No active sessions found on server.`
+
+### 6.3 Sauce Labs Real-Phone Attempt & RDC Job Audit (`2026-10-15`)
+- Built single-bundle room artifact (`npm run room:build` → `artifacts/room-build/room.html`, single JS chunk `assets/room-CuRjmUqq.js`, single CSS chunk `assets/room-CY9dUaZH.css`).
+- Pre-run RDC job audit (`tools/sauce/audit-jobs.ps1`, saved to `artifacts/sauce/ui-ux-pre-audit.json` at `2026-10-15T15:08:53Z`) confirmed authentication against `eu-central-1` and `active: 0` (`count: 54` historical jobs).
+- Executed sequential one-device-at-a-time real-phone room checks via `tools/sauce/run-phone.ps1 --workload=room`:
+  1. `iPhone_15_free` (`artifacts/room/ios-iphone15-ui-ux-20261015.json`): Sauce Labs returned HTTP 500 `Warning: You have 0 public device concurrency so you can only access private devices, Please Talk to your org admin if usage of public device concurrency is needed.`
+  2. `Samsung_Galaxy_S23_FE_free` (`artifacts/room/android-s23fe-ui-ux-20261015.json`): Sauce Labs returned the identical HTTP 500 `0 public device concurrency` response.
+- Post-run RDC job audit (`artifacts/sauce/ui-ux-post-audit-20261015.json` at `2026-10-15T15:15:03Z`) confirmed `active: 0` (`count: 54`), verifying no orphaned or running RDC sessions remain.
+
+### 6.4 Remaining Limitations
+- **Physical Phone Acceptance Not Complete**: While the single-script/single-style `artifacts/room-build/` bundle is built and ready for `tools/sauce/run-phone.ps1 --workload=room`, the Sauce Labs account's public-device trial concurrency on `eu-central-1` is currently `0` (`0 public device concurrency`). All mobile viewport, safe-area, and multi-touch checks on this branch were verified via Chromium touch emulation (`CDP Input.dispatchTouchEvent` and responsive viewports `390×844`, `390×699`, `390×695`, `844×390`, `755×298`, `640×280`) both locally and on the Google Colab Linux Chrome 155 NVIDIA GPU runtime. Per `docs/REQUIREMENTS.md`, emulated touch and Colab desktop Linux Chrome are regression guards only and are **not** physical-phone evidence; real Android Chrome and iPhone Safari device acceptance on midrange hardware remains required once public/private device concurrency is available.
 - **Full Game Completion**: Campaign and gameplay dynamics are concurrently under active development on the companion gameplay branch; full game acceptance is not claimed here.
