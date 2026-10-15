@@ -11,8 +11,8 @@ import { hashJson } from '../../src/core/hash';
 import { AmbientBackend } from '../../src/world/ambient';
 import { BOT_PROTOCOL, botCorpus, RecklessBot } from './bots';
 
-const [chapterArg, indexArg, mode] = process.argv.slice(2), draft = chapterArg === 'draft5', chapter = draft ? 5 : Number(chapterArg), index = Number(indexArg);
-if (process.argv.length !== 5 || (!draft && ![2, 3].includes(chapter)) || !Number.isInteger(index) || index < 0 || index >= 100 || !['reckless', 'frozen-entry', 'frozen-world'].includes(mode ?? '')) throw new Error('Usage: bot-trial.ts 2|3|draft5 index=0..99 reckless|frozen-entry|frozen-world');
+const [chapterArg, indexArg, mode] = process.argv.slice(2), draft = chapterArg === 'draft4' || chapterArg === 'draft5', chapter = draft ? Number(chapterArg!.slice(5)) : Number(chapterArg), index = Number(indexArg);
+if (process.argv.length !== 5 || (!draft && ![2, 3].includes(chapter)) || !Number.isInteger(index) || index < 0 || index >= 100 || !['reckless', 'frozen-entry', 'frozen-world'].includes(mode ?? '')) throw new Error('Usage: bot-trial.ts 2|3|draft4|draft5 index=0..99 reckless|frozen-entry|frozen-world');
 const corpus = botCorpus(), trial = corpus[index]!, c = draft ? loadChapterDraft(chapter) : loadChapter(chapter), definition = { ...c.monster!, seed: trial.monsterSeed };
 // This runner uses advanceEncounter. Mechanism-bearing drafts need the full
 // room-tick path before they can be admitted to this diagnostic.

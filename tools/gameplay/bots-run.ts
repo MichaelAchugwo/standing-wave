@@ -9,18 +9,18 @@ const args = process.argv.slice(2), count = Number(args.find((a) => a.startsWith
 const output = args.find((a) => a.startsWith('--out='))?.slice(6) ?? 'artifacts/gameplay/bot-diagnostic.json';
 const modes = args.find((a) => a.startsWith('--modes='))?.slice(8).split(',') ?? ['reckless'];
 const draftArg = args.find((a) => a.startsWith('--draft='));
-if (args.some((a) => !/^--(?:trials|out|modes|draft)=/.test(a)) || new Set(args.map((a) => a.split('=')[0])).size !== args.length || args.length > 4 || (draftArg !== undefined && draftArg !== '--draft=5') || !output || !Number.isInteger(count) || count < 1 || count > 100 || !modes.length || new Set(modes).size !== modes.length || modes.some((m) => !['reckless', 'frozen-entry', 'frozen-world'].includes(m))) throw new Error('Use --trials=1..100 --modes=reckless,frozen-entry,frozen-world --out=path [--draft=5]');
-const chapters = draftArg ? [5] : [2, 3];
+if (args.some((a) => !/^--(?:trials|out|modes|draft)=/.test(a)) || new Set(args.map((a) => a.split('=')[0])).size !== args.length || args.length > 4 || (draftArg !== undefined && draftArg !== '--draft=4' && draftArg !== '--draft=5') || !output || !Number.isInteger(count) || count < 1 || count > 100 || !modes.length || new Set(modes).size !== modes.length || modes.some((m) => !['reckless', 'frozen-entry', 'frozen-world'].includes(m))) throw new Error('Use --trials=1..100 --modes=reckless,frozen-entry,frozen-world --out=path [--draft=4|5]');
+const chapters = draftArg ? [Number(draftArg.slice(8))] : [2, 3];
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', windowsHide: true }).trim();
 async function fingerprint() {
   const files = git('ls-files', '-co', '--exclude-standard', '-z').split('\0').filter((p) => /^(src\/|tools\/gameplay\/|package(?:-lock)?\.json$)/.test(p)).sort(), hash = createHash('sha256');
   for (const path of files) hash.update(path).update('\0').update(await readFile(path)).update('\0');
   return hash.digest('hex');
 }
-const corpus = botCorpus(), prefix = { schemaVersion: 1, protocol: BOT_PROTOCOL, corpus, count, modes, ...(draftArg ? { draft: 5 } : {}), seedCorpusHash: createHash('sha256').update(JSON.stringify(corpus)).digest('hex'),
+const corpus = botCorpus(), prefix = { schemaVersion: 1, protocol: BOT_PROTOCOL, corpus, count, modes, ...(draftArg ? { draft: Number(draftArg.slice(8)) } : {}), seedCorpusHash: createHash('sha256').update(JSON.stringify(corpus)).digest('hex'),
   source: { commit: git('rev-parse', 'HEAD'), dirty: !!git('status', '--porcelain', '--untracked-files=normal'), fingerprint: await fingerprint() },
   environment: { machine: `${platform()} ${release()} ${arch()}`, node: process.version, backend: 'Float32 CPU reference', hardwareAccelerated: false },
-  scope: `Development diagnostics for ${draftArg ? 'isolated chapter-five draft' : 'chapters 2-3 only'}. No G2/G3 acceptance: perception prerequisites, all shipped starts/checkpoints and authored ambient-cycle coverage are incomplete.` };
+  scope: `Development diagnostics for ${draftArg ? `isolated chapter-${draftArg.slice(8)} draft` : 'chapters 2-3 only'}. No G2/G3 acceptance: perception prerequisites, all shipped starts/checkpoints and authored ambient-cycle coverage are incomplete.` };
 await mkdir(dirname(output), { recursive: true });
 await writeFile(output, JSON.stringify({ ...prefix, status: 'running', trials: [] }, null, 2), { flag: 'wx' });
 const log = `${output}.jsonl`; await writeFile(log, '', { flag: 'wx' });
@@ -30,7 +30,7 @@ try {
 for (const chapter of chapters) for (const mode of modes) for (let index = 0; index < count; index++) {
   if (await fingerprint() !== prefix.source.fingerprint || git('rev-parse', 'HEAD') !== prefix.source.commit) throw new Error('Source changed during bot corpus; retained prefix is incomplete.');
   const trial = await new Promise<Trial>((resolve, reject) => {
-    const child = spawn(process.execPath, ['--import', 'tsx', 'tools/gameplay/bot-trial.ts', draftArg ? 'draft5' : String(chapter), String(index), mode], { windowsHide: true });
+    const child = spawn(process.execPath, ['--import', 'tsx', 'tools/gameplay/bot-trial.ts', draftArg ? `draft${chapter}` : String(chapter), String(index), mode], { windowsHide: true });
     let stdout = '', stderr = ''; child.stdout.on('data', (data) => { stdout += String(data); }); child.stderr.on('data', (data) => { stderr += String(data); });
     child.on('error', reject); child.on('close', (code) => { if (code !== 0) reject(new Error(`Trial ${chapter}/${mode}/${index} failed: ${stderr}`)); else { try { resolve(JSON.parse(stdout) as Trial); } catch (error) { reject(error); } } });
   });

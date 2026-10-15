@@ -16,8 +16,8 @@ it('freezes 100 distinct route and monster seed pairs independently of a diagnos
 });
 
 it('all seeded routes reach the exit through real static player collision when no monster blocks them', async () => {
-  for (const chapter of [2, 3, 5]) for (const trial of botCorpus()) {
-    const c = chapter === 5 ? loadChapterDraft(5) : loadChapter(chapter), player = new PlayerSimulation(c.map, c.roomData.spawn, c.floors, { exit: c.roomData.exit });
+  for (const chapter of [2, 3, 4, 5]) for (const trial of botCorpus()) {
+    const c = chapter >= 4 ? loadChapterDraft(chapter) : loadChapter(chapter), player = new PlayerSimulation(c.map, c.roomData.spawn, c.floors, { exit: c.roomData.exit });
     const bot = new RecklessBot(c.map, c.roomData.spawn, c.roomData.exit, trial.routeSeed);
     // No acoustics claim: the real player/collision path runs with a clocked
     // empty sensor backend to isolate errors in the generic navigation driver.
