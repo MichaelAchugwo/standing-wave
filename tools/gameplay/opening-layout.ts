@@ -114,22 +114,26 @@ function arrival() {
 
 /** 2 · Behind the bars, carved from solid rock. Thickets are walkable moss
  * (absorbing material with a moss floor): sound from a step inside one dies
- * before it reaches open air, so sneaking there goes unheard.
- * - Barred alcove x 9-43, y 9-49 (spawn (30, 36)); two-cell rods with two-cell
- *   air gaps at x 44-45 carry sound but stop both bodies. A thicket fills its
- *   south side (y 40-49) and its 0.78 m way out (x 13-22, y 50-54), which the
- *   creature cannot pass.
- * - The creature's room x 46-65, y 23-52, bare stone so a clap at the bars
- *   rings. It sleeps at (57, 37), leaving the player's centre 0.12 m of room
- *   on a metal grate lane (x 46-51, y 11-54) beside the bars: the SHORT, LOUD
- *   lane from the thicket band up to the exit hall (x 46-59, y 9-20), which
- *   the room enters through its bars-side opening (x 46-57, y 21-22).
- * - The LONG, QUIET lane is a thicket band under everything (y 55-72), an east
- *   corridor (x 70-83) and a top corridor (x 60-83, y 9-20) ending at the exit
- *   hall; stone walls separate it from the room, so the creature is never
- *   within a metre of it unless it walks in after a sound.
- * - A bare niche in the room's east wall (x 66-67, y 29-34) for a stone thrown
- *   through the bars. Exit (56, 15). */
+ * before it reaches open air.
+ * - Barred alcove x 9-43, y 9-49 (spawn (30, 36)), thicket on its north, west
+ *   and south sides and in its 0.78 m way out (x 13-22, y 50-54), which the
+ *   creature cannot pass. Bars (two-cell rods, two-cell air gaps) only at
+ *   x 44-45, y 9-20, opening onto the exit hall: a clap carries in there.
+ * - Exit hall x 46-59, y 9-20, moss floor, exit (48, 15).
+ * - The creature sleeps at (52, 38), facing west, in a bed of thicket
+ *   (x 46-58, y 21-43) under the hall: about 1.3 m of moss between its ears and
+ *   the hall keeps sneaking steps out of its hearing, even when it lies down
+ *   again up to 0.25 m short of its bed. Woken, it walks up into the hall,
+ *   which it fills, and searches there.
+ * - SHORT LANE: the overgrown passage (x 46-55, y 44-52, foot x 46-51,
+ *   y 53-54) up from the band into that bed. Neither it nor the gallery
+ *   admits the creature, so it is always in the bed (which its body fills) or
+ *   the hall, and the lane never reaches the exit past it.
+ * - LONG LANE: the thicket band (y 55-72, quiet) runs east to an echoing end
+ *   (x 90-105, moss floor, open air), an echoing east corridor (x 106-118,
+ *   y 21-72) and an echoing gallery (x 60-118, y 11-20, too low for the
+ *   creature) back west into the hall. Its last 9 m carry a walking or running
+ *   step to the bed; a sneaking one stays under the creature's hearing. */
 function behindTheBars() {
   const grid = new LayoutGrid(128, 96, 8);
   grid.paint(grid.shell, { material: MATERIAL.stone, floor: FLOOR.plain });
@@ -139,19 +143,19 @@ function behindTheBars() {
   thicket(rect(9, 9, 43, 10)); thicket(rect(9, 9, 10, 49));
   thicket(rect(9, 40, 43, 49)); // moss along the alcove's south side
   thicket(rect(13, 50, 22, 54)); // overgrown 0.78 m way out
-  open(rect(46, 23, 65, 52), FLOOR.plain); // the creature's room
-  open(rect(46, 9, 59, 20), FLOOR.plain); // exit hall
-  open(rect(46, 21, 57, 22), FLOOR.plain); // the room's opening into it, on the bars side
+  // Two-cell rods with two-cell air gaps onto the exit hall: sound passes, neither body fits.
+  open(rect(44, 9, 45, 20), FLOOR.plain);
+  for (let y = 9; y <= 20; y += 4) grid.paint(rect(44, y, 45, y + 1), { material: MATERIAL.stone });
+  open(rect(46, 9, 59, 20), FLOOR.moss); // exit hall
   thicket(rect(46, 9, 59, 10));
-  open(rect(46, 11, 51, 54), FLOOR.metal); // grate lane by the bars, down to the band
-  thicket(rect(9, 55, 83, 72)); // thicket band
-  thicket(rect(70, 9, 83, 72)); // east thicket corridor
-  thicket(rect(60, 9, 83, 20)); // top thicket corridor
-  open(rect(66, 29, 67, 34), FLOOR.plain); // bare niche in the room's east wall
-  // Two-cell rods with two-cell air gaps: sound passes, neither body fits.
-  open(rect(44, 9, 45, 49), FLOOR.plain);
-  for (let y = 9; y <= 49; y += 4) grid.paint(rect(44, y, 45, Math.min(y + 1, 49)), { material: MATERIAL.stone });
-  return chapterContent(2, grid, { spawn: { x: 30, y: 36 }, exit: { x: 56, y: 15 }, carriedStone: true, monster: { home: { x: 57, y: 37 }, heading: Math.PI, seed: 3917 } });
+  thicket(rect(46, 21, 58, 43)); // the creature's bed
+  thicket(rect(46, 44, 55, 52)); // short lane: the overgrown passage up into the bed
+  thicket(rect(46, 53, 51, 54)); // its narrow foot on the band
+  open(rect(60, 11, 118, 20), FLOOR.moss); // echoing gallery, too low for the creature
+  thicket(rect(9, 55, 89, 72)); // thicket band
+  open(rect(90, 55, 105, 72), FLOOR.moss); // the band's echoing east end
+  open(rect(106, 21, 118, 72), FLOOR.moss); // echoing east corridor
+  return chapterContent(2, grid, { spawn: { x: 30, y: 36 }, exit: { x: 48, y: 15 }, carriedStone: true, monster: { home: { x: 52, y: 38 }, heading: Math.PI, seed: 3917 } });
 }
 
 /** 3 · Fallen stones: halls carved from solid rock and lined with moss where

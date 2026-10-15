@@ -12,19 +12,21 @@ import { playScenario, type Step, type World } from './opening-play';
 const cell = (metres: number) => metres / ACOUSTICS.cellSize - 0.5;
 const creature = (world: World) => world.monster!.state;
 
-/** Behind the bars: clap once at the bars (it wakes, comes to look and goes
- * back), then the long quiet lane: the moss along the alcove's south side,
- * the overgrown way out, the thicket band under the grate lane, the walled
- * east corridor (walking is safe there) and the top thicket to the exit. */
+/** Behind the bars: clap once at the bars (it wakes, climbs into the exit hall
+ * to look and lies down again), then the long lane: the moss along the
+ * alcove's south side, the overgrown way out and the thicket band, walking,
+ * and once it sleeps, sneaking through the echoing end of the band, the east
+ * corridor and the gallery to the exit. */
 export const BARS_ROUTE: readonly Step[] = [
   { kind: 'clap', name: 'clap at the bars' },
   { kind: 'hold', name: 'down into the moss', dir: [0, 1], gait: 'sneak', until: { axis: 'y', past: 46 } },
   { kind: 'hold', name: 'west through the moss', dir: [-1, 0], until: { axis: 'x', past: 18 } },
   { kind: 'hold', name: 'down the overgrown way out', dir: [0, 1], until: { axis: 'y', past: 64 } },
-  { kind: 'hold', name: 'east along the band, under the grate lane', dir: [1, 0], until: { axis: 'x', past: 76 } },
+  { kind: 'hold', name: 'east along the thicket band', dir: [1, 0], gait: 'walk', until: { axis: 'x', past: 86 } },
   { kind: 'wait', name: 'wait until it sleeps again', until: (world) => creature(world).mode === 'sleep', limit: 1200 },
-  { kind: 'hold', name: 'up the walled east corridor', dir: [0, -1], gait: 'walk', until: { axis: 'y', past: 15 } },
-  { kind: 'hold', name: 'west along the top thicket', dir: [-1, 0], gait: 'sneak', until: { axis: 'x', past: 61.5 } },
+  { kind: 'hold', name: 'sneak into the echoing end of the band', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 112 } },
+  { kind: 'hold', name: 'up the echoing corridor', dir: [0, -1], until: { axis: 'y', past: 15.5 } },
+  { kind: 'hold', name: 'west along the gallery to the exit', dir: [-1, 0], until: { axis: 'x', past: 48.5 } },
   { kind: 'interact', name: 'use the exit' },
 ];
 

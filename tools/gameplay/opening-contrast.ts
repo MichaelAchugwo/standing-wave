@@ -12,12 +12,12 @@ import { hashJson } from '../../src/core/hash';
  * route with the grate crossing sneaked, as recorded, and walked instead.
  * Usage: opening-contrast.ts [--out=unused-report.json] */
 const lanes: { chapter: 2; name: string; start: [number, number]; dir: [number, number]; axis: 'x' | 'y'; past: number; gaits: Gait[] }[] = [
-  { chapter: 2, name: 'thicket band past the grate lane foot (y 64)', start: [18, 64], dir: [1, 0], axis: 'x', past: 76, gaits: ['sneak', 'walk'] },
-  { chapter: 2, name: 'top thicket toward the exit hall (y 15)', start: [76, 15], dir: [-1, 0], axis: 'x', past: 61, gaits: ['sneak', 'walk'] },
-  { chapter: 2, name: 'walled east corridor (x 76)', start: [76, 64], dir: [0, -1], axis: 'y', past: 16, gaits: ['walk'] },
-  { chapter: 2, name: 'moss along the alcove south side (y 46)', start: [30, 46], dir: [-1, 0], axis: 'x', past: 18, gaits: ['sneak'] },
-  { chapter: 2, name: 'grate lane beside the creature (x 49)', start: [49, 54], dir: [0, -1], axis: 'y', past: 15, gaits: ['sneak'] },
-  { chapter: 2, name: 'open alcove floor (x 38)', start: [38, 22], dir: [0, 1], axis: 'y', past: 38, gaits: ['sneak'] },
+  { chapter: 2, name: 'thicket band past the short lane foot (y 64)', start: [18, 64], dir: [1, 0], axis: 'x', past: 86, gaits: ['sneak', 'walk', 'run'] },
+  { chapter: 2, name: 'echoing end of the band (y 64)', start: [86, 64], dir: [1, 0], axis: 'x', past: 112, gaits: ['sneak', 'walk', 'run'] },
+  { chapter: 2, name: 'echoing east corridor (x 112)', start: [112, 70], dir: [0, -1], axis: 'y', past: 16, gaits: ['sneak', 'walk'] },
+  { chapter: 2, name: 'gallery into the exit hall (y 15.5)', start: [112, 15.5], dir: [-1, 0], axis: 'x', past: 49, gaits: ['sneak', 'walk'] },
+  { chapter: 2, name: 'moss along the alcove south side (y 46)', start: [30, 46], dir: [-1, 0], axis: 'x', past: 18, gaits: ['sneak', 'walk'] },
+  { chapter: 2, name: 'open alcove floor (x 38)', start: [38, 22], dir: [0, 1], axis: 'y', past: 38, gaits: ['sneak', 'walk'] },
 ];
 const results = [];
 for (const lane of lanes) for (const gait of lane.gaits) {

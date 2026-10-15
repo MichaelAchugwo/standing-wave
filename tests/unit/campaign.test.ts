@@ -45,12 +45,14 @@ describe('authored campaign opening', () => {
     };
     const player = reachable(PLAYER.radius, c.roomData.spawn), monster = reachable(MONSTER_BODY.radius, c.monster!.home);
     const spawn = c.level.spawn.y * width + c.level.spawn.x, exit = c.level.exit.y * width + c.level.exit.x;
-    expect(player.has(exit)).toBe(true); expect(monster.has(exit)).toBe(true);
+    expect(player.has(exit)).toBe(true);
+    // The creature can stand over the exit (within half a metre of it), so it can guard it.
+    expect([...monster].some((cell) => Math.hypot(cell % width - c.level.exit.x, Math.floor(cell / width) - c.level.exit.y) * size <= 0.5)).toBe(true);
     expect(monster.has(spawn)).toBe(false);
     // Acoustic gaps are air, though their width prevents either actor passing.
     if (number === 2) {
-      expect(c.materials[32 * width + 44]).toBe(0);
-      expect(circleFits(c.map, 44.5 * size, 32.5 * size, PLAYER.radius)).toBe(false);
+      expect(c.materials[15 * width + 44]).toBe(0);
+      expect(circleFits(c.map, 44.5 * size, 15.5 * size, PLAYER.radius)).toBe(false);
     }
     }
   });

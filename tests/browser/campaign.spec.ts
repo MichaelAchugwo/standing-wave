@@ -78,7 +78,7 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await page.screenshot({ path: `docs/shots/chapter-2-bars-${phone ? 'portrait' : 'desktop'}.png` });
   // Trusted browser touch injection exercises simultaneous Sneak + movement.
   // This is emulated Chrome input, not physical Android/iPhone evidence. The
-  // long quiet lane: moss, thicket band, then (once it sleeps) the walled corridor.
+  // long lane: moss, thicket band, then (once it sleeps) a sneak through the echoing end, corridor and gallery.
   const walkLegs = async (legs: readonly Leg[]) => {
     for (const leg of legs) {
       await hold(leg.direction, leg.sneak);

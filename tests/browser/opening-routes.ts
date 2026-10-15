@@ -9,18 +9,19 @@ const m = (cell: number) => (cell + 0.5) * 0.078125;
 export interface Leg { direction: Direction; axis: 'x' | 'y'; past: number; sneak: boolean }
 
 export const BARS = Object.freeze({
-  exit: { x: m(56), y: m(15), radius: 0.45 },
-  /** Through the moss and the thicket band to the walled east corridor. */
+  exit: { x: m(48), y: m(15), radius: 0.45 },
+  /** Through the alcove's moss and the overgrown way out, then walking the thicket band. */
   toCorridor: [
     { direction: 'down', axis: 'y', past: m(46), sneak: true },
     { direction: 'left', axis: 'x', past: m(18), sneak: true },
     { direction: 'down', axis: 'y', past: m(64), sneak: true },
-    { direction: 'right', axis: 'x', past: m(76), sneak: true },
+    { direction: 'right', axis: 'x', past: m(86), sneak: false },
   ] as readonly Leg[],
-  /** Once it sleeps again: walk up the walled corridor, sneak along the top. */
+  /** Once it sleeps again: sneak through the echoing end of the band, the east corridor and the gallery. */
   toExit: [
-    { direction: 'up', axis: 'y', past: m(15), sneak: false },
-    { direction: 'left', axis: 'x', past: m(61.5), sneak: true },
+    { direction: 'right', axis: 'x', past: m(112), sneak: true },
+    { direction: 'up', axis: 'y', past: m(15.5), sneak: true },
+    { direction: 'left', axis: 'x', past: m(48.5), sneak: true },
   ] as readonly Leg[],
 });
 
