@@ -46,6 +46,24 @@ Earlier candidates and their failures are retained under `artifacts/gameplay/cha
 - `c1`/`c2` (thin choir gate): one reckless escape (`chapel-2.json`, seed 3, exit at tick 180 after slipping past a hunting creature in open floor).
 - `c3` (corridor far from the west gap): the clap route was blocked when the creature returned in time.
 
+### Measured alternative: a moss-lined choir corridor (`chapel2`, not adopted)
+
+At `00df01f`, the reckless corpus showed a weakness of the stone corridor. Seeds 3, 4, 9 and 19 time out unhunted: the runner is pressed against the guard and claps every second, but in the rigid, lossless corridor the claps ring together and rarely register as new sounds. The guard therefore never reaches its third onset.
+
+Lining the corridor's walls with two cells of moss (`chapel2` in `chapel-plans.ts`, same width and route) fixes that. The arms below are from `chapel2-1.json` and `chapel2-2.json`:
+
+| Arm | Stone chapel | `chapel2` |
+| --- | --- | --- |
+| Claps at the east gap (solution) | Exit at tick 556, no hunt | Exit at tick 556, no hunt (closest gap 1.77 m) |
+| Reckless seeds 3, 4, 9, 19 | Time out unhunted | Caught at tick 147 (hunted from tick 126) |
+| Running the route without claps | Blocked forever, never hunted | Caught at tick 315 |
+| Walking the route without claps | Blocked | **Completes** at tick 556 (closest gap 0.74 m) |
+| Sneaking | Completes at tick 1,325 | Blocked |
+| Carried-stone throw | Blocked | Completes |
+| Frozen player | Never heard | Never heard |
+
+So `chapel2` makes danger robust, but it removes the need for the lure. The guard now hears a plain walker and leaves its post to investigate, which opens the corridor. In the stone chapel, that same walk is blocked, which is what makes the east-gap clap the lesson. The shipped draft keeps the stone corridor; its corpus is recorded below. **Owner decision:** robust danger, or a lure the player must use.
+
 ### Danger and fairness corpora
 
 First run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-run.ts --draft=5`, source clean):

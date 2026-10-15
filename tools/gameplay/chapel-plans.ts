@@ -36,6 +36,12 @@ export const CHAPEL_PLANS: Record<string, ChapelPlan> = {
   chapel: { name: 'chapel', spawn: [108, 166], exit: [70, 44], home: [70.5, 70, Math.PI / 2], carriedStone: true,
     stone: [[34, 150, 57, 155], [67, 150, 103, 155], [113, 150, 221, 155], [121, 156, 221, 189], [34, 34, 63, 85], [78, 34, 221, 85]],
     moss: [[34, 86, 61, 88], [80, 86, 221, 88], [34, 187, 120, 189]], mossFloor: [[34, 156, 120, 186], [34, 89, 66, 149]] },
+  // The chapel with its choir corridor lined in moss. In the bare stone corridor a
+  // clapping runner pressed against the guard rings it: claps rarely register as
+  // new sounds, so reckless seeds 3, 4, 9 and 19 time out unhunted (00df01f corpus).
+  chapel2: { name: 'chapel2', spawn: [108, 166], exit: [70, 44], home: [70.5, 70, Math.PI / 2], carriedStone: true,
+    stone: [[34, 150, 57, 155], [67, 150, 103, 155], [113, 150, 221, 155], [121, 156, 221, 189], [34, 34, 63, 85], [78, 34, 221, 85]],
+    moss: [[34, 86, 61, 88], [80, 86, 221, 88], [34, 187, 120, 189], [62, 34, 63, 85], [78, 34, 79, 85]], mossFloor: [[34, 156, 120, 186], [34, 89, 66, 149]] },
   // The thin gate let a hunting creature step aside in open floor. Here the
   // creature sleeps inside a 1.09 m choir corridor (two bodies need 1.20 m)
   // with the exit at its far end, so it must leave the corridor entirely.
@@ -52,4 +58,5 @@ export const CHAPEL_ROUTES: Record<string, ChapelRoute> = {
   c3: { claps: [0, 60], start: 120, gait: 'walk', throw: [108, 124], waypoints: [[46, 166], [46, 140], [46, 94], [128, 94], [128, 60]] },
   c4: { claps: [0, 60], start: 120, gait: 'walk', throw: [108, 124], waypoints: [[62, 166], [62, 100], [70, 92], [70, 60]] },
   chapel: { claps: [0, 60], start: 120, gait: 'walk', throw: [108, 124], waypoints: [[62, 166], [62, 100], [70, 92], [70, 60]] },
+  chapel2: { claps: [0, 60], start: 120, gait: 'walk', throw: [108, 124], waypoints: [[62, 166], [62, 100], [70, 92], [70, 60]] },
 };
