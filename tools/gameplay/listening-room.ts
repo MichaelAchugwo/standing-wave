@@ -34,12 +34,16 @@ const cloak = args.includes('--cloak');
 const machine = args.includes('--machine');
 const chapterArg = args.find((arg) => /^--chapter=\d+$/.test(arg));
 const draftArg = args.find((arg) => /^--draft=\d+$/.test(arg));
-if (args.length > 1 || args.some((arg) => arg !== '--encounter' && arg !== '--bell' && arg !== '--cloak' && arg !== '--machine' && arg !== '--handbell' && arg !== chapterArg && arg !== draftArg)) throw new Error('Unknown room replay option.');
+const replayArgs = args.filter((arg) => arg.startsWith('--replay='));
+const replayPath = replayArgs[0]?.slice('--replay='.length);
+if (replayArgs.length > 1 || (replayArgs.length && !replayPath) || args.length - replayArgs.length > 1
+  || args.some((arg) => arg !== '--encounter' && arg !== '--bell' && arg !== '--cloak' && arg !== '--machine' && arg !== '--handbell' && arg !== chapterArg && arg !== draftArg && arg !== replayArgs[0])) throw new Error('Unknown room replay option.');
 const chapter = chapterArg ? loadChapter(Number(chapterArg.slice(10))) : draftArg ? loadChapterDraft(Number(draftArg.slice(8))) : undefined;
 const handBell = chapter?.handBell ?? args.includes('--handbell');
 const roomData = chapter?.roomData ?? (handBell ? handBellRoomData : machine ? machineRoomData : cloak ? cloakRoomData : bell ? bellRoomData : encounter ? { ...quietData, ...encounterData } : quietData);
 const content = chapter?.content ?? roomData, ears = chapter?.sensors ?? (machine ? machineRoomSensors : bell ? bellRoomSensors : quietEars);
-const solution = chapter ? JSON.parse(await readFile(`src/content/chapters/${chapter.level.id}-solution.json`, 'utf8')) as unknown : handBell ? handBellSolution : machine ? machineSolution : cloak ? cloakSolution : bell ? bellSolution : encounter ? encounterSolution : quietSolution;
+const solution = replayPath ? JSON.parse(await readFile(replayPath, 'utf8')) as unknown
+  : chapter ? JSON.parse(await readFile(`src/content/chapters/${chapter.level.id}-solution.json`, 'utf8')) as unknown : handBell ? handBellSolution : machine ? machineSolution : cloak ? cloakSolution : bell ? bellSolution : encounter ? encounterSolution : quietSolution;
 const replay = parseReplay(solution);
 assertReplayMatchesLevel(replay, roomData.id, await hashJson(content));
 const world = chapter ?? (machine ? machineRoom() : bell ? bellRoom() : encounter ? encounterRoom() : listeningRoom());

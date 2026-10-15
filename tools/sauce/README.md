@@ -303,3 +303,6 @@ The later hand-bell rehearsal adds hold/release placement, cancellation, residen
 ## October 15 current control results
 
 The refreshed account successfully ran the expanded thirteen-check sequence on Galaxy S23 FE and iPhone 15. Android exposed a short landscape layout bug, now fixed in the game. The iPhone pitch test now starts its native drag at the current thumb position using the live range value and accessibility rectangle; it does not assign a value or dispatch DOM input. The helper records chosen gesture points/fractions, and each report retains its harness hash. Failed attempts are preserved. Both passing runs match the same game build, and every owned session has confirmed cleanup. [Results, hashes and limits](../../docs/AUDIO_GAMEPLAY.md#october-15--reconnected-physical-device-checks).
+
+
+October 15 fine-control follow-up: the room workload now has fourteen checks, adding a genuine second-finger fine-pitch press while Hum remains held and exact reversal. Both real phones pass on the updated build; [evidence and scope](../../docs/AUDIO_GAMEPLAY.md#october-15--fine-touch-tuning). The iOS click lookup respects accessible names. The W3C helper can release the fine-tuning finger while retaining Hum; no DOM value assignment or synthetic input is used.

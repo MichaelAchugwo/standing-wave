@@ -18,7 +18,7 @@ test('all game controls fit the real-phone short landscape viewport', async ({ p
       }),
     }));
     layouts.push(layout); expect(layout.scrollWidth).toBeLessThanOrEqual(viewport.width);
-    expect(layout.controls).toHaveLength(11);
+    expect(layout.controls).toHaveLength(13);
     for (const [i, control] of layout.controls.entries()) {
       expect(control.width, control.label ?? '').toBeGreaterThanOrEqual(44); expect(control.height, control.label ?? '').toBeGreaterThanOrEqual(44);
       expect(control.x).toBeGreaterThanOrEqual(0); expect(control.y).toBeGreaterThanOrEqual(0);

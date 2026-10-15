@@ -345,6 +345,19 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')
 }
 document.querySelector('#clap')!.addEventListener('click', (event) => { record(event, 'clap'); if (active) commands.push({ kind: 'clap' }); });
 pitch.addEventListener('input', (event) => { record(event, 'pitch'); controls(); });
+for (const [id, delta, label] of [['pitch-deeper', -0.001, strings.pitchDeeper], ['pitch-sharper', 0.001, strings.pitchSharper]] as const) {
+  const button = document.getElementById(id)!;
+  button.setAttribute('aria-label', label); button.setAttribute('title', label);
+  const adjust = (event: Event) => {
+    record(event, 'pitch');
+    pitch.value = String(Math.max(0, Math.min(1, Math.round((Number(pitch.value) + delta) * 1000) / 1000)));
+    controls();
+  };
+  // A secondary touch while Hum is held need not synthesize a click. Accept
+  // its pointer directly; keyboard/assistive clicks still have detail zero.
+  button.addEventListener('pointerdown', (event) => { event.preventDefault(); adjust(event); });
+  button.addEventListener('click', (event) => { if (event.detail === 0) adjust(event); });
+}
 document.querySelector('#interact')!.addEventListener('click', (event) => { record(event, 'interact'); if (active) commands.push({ kind: 'interact' }); });
 const throwButton = document.querySelector<HTMLButtonElement>('#throw')!;
 throwButton.addEventListener('pointerdown', (event) => {

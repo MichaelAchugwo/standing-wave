@@ -1,3 +1,4 @@
+import { tunePitch } from './pitch-control';
 import { test, expect } from '@playwright/test';
 import type { PlayerState } from '../../src/game/player';
 import type { SoundDoorSnapshot } from '../../src/world/sound-doors';
@@ -32,15 +33,7 @@ for (const phone of [false, true]) test.describe(phone ? 'touch bell' : 'desktop
     const release = async () => { if (phone) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else { await page.keyboard.up('h'); await page.keyboard.up('a'); } };
     await activate('#start'); await expect.poll(async () => (await state()).active).toBe(true);
     expect((await state()).doors.doors[0]!.openedAt).toBeNull();
-    await page.locator('#pitch').scrollIntoViewIfNeeded();
-    const bounds = (await page.locator('#pitch').boundingBox())!;
-    let x = bounds.x + 8 + (bounds.width - 16) * 0.04;
-    for (let attempt = 0; attempt < 4; attempt++) {
-      if (phone) await page.touchscreen.tap(x, bounds.y + bounds.height / 2); else await page.mouse.click(x, bounds.y + bounds.height / 2);
-      const value = Number(await page.locator('#pitch').inputValue()); if (value === 0.04) break;
-      x += (0.04 - value) * (bounds.width - 16);
-    }
-    await expect(page.locator('#pitch')).toHaveValue('0.04'); if (!phone) await page.locator('#pitch').blur();
+    await tunePitch(page, 0.04, phone);
     await hold('hum'); await expect.poll(async () => (await state()).doors.doors[0]!.openedAt, { timeout: 25000 }).not.toBeNull();
     await release(); const releasedAt = (await state()).player.step;
     await expect.poll(async () => (await state()).player.step, { timeout: 15000 }).toBeGreaterThan(releasedAt + 840);

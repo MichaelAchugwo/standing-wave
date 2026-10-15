@@ -117,3 +117,17 @@ All four attempts confirm session cleanup. The final read-only latest-100 invent
 Passing game source fingerprint: `1c1218ed1b436f18d6498469ab341eadef77b9395cc3cd2d26ad597af6511ec0`. Room asset fingerprint: `2ab9c78daea6aa4465ad6105886dfded7aea70b5b4e3eb06654b3f97f90f50f4`; full static asset fingerprint: `1377cd8f607842132bd7a0c1eca946842c1729753dc326b006d90580755cb3dc`. Typecheck/lint/build pass. The full development build is 643,677 bytes, with zero banned matches in 87 non-title fields. No full unit suite was rerun for the CSS/harness change; no solver, source, hearing or gameplay rules changed.
 
 The new layout regression passes in 8.1 seconds (`artifacts/short-landscape-local-20261015.json`, SHA-256 `b53eb04128f0a9056776cccbb988d4ce0e488cee4b0abe333ddf567fe5d6fc76`). All five caption and ordinary bell-draft regressions pass in 42.7 seconds (`artifacts/short-landscape-regressions-20261015.json`, SHA-256 `306a4636d10c0a3af737318b8f5710a6e012218cbeee199d9c08c94517d7dbc4`). These use local Chrome/SwiftShader with fake audio. Full campaign, save/offline/settings/caption behavior on phones, physical lock/background recovery, sound quality and 60 fps remain separate open work.
+
+
+## October 15 — fine touch tuning
+
+The pitch control now allows thousandths and provides 44-pixel deeper/sharper buttons. The first Android test failed because secondary-touch button presses did not synthesize clicks while Hum was held. Fine buttons now handle pointer presses directly and keyboard/assistive clicks separately, avoiding a double step. Real native multitouch then passes on both Galaxy S23 FE (Chrome/WebGL2) and iPhone 15 (Safari/WebGPU): all fourteen Listening Room checks, including a 0.001 increase while Hum remains active and exact reversal after release. Every one of the thirteen primary controls fits portrait and landscape. All four portrait/landscape captures were inspected.
+
+Both passing reports match source fingerprint `78e979a0203cdeabba0b3866b4d9b5bacfbbbbccd5e2aade8e5d205e1da5bff9` and standalone room assets `4e5d2b494ab534d42e35e5ae49e781ceafe962bf0cbe2694da747c5d99fe8ae0`, built on dirty base `74e390b`. The authored Chapter 7 gallery is bundled but not traversed by this phone workload. No campaign, 60 fps, subjective listening or lifecycle acceptance is claimed. Android reports 2 underruns after its first clap and 3 in its final stream; iPhone reports 1 after its first clap and 0 in the final stream. Pause/resume counters belong to different output streams and must not be treated as a cumulative decreasing total. All three owned sessions confirm cleanup; the latest-100 audit finds 50 matching jobs, zero active.
+
+| Report | SHA-256 |
+| --- | --- |
+| `artifacts/room/android-fine-pitch-20261015.json` | `685cfc9f3c15aff8ea9343dc5b5965edef4c83b49a562715be5781c1b63255ac` |
+| `artifacts/room/android-fine-pointer-20261015.json` | `fd261813db201f9a155db088183cfe133d379b36da36088d41b82283929ad818` |
+| `artifacts/room/iphone-fine-pointer-20261015.json` | `b93d55eb45cc3564da5b360200282d4e72923e1a64e38f41cd2e0bc3185ce111` |
+| `artifacts/sauce/fine-pitch-final-audit-20261015.json` | `604fb61b612d06403b7a80c036dc1df3440f3e2393e93de82115a13df5a245c0` |

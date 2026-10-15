@@ -34,3 +34,13 @@ body[data-started] .intro,body[data-started] h1,body[data-started] .toolbar labe
 }
 
 #sound-captions{position:absolute;bottom:.4rem;left:.4rem;right:.4rem;width:fit-content;max-width:calc(100% - 1.6rem);margin:auto;padding:.25rem .4rem;background:rgba(0,0,0,.88);color:#fff;text-align:center;white-space:pre-line;font-size:.875rem;line-height:1.4;pointer-events:none;border-radius:.25rem}#sound-captions[hidden]{display:none}#captions-help{font-size:.875rem;color:#adc0b5;max-width:42rem}
+
+/* Coarse dragging plus reachable single-step tuning, including while humming. */
+.pitch-control{min-width:0;max-width:100%;grid-column:1/-1}
+.pitch-adjustment{display:grid;grid-template-columns:44px minmax(44px,1fr) 44px;gap:4px;align-items:center}
+.pitch-adjustment button{width:44px;min-width:44px;padding:.35rem}
+.pitch-adjustment #pitch{min-width:0;width:100%;margin:0}
+@media(orientation:landscape) and (max-height:560px){
+  .actions .pitch-control{grid-column:1/-1;grid-row:3}
+  .actions .pitch-control label{display:none}
+}

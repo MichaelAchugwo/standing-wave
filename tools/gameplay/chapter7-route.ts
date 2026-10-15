@@ -2,7 +2,7 @@ import { readFile, writeFile, appendFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import data from '../../src/content/chapters/chapter-7-draft.json';
+import data from './fixtures/chapter7-first-chamber.json';
 import { parseChapter } from '../../src/game/campaign';
 import { PlayerSimulation, type PlayerCommand } from '../../src/game/player';
 import { freshHandBell } from '../../src/game/hand-bell';

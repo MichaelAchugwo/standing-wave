@@ -10,6 +10,7 @@ import { CpuAcousticBackend } from '../../src/acoustics/cpu/backend';
 import { AcousticTicks } from '../../src/acoustics/tick';
 import { PlayerSimulation, type PlayerCommand } from '../../src/game/player';
 import { MonsterBody } from '../../src/world/encounter';
+import { GlassMechanisms } from '../../src/world/glass';
 import { SoundDoors } from '../../src/world/sound-doors';
 import { freshHandBell } from '../../src/game/hand-bell';
 import { advanceRoomTick } from '../../src/world/room-tick';
@@ -20,20 +21,20 @@ async function setup(checkpoint?: RoomCheckpoint) {
   const room = { handBell: true, carriedStone: false, exit: world.roomData.exit }, level = { ...world, monster: world.monster!, config, room, hash: await hashJson(data), sourceCells: world.ambient.cells };
   const fresh: RoomCheckpoint = { version: 6, levelHash: level.hash, acoustic: new CpuAcoustics(config, world.materials).snapshot(),
     player: new PlayerSimulation(world.map, world.roomData.spawn, world.floors, room).snapshot(), monster: new MonsterBody(world.map, world.monster!).snapshot(),
-    bell: freshHandBell(), doors: new SoundDoors(world.doors, world.map, world.halo).snapshot(), rattleEnergy: 0 };
+    bell: freshHandBell(), glass: new GlassMechanisms(world.glass, world.map, world.halo).snapshot(), doors: new SoundDoors(world.doors, world.map, world.halo).snapshot(), rattleEnergy: 0 };
   let state = restoreRoomCheckpoint(checkpoint ?? fresh, level);
-  const cpu = CpuAcoustics.restore(state.acoustic), backend = new CpuAcousticBackend(cpu, [...world.sensors(state.player.snapshot()), ...state.monster!.ears(), ...state.doors!.sensors]);
-  const ticks = new AcousticTicks(backend, 6);
+  const cpu = CpuAcoustics.restore(state.acoustic), backend = new CpuAcousticBackend(cpu, [...world.sensors(state.player.snapshot()), ...state.monster!.ears(), ...state.glass!.sensors, ...state.doors!.sensors]);
+  const ticks = new AcousticTicks(backend, 7);
   return { world, level, get state() { return state; }, async advance(commands: PlayerCommand[] = []) {
     const result = await advanceRoomTick(state, ticks, backend, commands, world.sensors, level);
-    state = { ...state, ...result, map: result.map ?? state.map }; state.rattle.update(result.samples.pressure, 6, 2); return result;
+    state = { ...state, ...result, map: result.map ?? state.map }; state.rattle.update(result.samples.pressure, 7, 2); return result;
   }, save(): RoomCheckpoint { return { version: 6, levelHash: level.hash, acoustic: cpu.snapshot(), player: state.player.snapshot(), monster: state.monster!.snapshot(),
-    doors: state.doors!.snapshot(), bell: state.bell!, rattleEnergy: state.rattle.energy }; } };
+    glass: state.glass!.snapshot(), doors: state.doors!.snapshot(), bell: state.bell!, rattleEnergy: state.rattle.energy }; } };
 }
 
 describe('authored chapter mechanisms', () => {
   it('validates material-bound mechanisms, feedback references, item ownership and draft isolation', () => {
-    const c = parseChapter(data); expect(c.doors).toHaveLength(1); expect(c.handBell).toBe(true); expect(c.glass).toEqual([]);
+    const c = parseChapter(data); expect(c.doors).toHaveLength(1); expect(c.handBell).toBe(true); expect(c.glass).toHaveLength(1);
     expect(() => loadChapter(7)).toThrow(/not available/); expect(() => loadChapterDraft(4)).toThrow(/not available/);
     expect(() => parseChapter({ ...data, carriedStone: true })).toThrow(/two carried/);
     expect(() => parseChapter({ ...data, glass: [{ ...data.doors[0], sensorCell: data.doors[0]!.cells[0] }] })).toThrow(/blocked glass/);
@@ -46,16 +47,16 @@ describe('authored chapter mechanisms', () => {
   it('restores the opened door, placed bell and moving listener as one live field', async () => {
     const a = await setup(), replay = parseReplay(solution);
     assertReplayMatchesLevel(replay, a.world.level.id, a.level.hash);
-    for (let tick = 0; tick <= 150; tick++) await a.advance(replay.commands.filter((entry) => entry.tick === tick).map((entry) => entry.command));
+    for (let tick = 0; tick <= 511; tick++) await a.advance(replay.commands.filter((entry) => entry.tick === tick).map((entry) => entry.command));
     const checkpoint = a.save(); expect(checkpoint.doors!.doors[0]!.openedAt).not.toBeNull(); expect(checkpoint.bell!.placed).not.toBeNull();
     expect(checkpoint.monster!.state.mode).not.toBe('sleep'); expect(checkpoint.rattleEnergy).toBeGreaterThan(0);
     const b = await setup(checkpoint);
-    for (let tick = 151; tick < 170; tick++) {
+    for (let tick = 512; tick < 535; tick++) {
       const commands = replay.commands.filter((entry) => entry.tick === tick).map((entry) => entry.command);
       expect((await b.advance(commands)).samples).toEqual((await a.advance(commands)).samples);
     }
-    expect(b.save()).toEqual(a.save()); expect(checkpoint.acoustic.step).toBe(151 * 14);
+    expect(b.save()).toEqual(a.save()); expect(checkpoint.acoustic.step).toBe(512 * 14);
     const corrupt = structuredClone(checkpoint); corrupt.doors!.doors[0]!.openedAt = null;
     expect(() => restoreRoomCheckpoint(corrupt, a.level)).toThrow();
-  }, 15000);
+  }, 60000);
 });

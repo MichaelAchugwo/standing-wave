@@ -1,10 +1,10 @@
-import original from '../../src/content/chapters/chapter-7-draft.json';
+import original from './fixtures/chapter7-first-chamber.json';
 import { ACOUSTICS } from '../../src/acoustics/config';
 import { parseChapter } from '../../src/game/campaign';
 import type { PlayerCommand } from '../../src/game/player';
 
-/** Candidate only: preserve the qualified first chamber until this longer
- * continuous world has measured physical routes and counterfactuals. */
+/** Measured gallery candidate, built from the preserved first-chamber fixture.
+ * The playable draft generator assigns its own ID and selectable replay pitch. */
 export function chapter7Extension() {
   const width = 144, height = 96, halo = original.halo;
   const materials = Array<number>(width * height).fill(0);

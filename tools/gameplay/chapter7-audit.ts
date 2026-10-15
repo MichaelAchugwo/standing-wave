@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import data from '../../src/content/chapters/chapter-7-draft.json';
-import solution from '../../src/content/chapters/chapter-7-draft-solution.json';
+import data from './fixtures/chapter7-first-chamber.json';
+import solution from './fixtures/chapter7-first-chamber-solution.json';
 import { parseChapter } from '../../src/game/campaign';
 import { parseReplay } from '../../src/core/replay';
 import { hashJson } from '../../src/core/hash';

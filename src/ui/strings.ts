@@ -33,6 +33,8 @@ export const strings = {
   captionMixed: 'Overlapping sounds',
   captionLeft: 'louder on the left',
   captionRight: 'louder on the right',
+  pitchDeeper: 'A little deeper',
+  pitchSharper: 'A little sharper',
   keysTitle: 'Keyboard controls',
   cloakTitle: 'The borrowed cloak',
   handBellTitle: 'The carried bell',

@@ -1,6 +1,6 @@
 # Listening Room development prototype
 
-The [chapter-seven first chamber](CHAPTER7.md) combines the enclosed cavity/door, portable bell and moving listener as authored JSON at `room.html?draft=7`. It uses the shared full solver, audio and ordinary controls. It remains separate from campaign progression and does not qualify the full chapter.
+The [chapter-seven chamber and gallery](CHAPTER7.md) combines the enclosed cavity/door, glass gallery, portable bell and moving listener as authored JSON at `room.html?draft=7`. It uses the shared full solver, audio and ordinary controls. It remains separate from campaign progression and does not qualify the full chapter.
 
 The [Pump Hall](MACHINE_ROOM.md), linked as **Try the pump hall**, combines the physical machine source, listening creature and cloak in a shared playable room. Its entrance excludes the creature by body clearance. The route is a development draft; it does not unlock or stand in for chapter 6.
 
@@ -89,3 +89,6 @@ The [Bell Room](BELLS.md) is a separate safe prototype at `room.html?bell=1`, al
 ## October 15 physical follow-up
 
 After Sauce reconnection, both Galaxy S23 FE Chrome/WebGL2 and iPhone 15 Safari/WebGPU pass the expanded thirteen-check Listening Room sequence. The Android run exposed a 755×298 landscape overflow; four control rows fix it while keeping all targets at least 44 pixels. The iPhone test needed its real touch drag to begin on the current slider thumb. Actual portrait/landscape captures were inspected. [AUDIO_GAMEPLAY](AUDIO_GAMEPLAY.md#october-15--reconnected-physical-device-checks) preserves failed attempts, passing follow-ups, source/assets and remaining audio/scope limits. Phone campaign, offline/persistence, lock recovery and timing acceptance remain open.
+
+
+October 15 tuning follow-up: Deep / sharp now supports thousandth steps, with large minus/plus controls for a little deeper/sharper adjustment. Direct pointer handling lets a second finger tune while Hum stays held; keyboard activation remains supported. Both real-phone Listening Room runs pass the added fine-tuning check and portrait/landscape bounds. [Exact evidence and remaining limits](AUDIO_GAMEPLAY.md#october-15--fine-touch-tuning). This is a transient input control, not a new stored preference.

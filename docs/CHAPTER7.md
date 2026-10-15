@@ -1,10 +1,10 @@
-# Bell chamber: first campaign draft
+# Bell chamber and gallery: campaign draft
 
-The first chamber of chapter 7 is playable at `room.html?draft=7`. It combines an enclosed passive cavity, a pressure-operated door, the carried hand bell and the ordinary listening creature beyond the door. This is an authored chapter draft, not a completed chapter or campaign unlock. Chapters 1–3 remain the progression sequence; entering, completing or restarting the draft does not change Continue.
+Chapter 7 is playable as a development draft at `room.html?draft=7`. It now connects the enclosed passive cavity and pressure-operated door to a glass gallery, with the carried hand bell and ordinary listening creature sharing the full physical field. This is an authored chapter draft, not a completed chapter or campaign unlock. Chapters 1–3 remain the progression sequence; entering, completing or restarting the draft does not change Continue.
 
-The chamber uses explicit JSON cell maps and the normal chapter parser, room tick, input adapters, field audio and GPU presentation. A new optional chapter-data section supports glass, doors, a rattle sensor, door-feedback positions and carried-bell ownership. Definitions are validated against their physical materials and the sixteen-sensor limit. Feedback positions refer to existing doors and only locate the display; the needle still reads measured cavity energy. They do not select a hum pitch or release a door. The draft has one door and no glass pane.
+The chamber uses explicit JSON cell maps and the normal chapter parser, room tick, input adapters, field audio and GPU presentation. A new optional chapter-data section supports glass, doors, a rattle sensor, door-feedback positions and carried-bell ownership. Definitions are validated against their physical materials and the sixteen-sensor limit. Feedback positions refer to existing doors and only locate the display; the needle still reads measured cavity energy. They do not select a hum pitch or release a door. The current draft has one door and one glass pane. The October 14 first-chamber evidence below describes the earlier 88×64 draft; those exact content and solution fixtures are preserved under `tools/gameplay/fixtures/` for its route runner and audit.
 
-## Physical layout and ordinary route
+## Earlier first-chamber layout and route — October 14
 
 `chapter7-layout.ts` starts from the measured Bell Room cavity/divider, adds actual outer stone walls and passive moss lining, and places the creature in the western chamber. The 88×64 grid retains the common cell size, eight-cell halo, three Float32 classes and fourteen updates per tick. The enclosing geometry is a new physical environment and is measured separately from the earlier open-boundary prototype. Cavity material/source coefficients and the door's 0.0035 RMS, 168-sample averaging and 168-sample exposure remain unchanged.
 
@@ -118,3 +118,51 @@ npx tsx tools/gameplay/chapter7-extension-audit.ts artifacts/gameplay/new-galler
 Promotion still requires browser/touch integration of the longer route, complete CPU/GPU restoration comparisons, readable placement/needle feedback, discovery and fairness checks. The route is a sixteen-second scripted candidate, not the final chapter duration or a completed M6.4. The currently playable first chamber and its dated evidence remain unchanged.
 
 A second fresh process reproduces the successful arm exactly, including every saved trace sample/state and the complete final-world hash `8e3bca594793c73c75b3777bc673e1bea3396ba350134e6018659854fd63b814`. Its report SHA-256 is `3e1e697215932c416ef7a3f66e2640eba771f0f084c68639a0af4431c4521873`. The evidence manifest is `artifacts/gameplay/chapter7-extension-evidence-20261015.json`. Candidate content hash: `c85bb11b172255db6ba2bc71b8d7d6cb1e3ee68bad5e127860d92f82490c8a9f`; source/tool fingerprint: `73b6200f5ac9034220b9bc7558b6618e239a96d8da44b0e8b5c2187fdada9619`. This repeat strengthens CPU determinism evidence for the candidate only.
+
+
+## October 15 — playable gallery integration
+
+The 144×96 candidate is now the content loaded by `?draft=7`; the level identifier stays `chapter-7-draft`, with a new content hash. The old first-chamber route/audit tools and extension generator import the preserved first-chamber fixtures, so replacing the playable draft does not silently change their physical baseline. `chapter7-draft-layout.ts` generates the current content and content-bound solution into unused output paths. Campaign progression still contains chapters 1–3.
+
+Integration exposed a control-resolution issue: the candidate used normalized pitch `(12.3 - 6) / 26`, while the slider allowed only hundredths. The ordinary 0.24 setting fails the gallery in the same 1,000-tick route. At selectable 0.242 the door opens at sample 1,566, glass breaks at 11,627, and the route completes with zero hunts/captures. The full CPU replay records 14,000 updates and 98,000 total sensor values; final hash `bbe482ab63799348ea9fb7f0d8f3592b33a7c0d5910147bb21ad6728bc2d7e78`. Both reports are retained (`chapter7-integrated-slider-20261015.json` and `chapter7-integrated-fine-slider-20261015.json` under `artifacts/gameplay`). No threshold, geometry, source amplitude or solver rule changed to make the finer route pass.
+
+The pitch slider now supports thousandths, with 44-pixel minus/plus buttons named “A little deeper” and “A little sharper” for exact incremental touch adjustment. Coarse dragging and existing keyboard bindings remain available. This does not select a solution pitch automatically or guarantee new-player discovery. Full unit regression passes 219 tests, including live restoration with glass, door and the placed bell. The completed desktop/touch, GPU and physical-phone follow-ups are recorded below; the phone workload validates Listening Room controls, not the gallery traversal.
+
+
+### Integration failures retained
+
+The first desktop and emulated-touch gallery attempts hold the selected 0.242 hum continuously and leave the pane intact. Releasing after 209 additional ticks also fails in two desktop attempts with different ordinary input timing. These are genuine usability/route failures, not a GPU-unavailable skip. A subsequent desktop pitch search reaches the exit with no capture at its last attempted setting, 0.23; its late trust assertion fails because the bounded 64-event input log no longer contains the much earlier bell release. The assertion now checks and attaches trusted placement immediately. Successful route scripting still does not establish first-player discovery or a robust lesson.
+
+The first expanded CPU/GPU checks complete the route and four restores on both backends, with maximum normalized field error about 8.72e-7, well within SPEC section 9.4’s 0.001 bound. Their original composite `passed` result is false because entire floating-point filter/mechanism snapshots are not bit-identical. The follow-up preserves `actorsAgree`/`mechanismsAgree` and first exact-difference diagnostics. Its acceptance uses the already-established encounter comparison: exact player/bell states, creature decisions and capture receipts, body displacement at most 1e-6 m, exact opening/exposure decisions and collision geometry, plus the unchanged numerical field/sensor tolerance. No game code, field calculation, source or pressure threshold is changed for this comparison. Further results follow below.
+
+
+### Gallery CPU/GPU result
+
+Both follow-up backend cases pass (4.3 minutes total on local Chrome/SwiftShader). Each independently advances 1,000 ticks / 14,000 updates, compares 98,000 total and 294,000 attributed sensor values, and verifies all five fields at seven distinct boundaries. Four restores cover build-up, active placement strike, free ringing and the broken pane. Both worlds finish without hunt/capture. Creature decision histories, capture receipts, opening/exposure decisions and collision maps agree; maximum body displacement is zero. The door opens at sample 1,566 and glass breaks at 11,627 on both backends.
+
+Maximum field error / reference peak is `8.714209067550136e-7`; sensor and class errors are below `9.01e-8`. The retained exact diagnostics first differ at tick 122 in glass energy (`2.922053030802901e-83` versus zero), then tick 147 in one creature-ear history value (`0.00020166789181530476` versus `0.00020166787726338953`). These are not reported as bit-exact results. All three classes remain present; this particular level has no world emitter and class 2 is zero. Other fixtures exercise world sound.
+
+
+### Ordinary input and offline results
+
+All eight final local browser cases pass without skips/retries in 2.3 minutes: desktop and touch gallery routes, desktop and touch fine tuning while humming, four viewport bounds in one regression, root/nested cold offline play and denied-worker online play. The gallery routes open the door, walk the connected corridors, place the bell through trusted input, tune the hum, cross the broken pane, use the exit and restart without changing Continue. Both final routes succeed on the first tested gallery setting, 0.23; the fixed 1,000-tick numerical reference still uses 0.242. Different source phase/history and input timing mean the earlier prototype pitch is not a universal solution. The runtime does not recognize a pitch value; pressure alone drives opening.
+
+The browser exports reproduce through `npx tsx tools/gameplay/listening-room.ts --draft=7 --replay=path-to-export.json`. This accepts the ordinary strict replay schema and requires the current content hash. Two fresh processes per route reproduce exactly: desktop 1,366 ticks, glass opening at 18,159, final hash `28a1f2c3fe3c4b78cae7b9c56190abd3d34953289f0fa2e2eeb572f5b5045d7d`; touch 1,509 ticks, opening at 20,052, final hash `48940fba936ae412ffd91e74439a687c0091ee2488fba9a59a7c4c19d0d29839`. Every command is consumed, with zero hunt entries and captures in all four processes. Their differing timings are retained, rather than forcing the browser to a synthetic tick schedule.
+
+Both completion screenshots were inspected. The open gallery, placed bell and exit are visible, and touch controls fit. Art remains preliminary, the exit marker is small, and duplicate completion copy remains. These are author-known scripted routes, not proof of discoverability, chapter pacing or release quality.
+
+
+Matched controls remove only the two bell hold/release commands from each successful browser export and renumber the remaining within-tick sequence. Movement, hum settings, duration and authored physics remain identical. Both controls leave the glass intact and fail to complete, while retaining zero hunts/captures. This demonstrates useful bell contribution for these two actual input histories, not universal item necessity or 100-seed fairness. The generated controls and outcomes are retained in `artifacts/gameplay/chapter7-gallery-ui-controls-20261015.json` and the two `*-no-bell-*` reports/replays.
+
+
+### Integration evidence
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `artifacts/chapter7-integrated-units-20261015.json` | `aea96416bbff391870c8c3eed2b28b0bcd261e920a0ef2a920ca268bf078f0a8` |
+| `artifacts/chapter7-gallery-gpu-decisions-20261015.json` | `b0dca5e585929e7182115c12f38b128741a7ffed858e156fac458865b3f45f1e` |
+| `artifacts/chapter7-gallery-browser-tuned-20261015.json` | `0b95ae1c3f53d5003c935e780957085a6887eab94177d2bee327c287e66ee972` |
+| `artifacts/gameplay/chapter7-integrated-fine-repeat-20261015.json` | `08d904b73011fe4d390a206e50826046db77a6202b3b475da35bfb215fc2cc51` |
+| `artifacts/gameplay/chapter7-gallery-ui-controls-20261015.json` | `6e784d946c2a609fa891cdc32d3a713ae174fc4c3e44f8a29feb7cee1faac375` |
+
+`artifacts/chapter7-gallery-evidence-20261015.json` binds all successful and failed reports, exported replays, current source/test/runner files and captures. Current full-build source fingerprint is `ae619058643f7cfaa77c12a5c389ed24f7ffb2beada070ff9fa8ae10a92413d0`; full assets are `623b41f96e4dbb832c1bd9b9a07d4d7daaf93ac3adcf878365c22727636053d6`. The dirty development build is 726,747 bytes, with no banned matches in 89 non-title catalog fields. Since the successful phone build, the only changed file in build source provenance is the developer comparison `tools/acoustic-lab/chapter7.ts`; all game runtime sources are identical. Phone-specific source/assets and underrun limits remain in AUDIO_GAMEPLAY. SPEC is unchanged, and typecheck/lint pass. This is development evidence, not cumulative release verification.

@@ -15,7 +15,7 @@ export async function checkRoom(command, execute, evidence, platform, capture) {
       const label = await execute((selector) => {
         const element = document.querySelector(selector);
         element.scrollIntoView({ block: 'center' });
-        return element.textContent.trim();
+        return element.getAttribute('aria-label') ?? element.textContent.trim();
       }, [selector]);
       const context = await command('GET', '/context');
       await command('POST', '/context', { name: 'NATIVE_APP' });
@@ -59,7 +59,9 @@ export async function checkRoom(command, execute, evidence, platform, capture) {
       (evidence.gestures ??= []).push({ controls: controls.map(({ label }) => label), points, fractions: targets.map(({ fraction }) => fraction), duration });
       await command('POST', '/actions', { actions: points.map((point, index) => ({ type: 'pointer', id: `room-extra-${index}`, parameters: { pointerType: 'touch' }, actions: [
         { type: 'pointerMove', duration: 0, origin: 'viewport', ...point }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 100 },
-        ...(controls[index].dx ? [{ type: 'pointerMove', duration, origin: 'viewport', x: point.x + controls[index].dx, y: point.y }] : [{ type: 'pause', duration }]), { type: 'pointerUp', button: 0 },
+        ...(controls[index].tap ? [{ type: 'pointerUp', button: 0 }, { type: 'pause', duration }] : [
+          ...(controls[index].dx ? [{ type: 'pointerMove', duration, origin: 'viewport', x: point.x + controls[index].dx, y: point.y }] : [{ type: 'pause', duration }]), { type: 'pointerUp', button: 0 },
+        ]),
       ] })) });
     } finally { try { await command('DELETE', '/actions'); } finally { if (context) await command('POST', '/context', { name: context }); } }
   };
@@ -141,6 +143,18 @@ export async function checkRoom(command, execute, evidence, platform, capture) {
   const pitchObservations = await execute(() => window.__roomPitch); evidence.pitchObservations = pitchObservations;
   if (!pitchObservations.some((s) => s.player.hum && s.player.pitch > pitchBefore && s.inputEvents.some((e) => e.action === 'pitch' && e.trusted))) throw new Error('Trusted pitch adjustment while humming was not observed.');
   evidence.checks.push({ name: 'concurrent-hum-pitch', passed: true });
+  const beforeFine = (await snapshot()).player.pitch;
+  await execute(() => {
+    window.__roomFine = [];
+    window.__roomFineTimer = window.setInterval(() => window.__roomFine.push(window.roomPrototype.snapshot()), 100);
+  });
+  try { await touchHold([{ selector: '[data-held="hum"]', label: 'Hum' }, { selector: '#pitch-sharper', label: 'A little sharper', tap: true }], 600); }
+  finally { await execute(() => window.clearInterval(window.__roomFineTimer)); }
+  evidence.finePitchObservations = await execute(() => window.__roomFine);
+  const finer = Math.min(1, Math.round((beforeFine + 0.001) * 1000) / 1000);
+  if (!evidence.finePitchObservations.some((s) => s.player.hum && s.player.pitch === finer && s.inputEvents.some((e) => e.action === 'pitch' && ['click', 'pointerdown'].includes(e.type) && e.trusted))) throw new Error('Fine adjustment while holding Hum was not observed.');
+  await click('#pitch-deeper'); await wait((s) => s.player.pitch === beforeFine, 'fine pitch reversal');
+  evidence.checks.push({ name: 'fine-pitch-while-humming', passed: true });
   await click('#pause'); const paused = await wait((s) => !s.active && !s.inFlight, 'pause');
   await sleep(500); if ((await snapshot()).player.step !== paused.player.step) throw new Error('Player advanced while paused.');
   evidence.checks.push({ name: 'coherent-pause', passed: true });
