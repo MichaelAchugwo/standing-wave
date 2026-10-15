@@ -16,13 +16,15 @@ export const CHECKPOINT_REACH = 0.6;
 
 export interface CheckpointSite { readonly id: string; readonly order: number; readonly x: number; readonly y: number }
 export interface CheckpointWorld {
-  readonly player: { readonly x: number; readonly y: number; readonly completed: boolean; readonly pulses: readonly unknown[]; readonly stone: { readonly remaining: number } | null };
+  readonly player: { readonly x: number; readonly y: number; readonly completed: boolean; readonly pulses: readonly unknown[]; readonly stone: { readonly remaining: number } | null;
+    /** The continuous hum source: held, or still ramping down after release. */
+    readonly hum: boolean; readonly humGain: number };
   /** An acoustic/player tick or geometry transaction has not committed yet. */
   readonly tickInFlight: boolean;
   /** World-side body mode; undefined for rooms without a creature. */
   readonly creatureMode?: MonsterMode | undefined;
 }
-export type CheckpointBlock = 'tick' | 'pulse' | 'stone' | 'creature';
+export type CheckpointBlock = 'tick' | 'pulse' | 'hum' | 'stone' | 'creature';
 export type CheckpointDecision =
   | { readonly kind: 'none' }
   | { readonly kind: 'pending'; readonly site: CheckpointSite; readonly blocked: readonly CheckpointBlock[] }
@@ -53,14 +55,16 @@ export function checkpointZone(sites: readonly CheckpointSite[], activeOrder: nu
 
 /** Choose the latest authored checkpoint whose zone contains the player and
  * that is later than the active one. It activates only on a settled, calm tick:
- * no tick in flight, no player source envelope still emitting, no item in
- * flight and a sleeping or homeward creature. Otherwise it stays pending. */
+ * no tick in flight, no player source still emitting (pulse envelopes, or a
+ * hum that is held or still ramping down), no item in flight and a sleeping or
+ * homeward creature. Otherwise it stays pending. */
 export function checkpointDecision(sites: readonly CheckpointSite[], activeOrder: number, world: CheckpointWorld, skip: ReadonlySet<string> = new Set()): CheckpointDecision {
   const { player } = world, site = checkpointZone(sites, activeOrder, player, skip);
   if (!site) return { kind: 'none' };
   const blocked: CheckpointBlock[] = [];
   if (world.tickInFlight) blocked.push('tick');
   if (player.pulses.length) blocked.push('pulse');
+  if (player.hum || player.humGain > 0) blocked.push('hum');
   if (player.stone && player.stone.remaining > 0) blocked.push('stone');
   if (!calmCreature(world.creatureMode)) blocked.push('creature');
   return blocked.length ? { kind: 'pending', site, blocked } : { kind: 'activate', site };
