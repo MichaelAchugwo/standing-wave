@@ -1,5 +1,9 @@
 # Standing Wave progress
 
+## 2026-10-15 — Concurrent UI/gameplay integration
+
+At the user's request, the committed UI/UX snapshot `1be99dd` and pushed gameplay snapshot `b48cdc1` are combined in a separate integration checkout. Both merges are conflict-free. Typecheck, lint, all 274 units, production build/provenance and player-text audit pass; all 14 focused browser cases have passing results across the initial run and targeted recheck. Two test assumptions were corrected (opening readiness and an authored wall landing); no runtime change was needed. [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md) records exact commit boundaries and combined evidence. Active agent worktrees and uncommitted edits remain untouched. This is integration of ongoing development, not completion of the game or its phone/performance acceptance.
+
 ## 2026-10-15 — Large echo hall and phone-hosting setup
 
 The new isolated chapter-five draft uses a 256×224 field and the complete five-field, three-class physical solver. Twelve full moving-creature worlds compare stone/moss perimeters at three source positions, with claps and quiet controls. The independent saved-ear audit reproduces 7,200 decisions. Southwest paths separate by 5.245 m. A subsequently authored ordinary crossing exits with claps in stone but is blocked in moss; both quiet controls exit. All four complete route arm payloads repeat exactly in the maintained runner, including traces and final-field hashes. Two fresh production draft replays finish without hunt/capture and match exactly. No source, threshold, behavior or physical resolution was reduced.

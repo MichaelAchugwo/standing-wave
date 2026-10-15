@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import type { PlayerState } from '../../src/game/player';
+import room from '../../src/content/listening-room.json' with { type: 'json' };
+import { ACOUSTICS } from '../../src/acoustics/config';
 
 type Snapshot = { player: PlayerState; active: boolean; run: number; failure?: string; inputEvents: { action: string; trusted: boolean; pointerType?: string }[] };
 const state = (page: Page) => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): Snapshot } }).roomPrototype.snapshot());
@@ -34,7 +36,12 @@ test.describe('desktop keyboard throw aim', () => {
     await page.keyboard.press('q');
     const down = await landed(page);
     // Previously this landed 2 m to +x of the spawn. Now it follows the heading (down).
-    expect(down.y - from.y).toBeGreaterThan(1); expect(Math.abs(down.x - from.x)).toBeLessThan(0.05);
+    // Polling on a busy host can leave the player closer to the south wall.
+    // Check the physical landing point instead of assuming a metre of clear floor.
+    const southWall = (room.height - room.halo - 1) * ACOUSTICS.cellSize;
+    expect(Math.abs(down.y - southWall)).toBeLessThan(0.01);
+    expect(down.y).toBeGreaterThan(from.y);
+    expect(Math.abs(down.x - from.x)).toBeLessThan(0.05);
 
     // A new run has not moved yet: the old default (2 m to +x) applies again.
     await page.locator('#restart').click(); const fresh = await restarted(page, 2);

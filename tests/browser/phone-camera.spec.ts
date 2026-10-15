@@ -41,7 +41,10 @@ test.describe('coarse pointer with a mouse or trackpad', () => {
     type Throw = Snap & { player: { x: number; y: number; stone: { x: number; y: number; remaining: number } | null } };
     const now = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): Throw } }).roomPrototype.snapshot());
     await page.goto('/room.html?draft=5&backend=webgl2');
-    await page.locator('#start').tap(); await expect.poll(async () => (await now()).camera.active).toBe(true);
+    await page.locator('#start').tap();
+    // Opening hides the briefing and moves the stage; camera setup alone is not readiness.
+    await expect.poll(async () => (await now()).active).toBe(true);
+    await expect.poll(async () => (await now()).camera.active).toBe(true);
     const p = (await now()).player, box = (await page.locator('#field').boundingBox())!;
     // Aim 1.5 m to the player's left, in the open narthex (its east side is wall), through the zoomed field box.
     const target = { x: p.x - 1.5, y: p.y };
