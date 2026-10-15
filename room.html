@@ -1,17 +1,113 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Standing Wave — room prototype</title></head>
-<body><main><h1>Listening Room</h1>
-<p class="intro">Clap to see. Leave a sound behind. Find the way out. Headphones recommended. <a id="room-link" href="./room.html?encounter=1">Try the listener room</a> · <a id="bell-link" href="./room.html?bell=1">Try the bell room</a> · <a href="./room.html?cloak=1">Try the cloak</a> · <a href="./room.html?machine=1">Try the pump hall</a> · <a href="./room.html?handbell=1">Try the hand bell</a></p>
-<div class="toolbar"><label>Graphics <select id="backend"><option value="auto">Automatic</option><option value="webgl2">WebGL2</option><option value="webgpu">WebGPU</option></select></label><button id="start">Enter room</button><button id="pause" disabled>Pause</button><button id="restart" disabled>Restart</button></div>
-<p id="status" role="status">Ready.</p>
-<a id="next-hall" hidden></a><p id="story"></p>
-<p id="inventory" role="status">Stone carried</p><div id="rattle" aria-label="Nearby rattle" hidden><span id="needle"></span></div>
-<div class="play-area"><div id="stage"><canvas id="field" aria-label="The room"></canvas><canvas id="surfaces" aria-hidden="true"></canvas><canvas id="actors" aria-label="Player and carried things"></canvas><div id="sound-captions" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
-<div class="controls" aria-label="Room controls">
-<div class="directions"><button data-held="up" aria-label="Move up">↑</button><button data-held="left" aria-label="Move left">←</button><button data-held="down" aria-label="Move down">↓</button><button data-held="right" aria-label="Move right">→</button></div>
-<div class="actions"><button data-held="sneak">Sneak</button><button data-held="run">Run</button><button id="clap">Clap</button><button data-held="hum">Hum</button><div class="pitch-control"><label for="pitch">Deep / sharp</label><div class="pitch-adjustment"><button id="pitch-deeper" type="button">−</button><input id="pitch" aria-label="Deep or sharp" type="range" min="0" max="1" step="0.001" value="0.35"><button id="pitch-sharper" type="button">+</button></div></div><button id="throw">Throw</button><button id="interact">Pick up / hide / use</button></div>
-</div></div><details><summary>Controls</summary><p>Default keys: WASD or arrows to move, Shift to sneak, Space to run, C to clap, H to hum, [ and ] for deeper or sharper, Q to hold and release a throw, E to pick up, hide or leave, P to pause. Change them in Keyboard controls. Mouse: click to clap; hold right click and turn the wheel to hum; move to aim a throw. Touch: hold movement and an action together; hold Throw and drag to aim, release to throw. Hide in moss or water. Sneak takes priority over run.</p></details>
-<details id="keybindings"><summary></summary><p class="binding-help"></p><div id="binding-rows"></div><button id="binding-reset" type="button"></button><p id="binding-note" role="status"></p></details>
-<details id="comfort"><summary>Comfort and sound</summary><label>Brightness <input id="brightness" type="range" min="0.6" max="1.8" step="0.1" value="1"></label><label><input id="soft" type="checkbox"> Softer flashes</label><label><input id="palette" type="checkbox"> Alternate colours</label><label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.65"></label><label><input id="local-feedback" type="checkbox" checked> Extra clap and step feedback</label><label><input id="captions" type="checkbox" aria-describedby="captions-help"><span id="captions-label"></span></label><p id="captions-help"></p><p id="settings-note" aria-live="polite"></p></details>
-<p id="progress-note" aria-live="polite"></p><a id="home" href="./index.html"></a><p id="offline-note" role="status"></p>
-<button id="lab-toggle">Tools</button><pre id="diagnostics" aria-label="Prototype diagnostics" hidden></pre></main><script type="module" src="/src/game/room.ts"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060f13">
+  <link rel="icon" type="image/svg+xml" href="./src/ui/mark.svg">
+  <title>Standing Wave — room prototype</title>
+</head>
+<body>
+  <main class="room-shell">
+    <header class="room-briefing">
+      <div class="briefing-heading">
+        <span class="room-sigil" aria-hidden="true">⌁</span>
+        <h1>Listening Room</h1>
+      </div>
+      <p id="story"></p>
+      <p class="intro">Clap to see. Leave a sound behind. Find the way out. Headphones recommended. <span class="intro-links"><a id="room-link" href="./room.html?encounter=1">Try the listener room</a> <a id="bell-link" href="./room.html?bell=1">Try the bell room</a> <a href="./room.html?cloak=1">Try the cloak</a> <a href="./room.html?machine=1">Try the pump hall</a> <a href="./room.html?handbell=1">Try the hand bell</a></span></p>
+    </header>
+
+    <div class="hud-bar">
+      <div class="toolbar">
+        <label>Graphics <select id="backend"><option value="auto">Automatic</option><option value="webgl2">WebGL2</option><option value="webgpu">WebGPU</option></select></label>
+        <button id="start">Enter room</button>
+        <button id="pause" disabled>Pause</button>
+        <button id="restart" disabled>Restart</button>
+      </div>
+      <div class="hud-readout">
+        <div class="hud-telemetry">
+          <p id="inventory" role="status">Stone carried</p>
+          <div id="rattle" aria-label="Nearby rattle" hidden><span id="needle"></span></div>
+        </div>
+        <p id="status" role="status">Ready.</p>
+        <a id="next-hall" hidden></a>
+      </div>
+    </div>
+
+    <div class="play-area">
+      <div id="stage">
+        <canvas id="field" aria-label="The room"></canvas>
+        <canvas id="surfaces" aria-hidden="true"></canvas>
+        <canvas id="actors" aria-label="Player and carried things"></canvas>
+        <div id="sound-captions" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+      </div>
+      <div class="controls" aria-label="Room controls">
+        <div class="directions">
+          <button data-held="up" aria-label="Move up">↑</button>
+          <button data-held="left" aria-label="Move left">←</button>
+          <button data-held="down" aria-label="Move down">↓</button>
+          <button data-held="right" aria-label="Move right">→</button>
+        </div>
+        <div class="actions">
+          <button data-held="sneak">Sneak</button>
+          <button data-held="run">Run</button>
+          <button id="clap">Clap</button>
+          <button data-held="hum">Hum</button>
+          <div class="pitch-control">
+            <label for="pitch">Deep / sharp</label>
+            <div class="pitch-adjustment">
+              <button id="pitch-deeper" type="button">−</button>
+              <input id="pitch" aria-label="Deep or sharp" type="range" min="0" max="1" step="0.001" value="0.35">
+              <button id="pitch-sharper" type="button">+</button>
+            </div>
+          </div>
+          <button id="throw">Throw</button>
+          <button id="interact">Pick up / hide / use</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="room-drawers">
+      <details>
+        <summary>Controls</summary>
+        <p>Default keys: WASD or arrows to move, Shift to sneak, Space to run, C to clap, H to hum, [ and ] for deeper or sharper, Q to hold and release a throw, E to pick up, hide or leave, P to pause. Change them in Keyboard controls. Mouse: click to clap; hold right click and turn the wheel to hum; move to aim a throw. Touch: hold movement and an action together; hold Throw and drag to aim, release to throw. Hide in moss or water. Sneak takes priority over run.</p>
+      </details>
+      <details id="keybindings">
+        <summary></summary>
+        <p class="binding-help"></p>
+        <div id="binding-rows"></div>
+        <button id="binding-reset" type="button"></button>
+        <p id="binding-note" role="status"></p>
+      </details>
+      <details id="comfort">
+        <summary>Comfort and sound</summary>
+        <div class="comfort-grid">
+          <label><span>Brightness</span> <input id="brightness" type="range" min="0.6" max="1.8" step="0.1" value="1"></label>
+          <label><span>Volume</span> <input id="volume" type="range" min="0" max="1" step="0.01" value="0.65"></label>
+          <label><input id="soft" type="checkbox"> <span>Softer flashes</span></label>
+          <label><input id="palette" type="checkbox"> <span>Alternate colours</span></label>
+          <label><input id="local-feedback" type="checkbox" checked> <span>Extra clap and step feedback</span></label>
+          <label><input id="captions" type="checkbox" aria-describedby="captions-help"> <span id="captions-label"></span></label>
+        </div>
+        <p id="captions-help"></p>
+        <p id="settings-note" aria-live="polite"></p>
+      </details>
+    </div>
+
+    <footer class="room-footer">
+      <div class="footer-primary">
+        <a id="home" href="./index.html"></a>
+        <p id="progress-note" aria-live="polite"></p>
+        <p id="offline-note" role="status"></p>
+      </div>
+      <div class="footer-dev">
+        <button id="lab-toggle">Tools</button>
+      </div>
+    </footer>
+    <pre id="diagnostics" aria-label="Prototype diagnostics" hidden></pre>
+  </main>
+  <script type="module" src="/src/game/room.ts"></script>
+  <script type="module" src="/src/ui/room-chrome.ts"></script>
+</body>
+</html>

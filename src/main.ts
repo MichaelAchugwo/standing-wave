@@ -10,14 +10,26 @@ if (!root) throw new Error('Missing application root');
 
 // Structure is static; every visible string comes from the audited catalog.
 root.innerHTML = `<main class="threshold">
-  <div class="architecture" aria-hidden="true"><div class="arch"></div><div class="steps"></div><div class="tide"></div></div>
-  <header><span class="sigil" aria-hidden="true">⌁</span><p id="eyebrow"></p></header>
+  <div class="architecture" aria-hidden="true">
+    <div class="echo-rings"></div>
+    <div class="arch"><div class="vault-ribs"></div><div class="bell-silhouette"></div></div>
+    <div class="steps"></div>
+    <div class="tide"></div>
+  </div>
+  <header class="threshold-header"><span class="sigil" aria-hidden="true">⌁</span><p id="eyebrow"></p></header>
   <section class="invitation" aria-labelledby="title">
     <p class="chapter" id="chapter"></p><h1 id="title"></h1>
     <p class="tagline" id="tagline"></p><p class="introduction" id="introduction"></p>
-    <div class="entry"><button id="check" type="button"></button>
-      <p id="status" role="status" aria-live="polite"></p><p id="help"></p>
-      <div class="entry-links"><a id="continue" hidden></a><a id="begin" href="./room.html?chapter=1" hidden></a></div><p id="progress-note"></p>
+    <div class="entry">
+      <div class="readiness-card">
+        <div class="readiness-actions">
+          <button id="check" type="button"></button>
+          <p id="status" role="status" aria-live="polite"></p>
+        </div>
+        <p id="help"></p>
+      </div>
+      <div class="entry-links"><a id="continue" hidden></a><a id="begin" href="./room.html?chapter=1" hidden></a></div>
+      <p id="progress-note"></p>
     </div>
   </section>
   <p id="offline-note" role="status"></p><footer><span id="footer"></span><span id="development"></span></footer>
