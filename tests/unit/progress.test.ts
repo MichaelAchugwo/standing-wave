@@ -54,3 +54,14 @@ it('merges previously saved completion and owns parsed arrays', () => {
   const parsed = parseProgress(data); parsed.completedChapters.push(3);
   expect(data.completedChapters).toEqual([2, 1]);
 });
+it('unlocks the Listening Room after the first hall and offers only reached halls for replay', async () => {
+  const { listeningRoomUnlocked, replayableChapters } = await import('../../src/game/progress');
+  expect(listeningRoomUnlocked(undefined)).toBe(false); expect(replayableChapters(undefined)).toEqual([]);
+  const fresh = parseProgress({ version: 1, checkpointChapter: 1, completedChapters: [] });
+  expect(listeningRoomUnlocked(fresh)).toBe(false); expect(replayableChapters(fresh)).toEqual([1]);
+  const second = parseProgress({ version: 1, checkpointChapter: 2, completedChapters: [1] });
+  expect(listeningRoomUnlocked(second)).toBe(true); expect(replayableChapters(second)).toEqual([1, 2]);
+  // A save from a longer campaign never offers halls this build does not contain.
+  const ahead = parseProgress({ version: 1, checkpointChapter: 7, completedChapters: [1, 2, 3, 4, 5, 6] });
+  expect(replayableChapters(ahead)).toEqual([1, 2, 3]);
+});

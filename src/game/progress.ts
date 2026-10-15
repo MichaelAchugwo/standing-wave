@@ -45,3 +45,17 @@ export function saveChapterProgress(chapter: number, completed: boolean, storage
 export function continueChapter(progress: CampaignProgress): number {
   return Math.min(progress.checkpointChapter, campaignChapters.at(-1)!);
 }
+
+/** The Listening Room sandbox unlocks through ordinary play: finishing the
+ * first hall, where clapping is learned. Derived from the existing save. */
+export function listeningRoomUnlocked(progress: CampaignProgress | undefined): boolean {
+  return !!progress?.completedChapters.includes(1);
+}
+
+/** Halls the title page may offer for replay: every completed hall plus the
+ * furthest reached entrance, limited to halls this build actually contains. */
+export function replayableChapters(progress: CampaignProgress | undefined): number[] {
+  if (!progress) return [];
+  const reached = new Set([...progress.completedChapters, continueChapter(progress)]);
+  return campaignChapters.filter((chapter) => reached.has(chapter));
+}
