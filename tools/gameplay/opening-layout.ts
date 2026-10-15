@@ -64,10 +64,10 @@ export class LayoutGrid {
 }
 
 export interface Cell { readonly x: number; readonly y: number }
-interface Actors { spawn: Cell; exit: Cell; monster: { home: Cell; heading: number; seed: number } | null; carriedStone: boolean }
+export interface Actors { spawn: Cell; exit: Cell; monster: { home: Cell; heading: number; seed: number } | null; carriedStone: boolean }
 
 /** Exact on-disk key order of the committed chapter files. */
-function chapterContent(chapter: number, grid: LayoutGrid, actors: Actors) {
+export function chapterContent(chapter: number, grid: LayoutGrid, actors: Actors) {
   const { width, height, halo } = grid, at = (cell: number) => (cell + 0.5) * ACOUSTICS.cellSize;
   return {
     level: {
@@ -81,13 +81,34 @@ function chapterContent(chapter: number, grid: LayoutGrid, actors: Actors) {
 }
 export type OpeningChapter = ReturnType<typeof chapterContent>;
 
-/** 1 · Arrival: one moss-lined vestibule on a ringing metal floor, broken by a
- * stone partition with a doorway gap across the spawn row. No creature. */
+/** 1 · Arrival, carved from solid rock; no creature and no carried stone.
+ * - West chamber (x 9-34): loud metal floor, moss on three walls; the west wall
+ *   stays bare stone. Spawn (16, 44).
+ * - Straight ahead on the spawn row, a dead-end recess (x 35-50, y 40-48) with a
+ *   bare back wall at x 51: the first clap shows it closed and echoes off it.
+ * - The real doorway is the chamber's top-right corner (y 9-18), into a stone
+ *   passage (x 35-51) that opens into the far room.
+ * - Far room (x 52-86): moss floor that muffles footsteps, a two-cell moss
+ *   lining, and a lined stone partition (core x 67-70, y 9-44) hanging from the
+ *   north wall. The exit (81, 13) waits in the far top-right corner, reached
+ *   down the left half, under the partition and up the right half. */
 function arrival() {
   const grid = new LayoutGrid(96, 64, 8);
-  grid.room(grid.shell, 2, { lining: FLOOR.moss, open: FLOOR.metal });
-  for (const span of [rect(50, 9, 52, 21), rect(50, 42, 52, 54)]) grid.paint(span, { material: MATERIAL.stone });
-  return chapterContent(1, grid, { spawn: { x: 19, y: 32 }, exit: { x: 80, y: 32 }, monster: null, carriedStone: false });
+  const open = (area: Rect, floor: number) => grid.paint(area, { material: MATERIAL.air, floor });
+  const moss = (area: Rect) => grid.paint(area, { material: MATERIAL.moss, floor: FLOOR.moss });
+  grid.paint(grid.shell, { material: MATERIAL.stone, floor: FLOOR.plain });
+  open(rect(9, 9, 34, 54), FLOOR.metal);
+  for (const lining of [rect(9, 9, 34, 10), rect(9, 53, 34, 54), rect(33, 19, 34, 39), rect(33, 49, 34, 54)]) moss(lining);
+  open(rect(35, 40, 50, 48), FLOOR.metal);
+  for (const lining of [rect(35, 40, 50, 40), rect(35, 48, 50, 48)]) moss(lining);
+  open(rect(35, 9, 51, 18), FLOOR.stone);
+  moss(rect(35, 9, 51, 10));
+  grid.paint(rect(52, 9, 86, 54), { material: MATERIAL.moss, floor: FLOOR.moss });
+  grid.paint(rect(54, 11, 84, 52), { material: MATERIAL.air });
+  grid.paint(rect(52, 11, 53, 18), { material: MATERIAL.air }); // the passage mouth
+  moss(rect(65, 9, 72, 46));
+  grid.paint(rect(67, 9, 70, 44), { material: MATERIAL.stone });
+  return chapterContent(1, grid, { spawn: { x: 16, y: 44 }, exit: { x: 81, y: 13 }, monster: null, carriedStone: false });
 }
 
 /** 2 · Behind the bars: the barred western alcove, its ten-cell passage south,

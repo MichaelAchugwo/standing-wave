@@ -3,12 +3,14 @@ import type { PlayerState } from '../../src/game/player';
 import type { MonsterBodySnapshot } from '../../src/world/encounter';
 import { strings } from '../../src/ui/strings';
 import { PROGRESS_KEY } from '../../src/game/progress';
+import { keyboardControls, walkArrival } from './arrival-route';
 
 for (const phone of [false, true]) test.describe(phone ? 'emulated phone opening' : 'desktop opening', () => {
   if (phone) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 test('ordinary controls complete all three opening chapters and the stone decoy', async ({ page }, testInfo) => {
-  test.setTimeout(90000);
+  // Arrival's route now leads through two rooms (about nine simulated seconds).
+  test.setTimeout(150000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -38,9 +40,10 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await expect.poll(async () => (await state()).active).toBe(true);
   expect((await state()).monster).toBeUndefined();
   await activate('#clap');
-  if (phone) await hold('right', false); else await page.keyboard.down('d');
-  await expect.poll(async () => (await state()).player.x, { intervals: [20] }).toBeGreaterThan(6.05);
-  if (phone) await release(); else await page.keyboard.up('d');
+  // The spawn row ends in a closed recess; the doorway is at the top of the
+  // first chamber and the exit in the far room's top-right corner.
+  const position = async () => (await state()).player;
+  await walkArrival(phone ? { hold: (direction) => hold(direction, false), release, position } : keyboardControls(page, position));
   await activate('#interact');
   await expect(page.locator('#next-hall')).toBeVisible();
   expect((await state()).player.completed).toBe(true);

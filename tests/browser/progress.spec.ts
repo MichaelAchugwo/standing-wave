@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { PROGRESS_KEY } from '../../src/game/progress';
 import { strings } from '../../src/ui/strings';
+import { keyboardControls, walkArrival } from './arrival-route';
 
 for (const failure of ['getter', 'quota'] as const) test(`ordinary chapter completion survives storage ${failure} failure`, async ({ page }, testInfo) => {
+  test.setTimeout(60000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -16,10 +18,10 @@ for (const failure of ['getter', 'quota'] as const) test(`ordinary chapter compl
   await page.locator('#start').click();
   await expect(page.locator('#status')).toContainText('Room running');
   await expect(page.locator('#progress-note')).toHaveText(strings.progressUnavailable);
-  const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { active: boolean; failure?: string; player: { x: number; completed: boolean } } } }).roomPrototype.snapshot());
-  await page.locator('#clap').click(); await page.keyboard.down('d');
-  await expect.poll(async () => (await state()).player.x, { intervals: [20] }).toBeGreaterThan(6.05);
-  await page.keyboard.up('d'); await page.locator('#interact').click();
+  const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { active: boolean; failure?: string; player: { x: number; y: number; completed: boolean } } } }).roomPrototype.snapshot());
+  await page.locator('#clap').click();
+  await walkArrival(keyboardControls(page, async () => (await state()).player));
+  await page.locator('#interact').click();
   await expect.poll(async () => (await state()).player.completed).toBe(true);
   await expect(page.locator('#next-hall')).toBeVisible();
   await expect(page.locator('#progress-note')).toHaveText(strings.progressUnavailable);
