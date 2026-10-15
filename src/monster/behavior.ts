@@ -37,7 +37,9 @@ export const BEHAVIOR = Object.freeze({
   arriveNear: 0.3, investigateLimit: 5040,
   // A return that cannot reach home (for example, blocked in a doorway) ends by
   // elapsed time alone: the creature settles where it is. No sense of touch.
-  returnLimit: 6720,
+  // The budget comes from its own distance home when it turns back: twice the
+  // straight walking time plus four seconds, and never under eight seconds.
+  returnLimit: 6720, returnMargin: 3360,
 });
 
 const point = (value: unknown, path: string): Point => { const p = dataObject(value, path, ['x', 'y']); return { x: numberAt(p.x, `${path}.x`), y: numberAt(p.y, `${path}.y`) }; };
@@ -66,6 +68,7 @@ export class BlindMonster {
   private pauseHeading = 0;
   private arrivedAt = -1;
   private arrivedEpisode = -1;
+  private returnDeadline = -1;
   private search: Search | null = null;
   private scanSign: number;
   private listenHeading: number;
@@ -82,7 +85,11 @@ export class BlindMonster {
     const enter = (mode: MonsterMode) => { if (this.mode !== mode) {
       const previous = this.mode;
       this.mode = mode; this.modeStep = step; this.waypoint = null; this.arrived = false; this.routeAt = -840; tell = mode;
-      this.legStep = step; this.pauseUntil = -1; this.search = null; this.arrivedAt = -1; this.arrivedEpisode = -1;
+      this.legStep = step; this.pauseUntil = -1; this.search = null; this.arrivedAt = -1; this.arrivedEpisode = -1; this.returnDeadline = -1;
+      if (mode === 'return') {
+        const walk = 2 * Math.hypot(pose.x - this.home.x, pose.y - this.home.y) / BEHAVIOR.walkSpeed * 840;
+        this.returnDeadline = step + Math.max(BEHAVIOR.returnLimit, Math.ceil((walk + BEHAVIOR.returnMargin) / 14) * 14);
+      }
       if (mode === 'listen') {
         this.listenHeading = pose.heading;
         // Each renewed listening episode chooses its own turn direction.
@@ -105,19 +112,22 @@ export class BlindMonster {
     if ((this.mode === 'hunt' && step - this.lastHeard > BEHAVIOR.huntTimeout) || (this.mode === 'investigate' && step - this.lastHeard > BEHAVIOR.quietTimeout && step - this.modeStep >= BEHAVIOR.investigateLimit)
       || (this.mode === 'listen' && step - this.lastHeard > BEHAVIOR.quietTimeout)) enter('search');
     if (this.mode === 'search' && (step - this.modeStep >= BEHAVIOR.searchLimit || this.search!.index >= this.search!.probes.length)) { this.alert = 0; this.alertStep = step; enter('return'); }
-    if (this.mode === 'return' && (Math.hypot(pose.x - this.home.x, pose.y - this.home.y) < 0.25 || step - this.modeStep >= BEHAVIOR.returnLimit)) { this.memory = null; this.mirror = null; enter('sleep'); }
+    if (this.mode === 'return' && (Math.hypot(pose.x - this.home.x, pose.y - this.home.y) < 0.25 || step >= this.returnDeadline)) { this.memory = null; this.mirror = null; enter('sleep'); }
 
     let target: Point | null = null, moving = false, held: number | null = null;
     if (this.mode === 'investigate' || this.mode === 'hunt') {
       target = this.memory;
       const leg = this.mode === 'hunt' ? BEHAVIOR.huntLeg : BEHAVIOR.investigateLeg;
       if (step >= this.pauseUntil && this.pauseUntil >= 0) { this.pauseUntil = -1; this.legStep = step; this.routeAt = -840; }
+      // Only walking counts toward a leg: standing still at a reached belief does not.
+      if (this.pauseUntil < 0 && !this.waypoint) this.legStep = step;
       if (this.pauseUntil < 0 && step - this.legStep >= leg && this.waypoint) { this.pauseUntil = step + BEHAVIOR.pause; this.pauseHeading = pose.heading; this.waypoint = null; }
       moving = this.pauseUntil < 0;
       if (!moving) held = this.pauseHeading;
       if (this.mode === 'investigate' && target) {
         // A newer sound episode sends it on again; otherwise stand and listen.
-        if (this.arrivedAt >= 0 && this.episode && this.episode.start !== this.arrivedEpisode) this.arrivedAt = -1;
+        // A newer sound sends it on: forget the old arrival and ask for a fresh route.
+        if (this.arrivedAt >= 0 && this.episode && this.episode.start !== this.arrivedEpisode) { this.arrivedAt = -1; this.arrived = false; this.routeAt = -840; this.legStep = step; }
         const close = this.arrived || Math.hypot(target.x - pose.x, target.y - pose.y) < BEHAVIOR.arriveNear;
         if (this.arrivedAt < 0 && close && this.pauseUntil < 0) { this.arrivedAt = step; this.arrivedEpisode = this.episode?.start ?? -1; this.pauseHeading = pose.heading; this.waypoint = null; }
         if (this.arrivedAt >= 0) { moving = false; held = wrapAngle(this.pauseHeading + (step - this.arrivedAt >= BEHAVIOR.searchHold / 2 ? this.scanSign * BEHAVIOR.listenTurn : 0)); }
@@ -187,14 +197,14 @@ export class BlindMonster {
     memory: this.memory ? { ...this.memory } : null, mirror: this.mirror ? { ...this.mirror } : null,
     episode: this.episode ? { ...this.episode, pose: { ...this.episode.pose } } : null, home: { ...this.home }, requestId: this.requestId, routeAt: this.routeAt,
     waypoint: this.waypoint ? { ...this.waypoint } : null, arrived: this.arrived, legStep: this.legStep, pauseUntil: this.pauseUntil, pauseHeading: this.pauseHeading,
-    arrivedAt: this.arrivedAt, arrivedEpisode: this.arrivedEpisode,
+    arrivedAt: this.arrivedAt, arrivedEpisode: this.arrivedEpisode, returnDeadline: this.returnDeadline,
     search: this.search ? { ...this.search, probes: this.search.probes.map((p) => ({ ...p })) } : null,
     scanSign: this.scanSign, listenHeading: this.listenHeading, rng: this.rng.snapshot(), hearing: this.hearing.snapshot() }; }
 
   static restore(value: unknown): BlindMonster {
     const has = (key: string) => value !== null && typeof value === 'object' && Object.hasOwn(value, key);
     const version = has('version') ? (value as { version: unknown }).version : undefined;
-    const v3 = ['alertStep', 'mirror', 'episode', 'arrived', 'legStep', 'pauseUntil', 'pauseHeading', 'arrivedAt', 'arrivedEpisode', 'search'];
+    const v3 = ['alertStep', 'mirror', 'episode', 'arrived', 'legStep', 'pauseUntil', 'pauseHeading', 'arrivedAt', 'arrivedEpisode', 'returnDeadline', 'search'];
     const keys = ['version', 'mode', 'modeStep', 'lastHeard', 'lastOnset', 'alert', 'memory', 'home', 'requestId', 'routeAt', 'waypoint', 'scanSign', 'rng', 'hearing',
       ...(version === 1 ? [] : ['listenHeading']), ...(version === 3 ? v3 : [])];
     const s = dataObject(value, 'monster', keys);
@@ -225,6 +235,7 @@ export class BlindMonster {
       // Earlier brains kept no episode, cadence or search plan. Continue from
       // their measured hearing and belief; a restored search plans afresh.
       monster.alertStep = monster.lastOnset < 0 ? 0 : monster.lastOnset; monster.legStep = monster.modeStep;
+      if (monster.mode === 'return') monster.returnDeadline = monster.modeStep + BEHAVIOR.returnLimit;
       if (monster.mode === 'search') monster.search = monster.plan(home, monster.modeStep);
       return monster;
     }
@@ -244,6 +255,8 @@ export class BlindMonster {
     if (monster.pauseUntil >= 0 && monster.pauseUntil % 14) throw new Error('Invalid pause clock.');
     monster.pauseHeading = numberAt(s.pauseHeading, 'monster.pauseHeading', -Math.PI, Math.PI);
     monster.arrivedAt = integerAt(s.arrivedAt, 'monster.arrivedAt', -1, step); monster.arrivedEpisode = integerAt(s.arrivedEpisode, 'monster.arrivedEpisode', -1, step);
+    monster.returnDeadline = integerAt(s.returnDeadline, 'monster.returnDeadline', -1, Number.MAX_SAFE_INTEGER);
+    if ((monster.returnDeadline >= 0) !== (monster.mode === 'return') || (monster.returnDeadline >= 0 && monster.returnDeadline % 14)) throw new Error('Invalid return deadline.');
     if ((monster.arrivedAt >= 0 && (monster.arrivedAt % 14 || monster.mode !== 'investigate')) || (monster.arrivedEpisode >= 0 && monster.arrivedEpisode % 14)) throw new Error('Invalid arrival clock.');
     if (s.search !== null) {
       const plan = dataObject(s.search, 'monster.search', ['probes', 'index', 'phase', 'phaseStep', 'holdHeading']);

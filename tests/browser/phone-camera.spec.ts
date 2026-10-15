@@ -34,6 +34,25 @@ test.describe('phone camera', () => {
   });
 });
 
+test.describe('coarse pointer with a mouse or trackpad', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('a cursor-aimed throw lands where the cursor points while the camera is zoomed', async ({ page }) => {
+    test.setTimeout(180000);
+    type Throw = Snap & { player: { x: number; y: number; stone: { x: number; y: number; remaining: number } | null } };
+    const now = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): Throw } }).roomPrototype.snapshot());
+    await page.goto('/room.html?draft=5&backend=webgl2');
+    await page.locator('#start').tap(); await expect.poll(async () => (await now()).camera.active).toBe(true);
+    const p = (await now()).player, box = (await page.locator('#field').boundingBox())!;
+    // Aim 1.5 m to the player's left, in the open narthex (its east side is wall), through the zoomed field box.
+    const target = { x: p.x - 1.5, y: p.y };
+    await page.mouse.move(box.x + target.x / (256 * cell) * box.width, box.y + target.y / (224 * cell) * box.height);
+    await page.keyboard.down('q'); await page.waitForTimeout(150); await page.keyboard.up('q');
+    await expect.poll(async () => { const s = (await now()).player.stone; return s !== null && s.remaining === 0; }, { timeout: 30000 }).toBe(true);
+    const landed = (await now()).player.stone!;
+    expect(Math.hypot(landed.x - target.x, landed.y - target.y)).toBeLessThan(0.25);
+  });
+});
+
 test('desktop keeps the whole level without a camera transform', async ({ page }) => {
   test.setTimeout(120000);
   await page.goto('/room.html?draft=5&backend=webgl2');

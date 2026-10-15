@@ -21,7 +21,7 @@ interface Arm {
   finalPlayer: PlayerState; finalMonster: MonsterBodySnapshot; finalHash: string;
 }
 const input = process.argv[2]; if (process.argv.length !== 3 || !input) throw Error('Usage: hand-bell-encounter-audit.ts report.json');
-const raw = await readFile(input), report = JSON.parse(raw.toString('utf8')) as { schemaVersion: number; status: string; protocol: unknown; arms: Arm[] };
+const raw = await readFile(input), report = JSON.parse(raw.toString('utf8')) as { schemaVersion: number; status: string; protocol: unknown; arms: Arm[]; contactTolerance?: number };
 const p = { width: 128, height: 80, halo: 12, ticks: 480, walkTick: 60, stopTick: 360,
   spawn: { x: 4.5, y: 3.125 }, aim: { x: 3.6, y: 3.125 }, home: { x: 1.8, y: 3.125, heading: 0.45 }, seed: 3917 };
 assert.equal(report.schemaVersion, 1); assert.equal(report.status, 'completed'); assert.deepEqual(report.protocol, p);
@@ -44,7 +44,8 @@ for (const arm of report.arms) {
     const left = Float32Array.from({ length: 14 }, (_, k) => frame.classes[k * 6]!);
     const right = Float32Array.from({ length: 14 }, (_, k) => frame.classes[k * 6 + 3]!);
     capture.observe(intent.hearing, left, right);
-    const contact = Math.hypot(frame.player.x - frame.pose.x, frame.player.y - frame.pose.y) <= 0.18 + 0.42 + 1e-9;
+    // Reports record the contact tolerance they ran under; older ones used 1e-9 m.
+    const contact = Math.hypot(frame.player.x - frame.pose.x, frame.player.y - frame.pose.y) <= 0.18 + 0.42 + (report.contactTolerance ?? 1e-9);
     assert.equal(frame.caught, capture.permits((tick + 1) * 14, intent.mode, intent.attack, contact));
     if (frame.caught) catches++;
     if (intent.mode === 'hunt') huntTicks++;

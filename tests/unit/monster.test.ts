@@ -149,7 +149,40 @@ describe('bounded return', () => {
       if (returnedAt >= 0 && intent.mode === 'sleep') sleptAt = tick;
       reply = intent.route ? { id: intent.route.id, next: { x: 2.5, y: 2 }, reached: false } : null;
     }
+    // 1 m from home: the budget is the 8 s floor (2 x 0.91 s walk + 4 s is shorter).
     expect(returnedAt).toBeGreaterThan(0); expect(sleptAt - returnedAt).toBe(BEHAVIOR.returnLimit / 14);
     expect(monster.snapshot().memory).toBeNull();
+  });
+});
+
+describe('review fixes', () => {
+  it('walks toward a newer sound heard while it holds at an arrived belief', () => {
+    const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7);
+    let reply: { id: number; next: { x: number; y: number } | null; reached: boolean } | null = null, held = -1, movedAfter = false;
+    for (let tick = 0; tick < 400; tick++) {
+      // Two separated sounds: the first gets it to investigate and arrive, the second comes during the hold.
+      const intent = monster.update(frame(tick, 0, 0.4, tick < 8 || (held > 0 && tick >= held + 10 && tick < held + 18) ? 0.01 : 0), reply);
+      const s = monster.snapshot();
+      if (held < 0 && s.arrivedAt >= 0) held = tick;
+      if (held > 0 && tick > held + 18 && intent.mode === 'investigate' && (intent.velocity.x !== 0 || intent.velocity.y !== 0)) movedAfter = true;
+      // Before the second sound the route says the belief is reached; afterwards it offers a waypoint.
+      reply = intent.route ? { id: intent.route.id, next: held > 0 && tick >= held + 10 ? { x: 2.6, y: 2 } : null, reached: !(held > 0 && tick >= held + 10) } : null;
+    }
+    expect(held).toBeGreaterThan(0); expect(movedAfter).toBe(true);
+  });
+  it('gives a long, unobstructed walk home time to finish', async () => {
+    const { BEHAVIOR } = await import('../../src/monster/behavior');
+    const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7);
+    let reply: { id: number; next: { x: number; y: number }; reached: boolean } | null = null, returnedAt = -1, sleptAt = -1;
+    // 10 m from home and never arriving: the deadline scales with that distance.
+    for (let tick = 0; tick < 4000 && sleptAt < 0; tick++) {
+      const f = frame(tick, 0, 0.4, tick < 8 ? 0.01 : 0); f.pose = { x: 12, y: 2, heading: 0 };
+      const intent = monster.update(f, reply);
+      if (intent.mode === 'return' && returnedAt < 0) returnedAt = tick;
+      if (returnedAt >= 0 && intent.mode === 'sleep') sleptAt = tick;
+      reply = intent.route ? { id: intent.route.id, next: { x: 11.5, y: 2 }, reached: false } : null;
+    }
+    const budget = Math.ceil((2 * 10 / BEHAVIOR.walkSpeed * 840 + BEHAVIOR.returnMargin) / 14);
+    expect(sleptAt - returnedAt).toBe(budget); expect(budget).toBeGreaterThan(BEHAVIOR.returnLimit / 14);
   });
 });

@@ -534,7 +534,8 @@ stage.style.aspectRatio = `${width} / ${height}`;
 stage.style.setProperty('--room-aspect', String(width / height));
 stage.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
-  const rect = stage.getBoundingClientRect(); cursorAim = true; aimFromHeading = false; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
+  // Map through the field's on-screen box, which includes any phone-camera zoom.
+  const rect = field.getBoundingClientRect(); cursorAim = true; aimFromHeading = false; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
 });
 stage.addEventListener('contextmenu', (event) => event.preventDefault());
 // Touch movement: a floating stick anywhere on the play area, plus a fixed pad

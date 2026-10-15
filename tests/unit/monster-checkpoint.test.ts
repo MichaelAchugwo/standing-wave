@@ -79,9 +79,9 @@ describe('complete acoustic listener restoration', () => {
     const saved = brain.snapshot(); expect(saved.listenHeading).toBe(0.6); expect(saved.version).toBe(3);
     expect(BlindMonster.restore(saved).snapshot()).toEqual(saved);
     // Version 2 lacked episode, cadence, decay and search-plan state.
-    const { alertStep, mirror, episode, arrived, legStep, pauseUntil, pauseHeading, arrivedAt, arrivedEpisode, search, ...v2 } = saved;
-    expect(episode).not.toBeNull(); expect([alertStep, mirror, arrived, legStep, pauseUntil, pauseHeading, arrivedAt, arrivedEpisode, search]).toBeDefined();
-    const migrated = { ...saved, alertStep: saved.lastOnset, mirror: null, episode: null, arrived: false, legStep: saved.modeStep, pauseUntil: -1, pauseHeading: 0, arrivedAt: -1, arrivedEpisode: -1, search: null };
+    const { alertStep, mirror, episode, arrived, legStep, pauseUntil, pauseHeading, arrivedAt, arrivedEpisode, returnDeadline, search, ...v2 } = saved;
+    expect(episode).not.toBeNull(); expect([alertStep, mirror, arrived, legStep, pauseUntil, pauseHeading, arrivedAt, arrivedEpisode, returnDeadline, search]).toBeDefined();
+    const migrated = { ...saved, alertStep: saved.lastOnset, mirror: null, episode: null, arrived: false, legStep: saved.modeStep, pauseUntil: -1, pauseHeading: 0, arrivedAt: -1, arrivedEpisode: -1, returnDeadline: -1, search: null };
     expect(BlindMonster.restore({ ...v2, version: 2 }).snapshot()).toEqual(migrated);
     const { listenHeading: removed, ...legacy } = v2; expect(removed).toBe(0.6);
     const upgraded = BlindMonster.restore({ ...legacy, version: 1 }).snapshot();
