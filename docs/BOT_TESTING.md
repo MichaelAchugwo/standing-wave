@@ -1,5 +1,21 @@
 # Reckless and silent-player diagnostics
 
+October 15 opening part 2 (commits `2fe8994`–`f4d7df5`): chapters 2 and 3 have new maps (see [CAMPAIGN.md](CAMPAIGN.md) and [DECOYS.md](DECOYS.md)), so every earlier chapter 2–3 corpus describes superseded geometry. `BOT_PROTOCOL`, the bot driver, the seed corpus (`1267f6b9…5dfa`), hearing, physics and capture rules are unchanged. Only the sanity prefixes were run, from a clean tree at `f4d7df5` with source fingerprint `2b2ff468146d83e37c42dc0398655720772aa9569da764af8582b365115deb31`. **The 100-seed reckless and frozen corpora are pending (owner).**
+
+| Prefix | Result | Ignored report SHA-256 |
+| --- | --- | --- |
+| `--trials=3 --modes=reckless` | chapter 2: 3/3 caught (ticks 266–268); chapter 3: 3/3 caught (tick 145); status completed, 24.5 s | `artifacts/gameplay/opening2-bots-reckless-prefix-20261015.json` `6e22ebd27d3680dbffe96b268cbe37f972ff69e8808da46313c0e2c006aff6a7` |
+| `--trials=1 --modes=frozen-entry,frozen-world` | four 30 s timeouts; zero captures, receipts, player displacement and player-attributed ear pressure; the world challenges spent 1,676 hunt / 1,725 contact ticks (chapter 2, start (4.10, 2.46) m on the grate lane beside the bed) and 1,677 / 1,725 (chapter 3) | `artifacts/gameplay/opening2-bots-frozen-prefix-20261015.json` `adc2bafa9d73a5e3e6f9562e4729a55bce7e02118db8cfb11c302cdd64e115a5` |
+
+**Why chapter 2's bot is caught.** The shortest static route runs from the bars-side spawn through the far-west way out, along the thicket band and up the grate lane past the creature's bed. The tick-0 clap carries through the bars at about 18 times the hearing threshold, so the creature wakes. After its 1.2 s listen it walks toward the bars, into the lane, before the running bot gets there, and pins it.
+
+**Exploratory, not protocol evidence:**
+
+- Seeds 3–14 run in-process with the same driver and encounter path on the shipped chapter 2: 12/12 caught, ticks 208–325 (`artifacts/opening2/bot-shipped-ch2-seeds3-14.txt`).
+- Earlier candidate maps escaped. Candidates B and C let every bot out in about 2–3 s, because their bar gaps had been left as stone, so the alcove claps never reached the creature (`bot-B1.txt`, `bot-C1.txt`). They are failures of those candidates, not of the shipped map.
+
+A prefix does not establish the 100-run criterion, and nothing here covers human strategies such as running the grate lane without clapping.
+
 October 15 opening follow-up (commits `4838a3d`–`b3dba49`): Arrival's redesign, the sound-revealed exit glyph and the atmosphere-only intros change no creature, hearing, bot or chapter 2–3 content. Chapter 1 has no creature and stays outside the corpora. `BOT_PROTOCOL` and the seed corpus (`1267f6b9…5dfa`) are unchanged. Only sanity prefixes were run; the owner runs the full corpora:
 
 | Prefix | Result | Ignored report SHA-256 |
