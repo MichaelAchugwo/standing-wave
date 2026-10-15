@@ -64,7 +64,7 @@ export class LayoutGrid {
 }
 
 export interface Cell { readonly x: number; readonly y: number }
-export interface Actors { spawn: Cell; exit: Cell; monster: { home: Cell; heading: number; seed: number } | null; carriedStone: boolean }
+export interface Actors { spawn: Cell; exit: Cell; monster: { home: Cell; heading: number; seed: number } | null; carriedStone: boolean; groundStones?: readonly Cell[] }
 
 /** Exact on-disk key order of the committed chapter files. */
 export function chapterContent(chapter: number, grid: LayoutGrid, actors: Actors) {
@@ -77,6 +77,7 @@ export function chapterContent(chapter: number, grid: LayoutGrid, actors: Actors
     },
     halo, floors: [...grid.floors], carriedStone: actors.carriedStone,
     monster: actors.monster ? { home: { x: at(actors.monster.home.x), y: at(actors.monster.home.y), heading: actors.monster.heading }, seed: actors.monster.seed } : null,
+    ...(actors.groundStones ? { groundStones: actors.groundStones.map((stone) => ({ ...stone })) } : {}),
   };
 }
 export type OpeningChapter = ReturnType<typeof chapterContent>;
@@ -111,30 +112,66 @@ function arrival() {
   return chapterContent(1, grid, { spawn: { x: 16, y: 44 }, exit: { x: 81, y: 13 }, monster: null, carriedStone: false });
 }
 
-/** 2 · Behind the bars: the barred western alcove, its ten-cell passage south,
- * the creature's hall beyond the bars, a broad moss band, a stone mass and the
- * upper exit hall reached along the bottom and up the right-hand side. */
+/** 2 · Behind the bars, carved from solid rock. Thickets are walkable moss
+ * (absorbing material with a moss floor): sound from a step inside one dies
+ * before it reaches open air, so sneaking there goes unheard.
+ * - Barred alcove x 9-43, y 9-49 (spawn (30, 36)); two-cell rods with two-cell
+ *   air gaps at x 44-45 carry sound but stop both bodies. A thicket fills its
+ *   south side (y 40-49) and its 0.78 m way out (x 13-22, y 50-54), which the
+ *   creature cannot pass.
+ * - The creature's room x 46-65, y 23-52, bare stone so a clap at the bars
+ *   rings. It sleeps at (57, 37), leaving the player's centre 0.12 m of room
+ *   on a metal grate lane (x 46-51, y 11-54) beside the bars: the SHORT, LOUD
+ *   lane from the thicket band up to the exit hall (x 46-59, y 9-20), which
+ *   the room enters through its bars-side opening (x 46-57, y 21-22).
+ * - The LONG, QUIET lane is a thicket band under everything (y 55-72), an east
+ *   corridor (x 70-83) and a top corridor (x 60-83, y 9-20) ending at the exit
+ *   hall; stone walls separate it from the room, so the creature is never
+ *   within a metre of it unless it walks in after a sound.
+ * - A bare niche in the room's east wall (x 66-67, y 29-34) for a stone thrown
+ *   through the bars. Exit (56, 15). */
 function behindTheBars() {
   const grid = new LayoutGrid(128, 96, 8);
-  grid.room(grid.shell, 2, { lining: FLOOR.moss, open: FLOOR.plain });
-  grid.paint(rect(9, 58, 118, 69), { material: MATERIAL.moss, floor: FLOOR.moss });
-  grid.paint(rect(64, 11, 66, 77), { material: MATERIAL.moss });
-  grid.paint(rect(67, 9, 95, 77), { material: MATERIAL.stone });
+  grid.paint(grid.shell, { material: MATERIAL.stone, floor: FLOOR.plain });
+  const open = (area: Rect, floor: number) => grid.paint(area, { material: MATERIAL.air, floor });
+  const thicket = (area: Rect) => grid.paint(area, { material: MATERIAL.moss, floor: FLOOR.moss });
+  open(rect(9, 9, 43, 49), FLOOR.plain); // barred alcove
+  thicket(rect(9, 9, 43, 10)); thicket(rect(9, 9, 10, 49));
+  thicket(rect(9, 40, 43, 49)); // moss along the alcove's south side
+  thicket(rect(13, 50, 22, 54)); // overgrown 0.78 m way out
+  open(rect(46, 23, 65, 52), FLOOR.plain); // the creature's room
+  open(rect(46, 9, 59, 20), FLOOR.plain); // exit hall
+  open(rect(46, 21, 57, 22), FLOOR.plain); // the room's opening into it, on the bars side
+  thicket(rect(46, 9, 59, 10));
+  open(rect(46, 11, 51, 54), FLOOR.metal); // grate lane by the bars, down to the band
+  thicket(rect(9, 55, 83, 72)); // thicket band
+  thicket(rect(70, 9, 83, 72)); // east thicket corridor
+  thicket(rect(60, 9, 83, 20)); // top thicket corridor
+  open(rect(66, 29, 67, 34), FLOOR.plain); // bare niche in the room's east wall
   // Two-cell rods with two-cell air gaps: sound passes, neither body fits.
-  for (let y = 9; y <= 57; y += 4) grid.paint(rect(44, y, 45, Math.min(y + 1, 57)), { material: MATERIAL.stone });
-  for (const wall of [rect(9, 50, 24, 52), rect(35, 50, 43, 52)]) grid.paint(wall, { material: MATERIAL.stone });
-  return chapterContent(2, grid, { spawn: { x: 28, y: 32 }, exit: { x: 56, y: 16 }, carriedStone: true, monster: { home: { x: 56, y: 32 }, heading: Math.PI, seed: 3917 } });
+  open(rect(44, 9, 45, 49), FLOOR.plain);
+  for (let y = 9; y <= 49; y += 4) grid.paint(rect(44, y, 45, Math.min(y + 1, 49)), { material: MATERIAL.stone });
+  return chapterContent(2, grid, { spawn: { x: 30, y: 36 }, exit: { x: 56, y: 15 }, carriedStone: true, monster: { home: { x: 57, y: 37 }, heading: Math.PI, seed: 3917 } });
 }
 
 /** 3 · Fallen stones: halls carved from solid rock and lined with moss where
- * they meet it. The alcove reaches the side hall through a diagonal opening
- * (a direct throw line) and the corridor through a short straight passage. */
+ * they meet it.
+ * - Starting alcove x 10-59, y 20-62 (moss floor), spawn (55, 55), two loose
+ *   stones on its floor at (50, 58) and (46, 52) besides the one carried in.
+ * - A diagonal opening (x 60-63, y 33-50) is a throw line into a shallow
+ *   moss-floored bay (x 64-80, y 35-48) that opens straight onto the exit
+ *   corridor (x 64-117, y 49-62); a short passage (x 60-63, y 51-60, too low
+ *   for the creature) leads from the alcove into that corridor.
+ * - The creature sleeps across the corridor at (87, 55); the exit is (109, 55).
+ * - An iron grate (metal floor) covers the corridor under the bay, x 64-82: a
+ *   creature drawn into the bay listens from little more than a metre away,
+ *   close enough to hear a step on the grate but not a sneaking one. */
 function fallenStones() {
   const grid = new LayoutGrid(128, 96, 8);
   grid.paint(grid.shell, { material: MATERIAL.stone, floor: FLOOR.plain });
   const carve = (area: Rect, floor: number) => grid.paint(area, { material: MATERIAL.air, floor });
   carve(rect(10, 20, 59, 62), FLOOR.moss); // starting alcove
-  carve(rect(64, 15, 78, 62), FLOOR.plain); // side hall
+  carve(rect(64, 35, 80, 62), FLOOR.plain); // shallow side bay above the corridor
   carve(rect(64, 49, 117, 62), FLOOR.plain); // exit corridor
   for (let y = 33; y <= 50; y++) {
     const from = Math.max(60, 63 - Math.floor((y - 33) / 2)), to = Math.min(63, 60 + Math.floor((50 - y) / 2));
@@ -142,7 +179,10 @@ function fallenStones() {
   }
   carve(rect(60, 51, 63, 60), FLOOR.moss); // narrow passage into the corridor
   grid.lineCarvedEdges();
-  return chapterContent(3, grid, { spawn: { x: 55, y: 55 }, exit: { x: 109, y: 55 }, carriedStone: true, monster: { home: { x: 87, y: 55 }, heading: Math.PI, seed: 3917 } });
+  grid.paint(rect(64, 49, 82, 62), { floor: FLOOR.metal }); // iron grate under the bay
+  grid.paint(rect(64, 35, 80, 48), { floor: FLOOR.moss }); // the bay's soft floor
+  return chapterContent(3, grid, { spawn: { x: 55, y: 55 }, exit: { x: 109, y: 55 }, carriedStone: true, monster: { home: { x: 87, y: 55 }, heading: Math.PI, seed: 3917 },
+    groundStones: [{ x: 50, y: 58 }, { x: 46, y: 52 }] });
 }
 
 export function openingChapter(chapter: 1 | 2 | 3): OpeningChapter {

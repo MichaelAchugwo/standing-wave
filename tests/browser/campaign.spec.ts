@@ -4,6 +4,7 @@ import type { MonsterBodySnapshot } from '../../src/world/encounter';
 import { strings } from '../../src/ui/strings';
 import { PROGRESS_KEY } from '../../src/game/progress';
 import { keyboardControls, walkArrival } from './arrival-route';
+import { BARS, STONES, type Leg } from './opening-routes';
 
 for (const phone of [false, true]) test.describe(phone ? 'emulated phone opening' : 'desktop opening', () => {
   if (phone) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -76,21 +77,21 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await expect.poll(async () => (await state()).monster?.state.mode).not.toBe('sleep');
   await page.screenshot({ path: `docs/shots/chapter-2-bars-${phone ? 'portrait' : 'desktop'}.png` });
   // Trusted browser touch injection exercises simultaneous Sneak + movement.
-  // This is emulated Chrome input, not physical Android/iPhone evidence.
-  await hold('down');
-  await expect.poll(async () => (await state()).player.y, { timeout: 20000, intervals: [20] }).toBeGreaterThan(5.02);
-  await release();
-  await hold('right');
-  await expect.poll(async () => (await state()).player.x, { timeout: 25000, intervals: [20] }).toBeGreaterThan(5.05);
-  await release();
-  await hold('up');
-  await expect.poll(async () => (await state()).player.y, { timeout: 25000, intervals: [20] }).toBeLessThan(1.30);
-  await release();
-  await hold('left');
-  await expect.poll(async () => (await state()).player.x, { intervals: [20] }).toBeLessThan(4.65);
-  await release();
+  // This is emulated Chrome input, not physical Android/iPhone evidence. The
+  // long quiet lane: moss, thicket band, then (once it sleeps) the walled corridor.
+  const walkLegs = async (legs: readonly Leg[]) => {
+    for (const leg of legs) {
+      await hold(leg.direction, leg.sneak);
+      const sign = leg.direction === 'up' || leg.direction === 'left' ? -1 : 1;
+      await expect.poll(async () => sign * (await state()).player[leg.axis], { timeout: 30000, intervals: [20] }).toBeGreaterThan(sign * leg.past);
+      await release();
+    }
+  };
+  await walkLegs(BARS.toCorridor);
+  await expect.poll(async () => (await state()).monster?.state.mode, { timeout: 30000 }).toBe('sleep');
+  await walkLegs(BARS.toExit);
   const atExit = (await state()).player;
-  expect(Math.hypot(atExit.x - 4.4140625, atExit.y - 1.2890625)).toBeLessThanOrEqual(0.45);
+  expect(Math.hypot(atExit.x - BARS.exit.x, atExit.y - BARS.exit.y)).toBeLessThanOrEqual(BARS.exit.radius);
   await activate('#interact');
   await expect.poll(async () => (await state()).player.completed).toBe(true);
   const completed = await state(); expect(completed.catches).toBe(0); expect(completed.failure).toBeUndefined();
@@ -103,16 +104,22 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   const throwing = (await state()).player, button = (await page.locator('#throw').boundingBox())!;
   const origin = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 3, ...origin }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 3, x: origin.x + (5.5 - throwing.x) * 35, y: origin.y + (2 - throwing.y) * 35 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 3, x: origin.x + (STONES.aim.x - throwing.x) * 35, y: origin.y + (STONES.aim.y - throwing.y) * 35 }] });
   await release();
   await expect.poll(async () => (await state()).player.impacts).toBe(1);
+  // Toward the bay through the diagonal opening: it stops on the opening's lip
+  // or in the bay, never short in the alcove or down in the corridor.
   const landed = (await state()).player.stone!;
-  expect(landed.x).toBeCloseTo(5.5, 1); expect(landed.y).toBeCloseTo(2, 1);
-  await expect.poll(async () => throwing.y - (await state()).monster!.state.pose.y).toBeGreaterThan(0.6);
+  expect(landed.x).toBeGreaterThan(4.68); expect(landed.y).toBeLessThan(3.75);
+  await walkLegs(STONES.toPassage);
+  // Wait in the low passage until it has gone up into the bay, off the corridor.
+  await expect.poll(async () => (await state()).monster!.state.pose.y, { timeout: 30000, intervals: [20] }).toBeLessThan(STONES.bay);
+  expect(throwing.y - (await state()).monster!.state.pose.y).toBeGreaterThan(0.6);
   await page.screenshot({ path: `docs/shots/chapter-3-decoy-${phone ? 'portrait' : 'desktop'}.png` });
-  await hold('right', false);
-  await expect.poll(async () => (await state()).player.x, { intervals: [20] }).toBeGreaterThan(8.3);
-  await release(); await activate('#interact');
+  await walkLegs(STONES.toExit);
+  const atStonesExit = (await state()).player;
+  expect(Math.hypot(atStonesExit.x - STONES.exit.x, atStonesExit.y - STONES.exit.y)).toBeLessThanOrEqual(STONES.exit.radius);
+  await activate('#interact');
   await expect.poll(async () => (await state()).player.completed).toBe(true);
   const decoyDone = await state(); expect(decoyDone.catches).toBe(0); expect(decoyDone.failure).toBeUndefined();
   expect(decoyDone.player.impacts).toBe(1);
