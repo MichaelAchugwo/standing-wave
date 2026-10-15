@@ -173,7 +173,20 @@ function applyPreferences() {
 }
 applyPreferences();
 let aim = { x: roomData.spawn.x + 2, y: roomData.spawn.y };
-let throwPointer: { id: number; x: number; y: number } | undefined;
+let throwPointer: { id: number; x: number; y: number; dragged: boolean } | undefined;
+// Adapter-only aim state. Commands still carry an absolute world aim.
+let cursorAim = false, heading: { x: number; y: number } | undefined;
+const DEFAULT_THROW_REACH = 2.5;
+/** Without a fresh cursor or drag aim, aim along the last issued nonzero
+ * movement. Before any movement, the caller's existing default stays. */
+function headingAim(fallback: { x: number; y: number }) {
+  if (!heading) return fallback;
+  const p = player.snapshot();
+  return { x: p.x + heading.x * DEFAULT_THROW_REACH, y: p.y + heading.y * DEFAULT_THROW_REACH };
+}
+const keyboardAim = () => cursorAim ? aim : headingAim(aim);
+const buttonAim = () => { const p = player.snapshot(); return headingAim({ x: p.x + 2, y: p.y }); };
+const keyboardThrowHeld = () => [...keys].some((code) => actionForKey(bindings, code) === 'throw');
 const inputLog: { tick: number; sequence: number; command: PlayerCommand }[] = [];
 let replayOverflow = false;
 async function replay() {
@@ -191,8 +204,10 @@ const pointers = new Map<number, string>(), keys = new Set<string>();
 let bindings = bindingPanel((next) => { bindings = next; }, () => { if (active || respawnPending) suspend(); else release(); });
 function controls() {
   const held = new Set([...pointers.values(), ...[...keys].map((code) => actionForKey(bindings, code))]);
-  commands.push(normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up'))),
-    { kind: 'run', held: held.has('run') }, { kind: 'sneak', held: held.has('sneak') }, { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
+  const move = normalizeMovement(Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up')));
+  const length = Math.hypot(move.x, move.y);
+  if (length > 0) heading = { x: move.x / length, y: move.y / length };
+  commands.push(move, { kind: 'run', held: held.has('run') }, { kind: 'sneak', held: held.has('sneak') }, { kind: 'hum', held: held.has('hum'), pitch: Number(pitch.value) });
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-held]')) button.setAttribute('aria-pressed', String(held.has(button.dataset.held!)));
 }
 function release() { pointers.clear(); keys.clear(); throwPointer = undefined; commands = [{ kind: 'throw', phase: 'cancel' }]; controls(); }
@@ -218,6 +233,8 @@ function draw() {
   if (state.cloak?.fade) { context.save(); context.strokeStyle = '#80b99a'; context.lineWidth = 5; context.stroke(); context.restore(); }
   if (state.stone) { context.fillStyle = '#d9c6a0'; context.beginPath(); context.arc(state.stone.x / ACOUSTICS.cellSize * 10, state.stone.y / ACOUSTICS.cellSize * 10, 4, 0, 2 * Math.PI); context.fill(); }
   if (state.throwHeld || handBell?.held) {
+    // A held keyboard throw follows the player's heading until release.
+    if (!throwPointer && keyboardThrowHeld()) aim = keyboardAim();
     const anchor = handBell?.held ? handBellAim(state, aim) : undefined;
     const target = anchor ? { x: (anchor.x + 0.5) * ACOUSTICS.cellSize, y: (anchor.y + 0.5) * ACOUSTICS.cellSize } : aim;
     context.strokeStyle = '#b2d7c0'; context.beginPath(); context.moveTo(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10); context.lineTo(target.x / ACOUSTICS.cellSize * 10, target.y / ACOUSTICS.cellSize * 10); context.stroke();
@@ -427,18 +444,22 @@ document.querySelector('#interact')!.addEventListener('click', (event) => { reco
 const throwButton = document.querySelector<HTMLButtonElement>('#throw')!;
 throwButton.addEventListener('pointerdown', (event) => {
   if (!active) return; event.preventDefault(); record(event, 'throw-hold');
-  throwPointer = { id: event.pointerId, x: event.clientX, y: event.clientY }; throwButton.setPointerCapture(event.pointerId);
-  aim = { x: player.snapshot().x + 2, y: player.snapshot().y }; commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } });
+  throwPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragged: false }; throwButton.setPointerCapture(event.pointerId);
+  aim = buttonAim(); commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } });
 });
 throwButton.addEventListener('pointermove', (event) => {
   if (throwPointer?.id !== event.pointerId) return;
   const dx = event.clientX - throwPointer.x, dy = event.clientY - throwPointer.y;
-  if (Math.hypot(dx, dy) > 6) aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 };
+  if (Math.hypot(dx, dy) > 6) { throwPointer.dragged = true; aim = { x: player.snapshot().x + dx / 35, y: player.snapshot().y + dy / 35 }; }
 });
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) throwButton.addEventListener(name, (event) => {
   if (throwPointer?.id !== (event as PointerEvent).pointerId) return;
-  throwPointer = undefined; record(event, name === 'pointerup' ? 'throw-release' : 'throw-cancel');
-  commands.push(name === 'pointerup' && active ? { kind: 'throw', phase: 'release', aim: { ...aim } } : { kind: 'throw', phase: 'cancel' });
+  const { dragged } = throwPointer; throwPointer = undefined; record(event, name === 'pointerup' ? 'throw-release' : 'throw-cancel');
+  if (name === 'pointerup' && active) {
+    // A tap without a drag throws along the heading from the release position.
+    if (!dragged) aim = buttonAim();
+    commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); cursorAim = false;
+  } else commands.push({ kind: 'throw', phase: 'cancel' });
 });
 document.querySelector('#lab-toggle')!.addEventListener('click', () => { document.querySelector<HTMLPreElement>('#diagnostics')!.hidden = !document.querySelector<HTMLPreElement>('#diagnostics')!.hidden; });
 for (const control of [brightness, softer, alternate, volume, localFeedback, captionToggle]) control.addEventListener('input', () => {
@@ -452,7 +473,7 @@ stage.style.aspectRatio = `${width} / ${height}`;
 stage.style.setProperty('--room-aspect', String(width / height));
 stage.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
-  const rect = stage.getBoundingClientRect(); aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
+  const rect = stage.getBoundingClientRect(); cursorAim = true; aim = { x: Math.max(0, Math.min(width - 1, (event.clientX - rect.left) / rect.width * width)) * ACOUSTICS.cellSize, y: Math.max(0, Math.min(height - 1, (event.clientY - rect.top) / rect.height * height)) * ACOUSTICS.cellSize };
 });
 stage.addEventListener('contextmenu', (event) => event.preventDefault());
 stage.addEventListener('pointerdown', (event) => {
@@ -476,10 +497,15 @@ window.addEventListener('keydown', (event) => {
   if (action === 'interact' || action === 'clap') { commands.push({ kind: action }); return; }
   const alreadyThrowing = [...keys].some((code) => actionForKey(bindings, code) === 'throw');
   keys.add(event.code);
-  if (action === 'throw' && !alreadyThrowing) commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } });
+  if (action === 'throw' && !alreadyThrowing) { aim = keyboardAim(); commands.push({ kind: 'throw', phase: 'hold', aim: { ...aim } }); }
   controls();
 });
-window.addEventListener('keyup', (event) => { if (keys.delete(event.code)) { event.preventDefault(); if (actionForKey(bindings, event.code) === 'throw' && active && ![...keys].some((code) => actionForKey(bindings, code) === 'throw')) commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); controls(); } });
+window.addEventListener('keyup', (event) => {
+  if (!keys.delete(event.code)) return;
+  event.preventDefault();
+  if (actionForKey(bindings, event.code) === 'throw' && active && !keyboardThrowHeld()) { aim = keyboardAim(); commands.push({ kind: 'throw', phase: 'release', aim: { ...aim } }); cursorAim = false; }
+  controls();
+});
 // Leaving pauses play and holds a pending capture respawn; returning to a
 // visible, focused page completes that respawn. Ordinary pauses stay explicit.
 window.addEventListener('blur', suspend);
