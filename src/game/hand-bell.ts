@@ -48,31 +48,52 @@ export function handBellMap(map: MaterialMap, config: AcousticConfig, state?: Ha
   return plan.map;
 }
 
-/** Static reachability for a body of the given radius, over cell centres. */
-export function reachableCells(map: MaterialMap, from: { x: number; y: number }, radius: number) {
-  const { width, height, cellSizeMeters: size } = map, seen = new Uint8Array(width * height);
-  const start = Math.floor(from.y / size) * width + Math.floor(from.x / size);
-  if (start < 0 || start >= width * height) return seen;
-  const open = (cell: number) => circleFits(map, (cell % width + 0.5) * size, (Math.floor(cell / width) + 0.5) * size, radius);
-  const queue = new Int32Array(width * height); let head = 0, tail = 0;
-  if (open(start)) { seen[start] = 1; queue[tail++] = start; }
-  while (head < tail) {
-    const at = queue[head++]!, x = at % width;
-    for (const next of [x > 0 ? at - 1 : -1, x + 1 < width ? at + 1 : -1, at - width, at + width]) if (next >= 0 && next < width * height && !seen[next] && open(next)) { seen[next] = 1; queue[tail++] = next; }
+/** Static reachability for a body of the given radius on a lattice of
+ * half-cell multiples. Walls are whole cells, so the lattice holds the centre
+ * line of every straight gap (cell centres for odd widths, cell edges for even)
+ * and the midpoint between any two wall corners. Every step's midpoint must fit
+ * too, so diagonal gaps a real body can pass are found without cutting corners
+ * it cannot. The search starts from lattice points near the body's actual
+ * position, not from its cell centre, which may not fit beside a corner. */
+export function reachableArea(map: MaterialMap, from: { x: number; y: number }, radius: number) {
+  const step = map.cellSizeMeters / 2, nx = map.width * 2 + 1, ny = map.height * 2 + 1, seen = new Uint8Array(nx * ny);
+  const at = (i: number, j: number) => ({ x: i * step, y: j * step }), fits = (x: number, y: number) => circleFits(map, x, y, radius);
+  const queue = new Int32Array(nx * ny); let head = 0, tail = 0;
+  const ci = Math.round(from.x / step), cj = Math.round(from.y / step);
+  for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) {
+    if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+    const p = at(i, j);
+    if (Math.hypot(p.x - from.x, p.y - from.y) <= 2 * step && fits(p.x, p.y) && fits((p.x + from.x) / 2, (p.y + from.y) / 2)) { seen[j * nx + i] = 1; queue[tail++] = j * nx + i; }
   }
-  return seen;
+  while (head < tail) {
+    const node = queue[head++]!, i = node % nx, j = Math.floor(node / nx), p = at(i, j);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ni = i + di, nj = j + dj, next = nj * nx + ni;
+      if ((!di && !dj) || ni < 0 || nj < 0 || ni >= nx || nj >= ny || seen[next]) continue;
+      const q = at(ni, nj);
+      if (!fits(q.x, q.y) || !fits((p.x + q.x) / 2, (p.y + q.y) / 2)) continue;
+      seen[next] = 1; queue[tail++] = next;
+    }
+  }
+  /** Whether any reached lattice point lies within `within` metres of `point`. */
+  return (point: { x: number; y: number }, within: number) => {
+    for (let j = Math.max(0, Math.ceil((point.y - within) / step)); j <= Math.min(ny - 1, Math.floor((point.y + within) / step)); j++)
+      for (let i = Math.max(0, Math.ceil((point.x - within) / step)); i <= Math.min(nx - 1, Math.floor((point.x + within) / step)); i++) {
+        const p = at(i, j); if (seen[j * nx + i] && Math.hypot(p.x - point.x, p.y - point.y) <= within) return true;
+      }
+    return false;
+  };
 }
 /** Placement policy: a bell may not newly cut the player's route to the exit
  * (a soft lock). Doors and glass count as open, since they may open later.
- * Narrowing the creature's routes stays allowed: chapter-seven drafts use it. */
-export interface BellRoutes { openMap: MaterialMap; exit: { x: number; y: number }; player: number }
+ * Narrowing the creature's routes stays allowed: chapter-seven drafts use it.
+ * The exit counts as reached anywhere inside its interaction zone. */
+export interface BellRoutes { openMap: MaterialMap; exit: { x: number; y: number; radius?: number }; player: number }
 export function bellKeepsRoutes(routes: BellRoutes, from: { x: number; y: number }, cells: readonly number[]) {
   const materials = [...routes.openMap.materials], walkable = [...routes.openMap.walkable];
   for (const cell of cells) { materials[cell] = 1; walkable[cell] = false; }
-  const placed = { ...routes.openMap, materials, walkable }, { width, cellSizeMeters: size } = placed;
-  const exitCell = Math.floor(routes.exit.y / size) * width + Math.floor(routes.exit.x / size);
-  const keeps = (start: { x: number; y: number }, radius: number) => !reachableCells(routes.openMap, start, radius)[exitCell] || !!reachableCells(placed, start, radius)[exitCell];
-  return keeps(from, routes.player);
+  const placed = { ...routes.openMap, materials, walkable }, zone = Math.max(0.05, (routes.exit.radius ?? 0.45) - 0.05);
+  return !reachableArea(routes.openMap, from, routes.player)(routes.exit, zone) || reachableArea(placed, from, routes.player)(routes.exit, zone);
 }
 
 export function prepareHandBellCommands(state: HandBellState, commands: readonly GameCommand[], player: { x: number; y: number; step: number }, map: MaterialMap, config: AcousticConfig, bodies: readonly CircleBody[], sourceCells: readonly number[], routes?: BellRoutes) {

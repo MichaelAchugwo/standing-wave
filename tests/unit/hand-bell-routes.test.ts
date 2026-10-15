@@ -35,3 +35,15 @@ it('allows narrowing a route that only the creature could use, and routes that w
   const sealed = map(7); for (let x = 28; x <= 34; x++) { sealed.materials[30 * width + x] = 1; sealed.walkable[30 * width + x] = false; }
   expect(bellKeepsRoutes({ openMap: sealed, exit: at(31, 50), player: PLAYER.radius }, at(31, 18), handBellCells(width, { x: 33, y: 25 }).map((c) => c.cell))).toBe(true);
 });
+
+it('judges real draft-seven placements by the body, not by cell centres', async () => {
+  const { loadChapterDraft } = await import('../../src/game/chapter-drafts');
+  const c = loadChapterDraft(7), cells = [...c.glass, ...c.doors].flatMap((d) => d.cells), open = new Set(cells);
+  const openMap = { ...c.map, materials: c.map.materials.map((id, cell) => open.has(cell) ? 0 : id), walkable: c.map.walkable.map((w, cell) => w || open.has(cell)) };
+  const routes = { openMap, exit: c.roomData.exit, player: PLAYER.radius };
+  // Reviewer case: standing against the corridor step, a bell behind the player would wall it in.
+  const trapped = { x: 21.4 * cs, y: 53.1 * cs };
+  expect(bellKeepsRoutes(routes, trapped, handBellCells(c.width, { x: 17, y: 51 }).map((x) => x.cell))).toBe(false);
+  // Reviewer case: beside the open bell door a bell leaves a 0.39 m diagonal gap the 0.36 m body passes.
+  expect(bellKeepsRoutes(routes, at(37, 30), handBellCells(c.width, { x: 32, y: 31 }).map((x) => x.cell))).toBe(true);
+}, 60000);
