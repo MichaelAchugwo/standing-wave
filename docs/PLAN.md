@@ -26,6 +26,8 @@ Bell development: the separate [Bell Room](BELLS.md) adds a passive externally d
 
 Portable bell: the [hand-bell rehearsal](HAND_BELL.md) now exposes ordinary hold/release placement of the measured 0.546875×0.3125 m passive cavity. It retains about 19% of its initial free-ring RMS after five seconds in the isolated fixture with the ordinary finite stone strike. Runtime placement preserves the resident field, rejects blocked reach and consumes ownership only on successful installation. Version-6 world checkpoints include held/placed state and the active strike. Creature-decoy qualification and chapter-seven integration remain open under M6.4.
 
+The first six-world open-space comparison now confirms ordinary bell placement draws the moving creature 1.093 m toward it while the player sneaks away. Hearing ends during the strike; sustained attention to free ringing is unproven. Stone and no-item walking controls also remain safe. The saved-ear decision/capture audit passes, but the enclosed lesson/challenge and item utility need authoring and testing before chapter-7 qualification.
+
 The insertion layer prepares matching field/collision snapshots at a completed tick, preserving face momentum as metal mass is added. Resident CPU/WebGPU/WebGL2 operations apply it while retaining clocks and display objects. Mixed-field insertion is checked against CPU on both GPU APIs. The safe item rehearsal is separate from the three opening campaign chapters and does not qualify a moving-creature distraction challenge.
 
 The first technical stop conditions are:

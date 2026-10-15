@@ -95,3 +95,30 @@ The full 64-case regression finishes with 61 passes, two failures and the existi
 | `artifacts/gameplay/hand-bell-integrated-replays-final-20261014.json` | `da8292f240749ea82a6135d5fdaa02cb9fbdf2c1070570857e4aeec7df1af36b` |
 
 The final source fingerprint is `0e74ab0cd5bcde2f8ed187cff3b596bf03ee15b2d6903aa4a6cc4e2fbc5e29d5`; assets are `22681ec9baef58e6672ff66f1fc19a8e3771f4a0e94df3fb296f8ee1081f6f70`. The 575,306-byte development build has zero banned matches in 76 non-title catalog fields. `artifacts/hand-bell-runtime-verified-build-20261014.json` binds source/assets, reports and test hashes, and verifies the sixteen unchanged earlier replays. Final screenshots were inspected at desktop and 390-pixel touch width. These checks use Chrome software rendering and fake audio output. Experimental insertion layouts, physical phones, audible quality, the moving-creature decoy challenge and chapter 7 remain unqualified; M6.4 stays open.
+
+## First moving-creature comparison
+
+After runtime commit `f8a0d03`, six fresh CPU worlds compare ordinary cancelled placement, a thrown stone and placed bell, each while standing still and while sneaking away. The open 128×80 domain has a twelve-cell halo, all three sound classes and unchanged physical/hearing parameters. The creature begins at (1.8, 3.125), heading 0.45 radians; the player starts at (4.5, 3.125), aims at (3.6, 3.125) and issues ordinary hold/release or cancellation at tick zero. Moving arms sneak right from tick 60 through 359. Every world runs 480 ticks / 6,720 updates, with live creature motion, voices, routes and contact checks.
+
+This is a gameplay comparison, not an identical-timing acoustic control: stone flight delays its finite 252-sample impact to source steps 126–377, while the bell strike occupies 0–251. Both impact waveforms and cells match exactly. The audit checks their complete recorded source sequences and all six player paths. The creature receives only its usual total-pressure ears, pose, self-noise flag and route reply. A second blind-brain instance checks every live decision; a separate saved-trace auditor replays all 2,880 decisions and capture receipts without running the acoustic solver.
+
+| Item | Standing still: heard ticks / last heard sample | Closest distance to placement point | Approach toward placement point | Sneaking outcome |
+| --- | --- | ---: | ---: | --- |
+| Cancelled placement | 0 / none | 1.833 m | 0 m | Footsteps cause 5 heard ticks, last at 1,820; finishes searching |
+| Stone | 10 / 308 | 0.164 m | 1.669 m | Same hearing counts and closest approach; finishes asleep |
+| Hand bell | 9 / 196 | 0.740 m | 1.093 m | Same hearing counts and closest approach; finishes asleep |
+
+All moving player paths are identical and travel 3.25 m; every arm has zero hunt ticks and zero captures. The bell physically draws the creature toward the placed object, with no source-position hint to its brain. However, its final eligible hearing event occurs during the finite strike, before free ringing. This fixture therefore does **not** establish that the continuing ring holds attention, nor a stronger/longer distraction than the stone. The no-item walking control also remains safe, so the open route does not prove item necessity or a finished challenge. Do not promote chapter 7 or M6.4 from these results. Next author and test the actual enclosed lesson/challenge, retaining the passive ring and ordinary perception.
+
+The first attempt completes its silent arm, then fails when hashing an undefined bell state in the stone control. The diagnostic now explicitly hashes absent bell ownership as null. No runtime code or coefficients changed. Its failed report is retained. The complete second run takes 50.929 seconds, with 40,320 physical updates, 80,640 total ear samples and 241,920 attributed ear samples. All six corrupted-report controls are rejected: missing arm, missing ear sample, altered hearing, altered strike, altered target and false contact. This confirms the audit's exercised checks; it does not authenticate a final acoustic field from its hash alone.
+
+Reproduce with `node --import tsx tools/gameplay/hand-bell-encounter.ts UNUSED.json`, then `node --import tsx tools/gameplay/hand-bell-encounter-audit.ts UNUSED.json`. Typecheck and lint pass. No runtime build input changes in this comparison, no browser regression is rerun, and no phone/Colab session is allocated.
+
+| Ignored comparison evidence | SHA-256 |
+| --- | --- |
+| `artifacts/gameplay/hand-bell-encounter-first-20261014.json` (failed) | `94917be7e50ebd0b2e80903495bc80058409544997b70c586ebfa0a0fb2123f0` |
+| `artifacts/gameplay/hand-bell-encounter-second-20261014.json` | `4678de4e0457389258b5fddcb8d3f6f72bbeda658feba4bdf73f2de83ca07e62` |
+| `artifacts/gameplay/hand-bell-encounter-second-20261014.json.audit.json` | `59f2437ad7ffaaed07bd39322cc7dad507fcb91f837947a6d4ef15402470042c` |
+| `artifacts/hand-bell-encounter-negative-checks-20261014.json` | `ad99aefeab9f8fa612f5ed8e44ce3c8dc11350125ffe54405dff1b85aeff2002` |
+
+The completed source/diagnostic fingerprint is `970694a11481845699f0304a8302ca21d70d0e2604102c5fe4fceca3f6bda8fc`, checked before every arm and after completion. The committed runtime rebuild after `f8a0d03` retains the tested source/assets; its manifest changes the total audited size by one byte to 575,307. Clean cumulative release verification remains outstanding.
