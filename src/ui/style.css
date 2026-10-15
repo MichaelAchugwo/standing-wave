@@ -260,7 +260,7 @@ html[data-state="unsupported"] #status::before {
   font: 600 0.9375rem/1.2 'Segoe UI', Arial, sans-serif;
   letter-spacing: 0.04em;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
 }
 
 /* Primary CTA styling: #continue when visible, or #begin when #continue is hidden */

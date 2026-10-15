@@ -97,19 +97,20 @@ test.describe('UI/UX upgrade: sanctuary presentation, state chrome, and responsi
     }, PROGRESS_KEY);
     await expect(resume).toBeVisible();
 
-    const styles = await page.evaluate(() => {
-      const continueStyle = getComputedStyle(document.getElementById('continue')!);
-      const beginStyle = getComputedStyle(document.getElementById('begin')!);
-      return {
-        continueBorder: continueStyle.borderColor,
-        beginBorder: beginStyle.borderColor,
-        checkHeight: document.getElementById('check')!.getBoundingClientRect().height,
-        continueHeight: document.getElementById('continue')!.getBoundingClientRect().height,
-      };
-    });
-    expect(styles.continueBorder).not.toBe(styles.beginBorder);
-    expect(styles.continueHeight).toBeGreaterThanOrEqual(48);
-    expect(styles.checkHeight).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => {
+      return await page.evaluate(() => {
+        const continueStyle = getComputedStyle(document.getElementById('continue')!);
+        const beginStyle = getComputedStyle(document.getElementById('begin')!);
+        return continueStyle.borderColor !== beginStyle.borderColor;
+      });
+    }).toBe(true);
+
+    const heights = await page.evaluate(() => ({
+      checkHeight: document.getElementById('check')!.getBoundingClientRect().height,
+      continueHeight: document.getElementById('continue')!.getBoundingClientRect().height,
+    }));
+    expect(heights.continueHeight).toBeGreaterThanOrEqual(48);
+    expect(heights.checkHeight).toBeGreaterThanOrEqual(44);
   });
 
   test('room-chrome synchronizes semantic states, inventory badges, throw aiming, and dev tools', async ({ page }) => {
