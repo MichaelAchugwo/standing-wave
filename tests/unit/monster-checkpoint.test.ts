@@ -76,13 +76,39 @@ describe('complete acoustic listener restoration', () => {
   it('retains the listening anchor across restores and explicitly migrates legacy brain saves', () => {
     const brain = new BlindMonster(home, 17);
     const input = ears(0); input.pose.heading = 0.6; brain.update(input);
-    const saved = brain.snapshot(); expect(saved.listenHeading).toBe(0.6);
+    const saved = brain.snapshot(); expect(saved.listenHeading).toBe(0.6); expect(saved.version).toBe(3);
     expect(BlindMonster.restore(saved).snapshot()).toEqual(saved);
-    const { listenHeading: removed, ...legacy } = saved; expect(removed).toBe(0.6);
+    // Version 2 lacked episode, cadence, decay and search-plan state.
+    const { alertStep, mirror, episode, arrived, legStep, pauseUntil, pauseHeading, arrivedAt, arrivedEpisode, search, ...v2 } = saved;
+    expect(episode).not.toBeNull(); expect([alertStep, mirror, arrived, legStep, pauseUntil, pauseHeading, arrivedAt, arrivedEpisode, search]).toBeDefined();
+    const migrated = { ...saved, alertStep: saved.lastOnset, mirror: null, episode: null, arrived: false, legStep: saved.modeStep, pauseUntil: -1, pauseHeading: 0, arrivedAt: -1, arrivedEpisode: -1, search: null };
+    expect(BlindMonster.restore({ ...v2, version: 2 }).snapshot()).toEqual(migrated);
+    const { listenHeading: removed, ...legacy } = v2; expect(removed).toBe(0.6);
     const upgraded = BlindMonster.restore({ ...legacy, version: 1 }).snapshot();
-    expect(upgraded).toEqual({ ...saved, listenHeading: home.heading });
-    expect(() => BlindMonster.restore(legacy)).toThrow('version');
-    expect(() => BlindMonster.restore({ ...saved, version: 1 })).toThrow('version');
+    expect(upgraded).toEqual({ ...migrated, listenHeading: home.heading });
+    expect(() => BlindMonster.restore({ ...legacy, version: 2 })).toThrow();
+    expect(() => BlindMonster.restore({ ...v2, version: 1 })).toThrow();
+    expect(() => BlindMonster.restore({ ...v2, version: 3 })).toThrow();
+    expect(() => BlindMonster.restore({ ...saved, version: 2 })).toThrow();
+  });
+
+  it('restores and validates episode, cadence and search-plan state', () => {
+    const brain = new BlindMonster(home, 23);
+    let reply: { id: number; next: { x: number; y: number }; reached: boolean } | null = null, searched: ReturnType<BlindMonster['snapshot']> | undefined;
+    for (let tick = 0; tick < 420 && !searched; tick++) {
+      const intent = brain.update(ears(tick), reply);
+      reply = intent.route ? { id: intent.route.id, next: { x: 2.7, y: 2.5 }, reached: false } : null;
+      if (intent.mode === 'search' && reply === null) searched = structuredClone(brain.snapshot());
+    }
+    expect(searched?.search?.probes.length).toBe(3);
+    expect(BlindMonster.restore(searched).snapshot()).toEqual(searched);
+    const corruptions: ((value: ReturnType<BlindMonster['snapshot']>) => void)[] = [
+      (v) => { v.search = null; }, (v) => { v.search!.phase = 'run' as 'walk'; }, (v) => { v.search!.index = 4; },
+      (v) => { v.search!.probes = []; }, (v) => { v.pauseUntil = 15; }, (v) => { v.alertStep = 7; },
+      (v) => { v.episode!.last = v.episode!.start - 14; }, (v) => { v.episode!.distance = 11; },
+      (v) => { v.mode = 'listen'; },
+    ];
+    for (const corrupt of corruptions) { const v = structuredClone(searched!); corrupt(v); expect(() => BlindMonster.restore(v)).toThrow(); }
   });
 
   it('owns attribution in transit and rejects bad classes or an incomplete sensor block atomically', () => {

@@ -5,7 +5,7 @@ import { parseEarFrame, parsePose, parseRouteReply, type EarFrame, type RouteRep
 import { ListeningMonster } from '../../src/world/listening-monster';
 import type { SensorBlock } from '../../src/acoustics/sensors';
 
-export const HONESTY = Object.freeze({ seeds: Object.freeze([7, 41, 334462, 0xffffffff]), ticks: 650,
+export const HONESTY = Object.freeze({ seeds: Object.freeze([7, 41, 334462, 0xffffffff]), ticks: 900,
   scenarios: Object.freeze(['external', 'own-second-burst'] as const),
   burstTicks: Object.freeze([0, 60, 120]), ownSoundFirstTick: 60, ownSoundEndTick: 68, restoreTicks: Object.freeze([80, 300]) });
 const home = Object.freeze({ x: 2, y: 2, heading: 0 });
