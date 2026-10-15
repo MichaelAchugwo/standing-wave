@@ -14,7 +14,7 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 - The hum, clap and quiet routes all stay blocked:
   - Sneaking footsteps carry along the narrow passages and wake the creature from about 9 m.
   - The 6 Hz hum through the duct is not heard at all.
-  - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return (8 s) in behaviour v3.
+  - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return in behaviour v3: at least 8 s, scaled to twice the walk home.
 
 **Next.** A wider duct or a resonant speaking chamber, a quieter approach (moss floor in the passage), and an antechamber where the creature can be passed once lured.
 

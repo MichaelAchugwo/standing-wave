@@ -25,25 +25,38 @@ await mkdir(dirname(output), { recursive: true });
 await writeFile(output, JSON.stringify({ ...prefix, status: 'running', trials: [] }, null, 2), { flag: 'wx' });
 const log = `${output}.jsonl`; await writeFile(log, '', { flag: 'wx' });
 type Trial = { chapter: number; mode: string; index: number; result: string; frozenInvariant: boolean | null; ticks: number };
-const trials: Trial[] = [], started = performance.now();
+const trials: Trial[] = [], crashes: { chapter: number; mode: string; index: number; exit: string }[] = [], started = performance.now();
 try {
 for (const chapter of chapters) for (const mode of modes) for (let index = 0; index < count; index++) {
   if (await fingerprint() !== prefix.source.fingerprint || git('rev-parse', 'HEAD') !== prefix.source.commit) throw new Error('Source changed during bot corpus; retained prefix is incomplete.');
-  const trial = await new Promise<Trial>((resolve, reject) => {
+  const attempt = () => new Promise<Trial | { crashed: string }>((resolve, reject) => {
     const child = spawn(process.execPath, ['--import', 'tsx', 'tools/gameplay/bot-trial.ts', draftArg ? `draft${chapter}` : String(chapter), String(index), mode], { windowsHide: true });
     let stdout = '', stderr = ''; child.stdout.on('data', (data) => { stdout += String(data); }); child.stderr.on('data', (data) => { stderr += String(data); });
-    child.on('error', reject); child.on('close', (code) => { if (code !== 0) reject(new Error(`Trial ${chapter}/${mode}/${index} failed: ${stderr}`)); else { try { resolve(JSON.parse(stdout) as Trial); } catch (error) { reject(error); } } });
+    child.on('error', reject); child.on('close', (code, signal) => {
+      const exit = `exit ${String(code)}${signal ? `, signal ${signal}` : ''}`;
+      // A process that dies without a word (no stderr, no output) crashed outside the trial's own code.
+      if (code !== 0 && !stderr.trim() && !stdout.trim()) resolve({ crashed: exit });
+      else if (code !== 0) reject(new Error(`Trial ${chapter}/${mode}/${index} failed (${exit}): ${stderr}`));
+      else { try { resolve(JSON.parse(stdout) as Trial); } catch (error) { reject(error); } }
+    });
   });
+  // Trials are deterministic, so a silent process crash is retried once and recorded; any other failure stops the corpus.
+  let trial = await attempt();
+  if ('crashed' in trial) {
+    crashes.push({ chapter, mode, index, exit: trial.crashed }); console.log(`${chapter}/${mode}/${index}: process crashed silently (${trial.crashed}); retrying once`);
+    trial = await attempt();
+    if ('crashed' in trial) throw new Error(`Trial ${chapter}/${mode}/${index} crashed silently twice (${trial.crashed}).`);
+  }
   trials.push(trial); await appendFile(log, `${JSON.stringify(trial)}\n`);
-  await writeFile(output, JSON.stringify({ ...prefix, status: 'running', durationMs: performance.now() - started, trials }, null, 2));
+  await writeFile(output, JSON.stringify({ ...prefix, status: 'running', durationMs: performance.now() - started, crashes, trials }, null, 2));
   console.log(`${chapter}/${mode}/${index}: ${trial.result}, ${trial.ticks} ticks, frozen=${String(trial.frozenInvariant)}`);
 }
 if (await fingerprint() !== prefix.source.fingerprint || git('rev-parse', 'HEAD') !== prefix.source.commit) throw new Error('Source changed during the final bot trial.');
 } catch (error) {
-  await writeFile(output, JSON.stringify({ ...prefix, status: 'execution-failed', error: String(error), durationMs: performance.now() - started, trials }, null, 2));
+  await writeFile(output, JSON.stringify({ ...prefix, status: 'execution-failed', error: String(error), durationMs: performance.now() - started, crashes, trials }, null, 2));
   throw error;
 }
 const summary = chapters.flatMap((chapter) => modes.map((mode) => { const rows = trials.filter((t) => t.chapter === chapter && t.mode === mode); return { chapter, mode, trials: rows.length, caught: rows.filter((t) => t.result === 'caught').length, escaped: rows.filter((t) => t.result === 'escaped').length, timedOut: rows.filter((t) => t.result === 'timeout').length, frozenViolations: rows.filter((t) => t.frozenInvariant === false).length }; }));
-await writeFile(output, JSON.stringify({ ...prefix, status: 'completed', durationMs: performance.now() - started, summary, trials }, null, 2));
+await writeFile(output, JSON.stringify({ ...prefix, status: 'completed', durationMs: performance.now() - started, crashes, summary, trials }, null, 2));
 console.log(JSON.stringify({ output, summary }, null, 2));
 if (summary.some((row) => row.frozenViolations > 0 || (row.mode === 'reckless' && row.caught / row.trials < 0.9))) process.exitCode = 1;

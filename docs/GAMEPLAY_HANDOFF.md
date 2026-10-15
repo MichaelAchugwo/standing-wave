@@ -30,8 +30,16 @@ See `git log 831db9a..codex/gameplay-dynamics`. Summary, oldest first:
 | `8ac9bad` | Draft 4 admitted to bot diagnostics |
 | `7c35c32` | 1 mm capture contact tolerance |
 | `330e5ab` | Merge of `codex/gameplay-runtime` (respawn, checkpoints, aim) |
+| `226bf11` | This handoff (first version) |
+| `e5fa5ca` | Phone camera: zoom and follow on narrow touch screens |
+| `cd56446` | Bounded creature return; draft-4 `d1` probe (failed, retained) |
+| `8992a57` | Merge of the runtime review fixes (hum-aware checkpoints, held respawns, scoped throw heading) |
+| `fad795b` | Review fixes: a new sound during an arrival hold, the leg timer, distance-scaled return deadline, camera aim, bell-audit tolerance |
+| `cb00782` | Hand-bell soft-lock guard judged by the body on a half-cell lattice |
+| `588fec9` | An arrived creature re-routes once the newer sound has a bearing |
+| `dd61ea7` | Probe arm validation, draft-replay source guard, chapter 4/5 and touch doc corrections |
 
-Later merges and fixes are listed in the verification section below.
+Merges after these are listed under "Final verification".
 
 ## Integration needs for the UI/presentation owner
 
