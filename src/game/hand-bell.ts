@@ -48,7 +48,34 @@ export function handBellMap(map: MaterialMap, config: AcousticConfig, state?: Ha
   return plan.map;
 }
 
-export function prepareHandBellCommands(state: HandBellState, commands: readonly GameCommand[], player: { x: number; y: number; step: number }, map: MaterialMap, config: AcousticConfig, bodies: readonly CircleBody[], sourceCells: readonly number[]) {
+/** Static reachability for a body of the given radius, over cell centres. */
+export function reachableCells(map: MaterialMap, from: { x: number; y: number }, radius: number) {
+  const { width, height, cellSizeMeters: size } = map, seen = new Uint8Array(width * height);
+  const start = Math.floor(from.y / size) * width + Math.floor(from.x / size);
+  if (start < 0 || start >= width * height) return seen;
+  const open = (cell: number) => circleFits(map, (cell % width + 0.5) * size, (Math.floor(cell / width) + 0.5) * size, radius);
+  const queue = new Int32Array(width * height); let head = 0, tail = 0;
+  if (open(start)) { seen[start] = 1; queue[tail++] = start; }
+  while (head < tail) {
+    const at = queue[head++]!, x = at % width;
+    for (const next of [x > 0 ? at - 1 : -1, x + 1 < width ? at + 1 : -1, at - width, at + width]) if (next >= 0 && next < width * height && !seen[next] && open(next)) { seen[next] = 1; queue[tail++] = next; }
+  }
+  return seen;
+}
+/** Placement policy: a bell may not newly cut the player's route to the exit
+ * (a soft lock). Doors and glass count as open, since they may open later.
+ * Narrowing the creature's routes stays allowed: chapter-seven drafts use it. */
+export interface BellRoutes { openMap: MaterialMap; exit: { x: number; y: number }; player: number }
+export function bellKeepsRoutes(routes: BellRoutes, from: { x: number; y: number }, cells: readonly number[]) {
+  const materials = [...routes.openMap.materials], walkable = [...routes.openMap.walkable];
+  for (const cell of cells) { materials[cell] = 1; walkable[cell] = false; }
+  const placed = { ...routes.openMap, materials, walkable }, { width, cellSizeMeters: size } = placed;
+  const exitCell = Math.floor(routes.exit.y / size) * width + Math.floor(routes.exit.x / size);
+  const keeps = (start: { x: number; y: number }, radius: number) => !reachableCells(routes.openMap, start, radius)[exitCell] || !!reachableCells(placed, start, radius)[exitCell];
+  return keeps(from, routes.player);
+}
+
+export function prepareHandBellCommands(state: HandBellState, commands: readonly GameCommand[], player: { x: number; y: number; step: number }, map: MaterialMap, config: AcousticConfig, bodies: readonly CircleBody[], sourceCells: readonly number[], routes?: BellRoutes) {
   const next: HandBellState = { ...state, placed: state.placed ? { ...state.placed } : null }, forwarded: GameCommand[] = [];
   let placement: ReturnType<typeof planHandBellPlacement>;
   for (const input of commands) {
@@ -61,6 +88,7 @@ export function prepareHandBellCommands(state: HandBellState, commands: readonly
       next.held = false;
       if (!anchor || !clearBellReach(map, player, anchor)) continue;
       placement = planHandBellPlacement(map, config, anchor, bodies, sourceCells);
+      if (placement && routes && !bellKeepsRoutes(routes, player, placement.cells)) placement = undefined;
       if (placement) next.placed = { ...anchor, step: player.step };
     }
   }
