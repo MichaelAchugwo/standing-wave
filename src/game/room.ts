@@ -61,7 +61,7 @@ const { width, height, halo, materials, floors, map } = world;
 const earPositions = chapter?.sensors ?? (machineEnabled ? machineRoomSensors : bellEnabled ? bellRoomSensors : quietEars);
 const monsterDefinition = chapter?.monster ?? (machineEnabled ? machineRoomData.monster : encounterEnabled ? encounterData.monster : undefined);
 const carriedStone = chapter?.carriedStone ?? (!machineEnabled && !handBellEnabled);
-const playerRoom = { carriedStone, exit: roomData.exit, ...(cloak ? { cloak } : {}), ...(handBellEnabled ? { handBell: true } : {}) };
+const playerRoom = { carriedStone, exit: roomData.exit, ...(cloak ? { cloak } : {}), ...(handBellEnabled ? { handBell: true } : {}), ...(chapter?.groundStones.length ? { groundStones: chapter.groundStones } : {}) };
 let handBell: HandBellState | undefined = handBellEnabled ? freshHandBell() : undefined;
 const glassDefinitions = 'glass' in world ? world.glass : [];
 let glass = glassDefinitions.length ? new GlassMechanisms(glassDefinitions, map, halo) : undefined;
@@ -248,7 +248,7 @@ function draw() {
   context.clearRect(0, 0, actors.width, actors.height);
   const state = player.snapshot(); context.fillStyle = '#f2f0cf'; context.beginPath(); context.arc(state.x / ACOUSTICS.cellSize * 10, state.y / ACOUSTICS.cellSize * 10, PLAYER.radius / ACOUSTICS.cellSize * 10, 0, 2 * Math.PI); context.fill();
   if (state.cloak?.fade) { context.save(); context.strokeStyle = '#80b99a'; context.lineWidth = 5; context.stroke(); context.restore(); }
-  if (state.stone) { context.fillStyle = '#d9c6a0'; context.beginPath(); context.arc(state.stone.x / ACOUSTICS.cellSize * 10, state.stone.y / ACOUSTICS.cellSize * 10, 4, 0, 2 * Math.PI); context.fill(); }
+  for (const stone of [...(state.stone ? [state.stone] : []), ...(state.groundStones ?? [])]) { context.fillStyle = '#d9c6a0'; context.beginPath(); context.arc(stone.x / ACOUSTICS.cellSize * 10, stone.y / ACOUSTICS.cellSize * 10, 4, 0, 2 * Math.PI); context.fill(); }
   if (state.throwHeld || handBell?.held) {
     // A held keyboard throw follows the player's heading until release.
     if (!throwPointer && keyboardThrowHeld()) aim = keyboardAim();
