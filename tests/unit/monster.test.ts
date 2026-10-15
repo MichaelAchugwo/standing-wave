@@ -170,6 +170,24 @@ describe('review fixes', () => {
     }
     expect(held).toBeGreaterThan(0); expect(movedAfter).toBe(true);
   });
+  it('re-routes to a newer sound whose bearing resolves only after its onset', () => {
+    // The pose follows the creature and route replies are honest about the
+    // destination. The second sound starts as the hold turns the head, so its
+    // onset tick has no bearing yet: the creature must not re-latch on the old point.
+    const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7), pose = { x: 2, y: 2, heading: 0 };
+    let reply: { id: number; next: { x: number; y: number } | null; reached: boolean } | null = null, second = -1, first: { x: number; y: number } | null = null, rerouted = false, searched = false;
+    for (let tick = 0; tick < 260 && !searched; tick++) {
+      const sound = tick < 8 ? 0.4 : second >= 0 && tick >= second && tick < second + 8 ? -1.2 : null;
+      const ears = frame(tick, 0, sound ?? 0, sound === null ? 0 : 0.03), intent = monster.update({ ...ears, pose: { ...pose } }, reply), s = monster.snapshot();
+      if (second < 0 && s.arrivedAt >= 0) { second = tick + 21; first = { x: s.memory!.x, y: s.memory!.y }; }
+      if (second >= 0 && tick >= second && intent.mode === 'investigate' && intent.route && Math.hypot(intent.route.to.x - first!.x, intent.route.to.y - first!.y) > 0.25) rerouted = true;
+      if (intent.tell === 'search') searched = true;
+      pose.x += intent.velocity.x / 60; pose.y += intent.velocity.y / 60; pose.heading = intent.headHeading;
+      const near = intent.route && Math.hypot(intent.route.to.x - pose.x, intent.route.to.y - pose.y) < 0.05;
+      reply = intent.route ? { id: intent.route.id, next: near ? null : { ...intent.route.to }, reached: !!near } : null;
+    }
+    expect(second).toBeGreaterThan(0); expect(rerouted).toBe(true);
+  });
   it('gives a long, unobstructed walk home time to finish', async () => {
     const { BEHAVIOR } = await import('../../src/monster/behavior');
     const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7);
