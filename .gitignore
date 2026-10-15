@@ -12,6 +12,7 @@ artifacts/
 docs/shots/
 .cache/
 .codex/
+.vercel/
 *.log
 
 # Local configuration and credentials
