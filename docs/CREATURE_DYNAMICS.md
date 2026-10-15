@@ -24,6 +24,21 @@ A read of the v2 brain and its archived traces found that encounters were shallo
 | Alert | Still +1 per separated eligible onset and still reset when search ends. Additionally decays by one after 5,040 steps without an onset. |
 | Return | Walks home as before, but a return that has not reached home after 6,720 steps (8 s), for example blocked by a player in a doorway, ends by elapsed time alone: the creature settles asleep where it is (added after `33f5702`; no touch sense). |
 
+**Body contact (world side).** When the creature is touching the player and its step pushes into them, it now slides around the player instead.
+- **The fix.** The body travels around the player's centre at the same distance, by the step's tangential length.
+- **The bug it fixes.** Before, movement was blocked axis by axis, and a step that pointed even slightly into the player on both axes froze the body. In the chapter-5 chapel, a runner leaning on the creature's back held it at the corridor mouth for a whole return; it then slept there, 1.2 m from home (`chapel-run-2.json`). Now it gets home (`chapel-run-4-slide2.json`), and the runner still cannot get past.
+- **Rules.**
+  - Touching means tangent to within 1e-9 m. A body still closing a real gap, even a sneaking player's 0.77 mm per substep, closes it first.
+  - The slide is taken only where the body fits and its cell stays open on its own route grid. Otherwise the step is blocked as before.
+- **A first version was rejected by adversarial review.** It removed the inward part of the step anywhere within the 1 mm capture band and still applied the rest axis by axis. That version had three faults:
+  - It stopped closing on a player sneaking straight away.
+  - It let a pressing creature drift just outside the capture band at the end of a tick.
+  - It could slide the body into a turn's cut-off corner, where its next route request threw and ended the run.
+
+  All three are regression tests in `tests/unit/contact-slide.test.ts`.
+- **Real-body sweep.** In 240 hunts into still players beside walls (chapters 2–3, drafts 4 and 7) there were no route failures, and tick-end contact stayed within 0.4–2.6 % of the old code. Contact is slightly lower because a creature whose target lies beyond the player now moves around it instead of pressing forever.
+- **Scope.** This is body physics, not perception. The brain still sees only its own pose, and the A5 honesty audit passes. No shipped or draft solution presses into the player, so their final hashes are unchanged. The player's own movement against the creature is unchanged.
+
 The route service is unchanged: it receives a requested origin and a belief or probe destination and returns the next straight-run waypoint over static walkability. Probes and mirrors are computed only from the creature's own memory, pose and seeded generator.
 
 Brain snapshots are version 3. Version 1 and 2 saves remain readable: their hearing, memory, timers, route and generator survive; the new episode, cadence, arrival and search fields start empty (a restored v2 search plans fresh probes). Strict validation rejects inconsistent v3 state (search plan without search mode, misaligned clocks, invalid probes, episode clocks out of order).

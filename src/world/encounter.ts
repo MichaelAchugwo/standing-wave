@@ -19,6 +19,10 @@ export const MONSTER_BODY = Object.freeze({ radius: 0.42, stride: 0.8, headSpeed
  * floating-point-only tolerance let a pinned, heard player stand against a
  * hunting creature without ever being touched. Hearing is still required. */
 export const CONTACT_TOLERANCE = 0.001;
+/** Bodies within this of exact tangency are touching for sliding: a body blocked
+ * against the player rests there to floating-point precision, while even the
+ * slowest step that opens a real gap (sneaking: 0.77 mm per substep) is far larger. */
+const SLIDE_CONTACT = 1e-9;
 const voices = {
   foot: toneBurst(9, 0.14, 0.009), sleep: toneBurst(8, 0.25, 0.008),
   listen: toneBurst(18, 0.16, 0.012), investigate: toneBurst(12, 0.2, 0.01),
@@ -63,10 +67,26 @@ export class MonsterBody {
       const solid = { ...player, radius: PLAYER.radius };
       const previous = { ...next.pose };
       const dx = next.velocity.x / 840, dy = next.velocity.y / 840;
-      const x = circleAxis(next.pose, dx, 'x', MONSTER_BODY.radius, solid);
-      if (circleFits(this.map, x, next.pose.y, MONSTER_BODY.radius)) next.pose.x = x;
-      const y = circleAxis(next.pose, dy, 'y', MONSTER_BODY.radius, solid);
-      if (circleFits(this.map, next.pose.x, y, MONSTER_BODY.radius)) next.pose.y = y;
+      // At exact contact, a step that pushes into the player travels along the
+      // contact instead: around the player's centre at the same distance, by the
+      // step's tangential length. Axis-by-axis blocking alone froze a body whose
+      // step pointed even slightly into the player on both axes. The slide is taken
+      // only where the body fits and its cell stays on its own route grid; otherwise
+      // the step is blocked as before. A body still closing a gap, however small,
+      // closes it first.
+      const nx = next.pose.x - solid.x, ny = next.pose.y - solid.y, apart = Math.hypot(nx, ny), inward = (dx * nx + dy * ny) / (apart || 1);
+      let slid = false;
+      if (apart > 0 && apart <= MONSTER_BODY.radius + solid.radius + SLIDE_CONTACT && inward < 0) {
+        const tx = dx - inward * nx / apart, ty = dy - inward * ny / apart, angle = Math.sign(nx * ty - ny * tx) * Math.hypot(tx, ty) / apart;
+        const x = solid.x + nx * Math.cos(angle) - ny * Math.sin(angle), y = solid.y + nx * Math.sin(angle) + ny * Math.cos(angle);
+        if (angle !== 0 && circleFits(this.map, x, y, MONSTER_BODY.radius) && this.routes.routable({ x, y })) { next.pose.x = x; next.pose.y = y; slid = true; }
+      }
+      if (!slid) {
+        const x = circleAxis(next.pose, dx, 'x', MONSTER_BODY.radius, solid);
+        if (circleFits(this.map, x, next.pose.y, MONSTER_BODY.radius)) next.pose.x = x;
+        const y = circleAxis(next.pose, dy, 'y', MONSTER_BODY.radius, solid);
+        if (circleFits(this.map, next.pose.x, y, MONSTER_BODY.radius)) next.pose.y = y;
+      }
       next.pose.heading = wrapAngle(next.pose.heading + Math.max(-MONSTER_BODY.headSpeed / 840, Math.min(MONSTER_BODY.headSpeed / 840, wrapAngle(next.headTarget - next.pose.heading))));
       next.distance += Math.hypot(next.pose.x - previous.x, next.pose.y - previous.y);
       const cell = cellAt(next.pose.x, next.pose.y);
