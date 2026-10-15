@@ -1,5 +1,7 @@
 # Authored opening halls
 
+The separate [chapter-seven first chamber](CHAPTER7.md) is available at `room.html?draft=7`. Its data uses the chapter loader's validated doors, glass, feedback positions and carried-bell fields. It is a development draft, excluded from progression and Continue; chapters 1–3 remain the playable sequence. It does not complete the bell chapter or fill the unfinished intervening halls.
+
 Development after `242aeb1`, extended after `ee3857c` and `d11c997`, 2026-10-14. The title screen has **Enter the monastery**, leading to `/room.html?chapter=1`. Ordinary exits link chapters 1, 2 and now [3: Fallen stones](DECOYS.md), with the selected graphics backend. These are playable opening drafts, not completed M5 acceptance or the finished nine-chapter campaign. The dated two-chapter evidence below remains tied to its original build. [BOT_TESTING.md](BOT_TESTING.md) records the later Chapter 2 route revision, danger measurements and fairness challenges; DECOYS.md records the preceding three-chapter/contact evidence.
 
 ## Content and physical rules

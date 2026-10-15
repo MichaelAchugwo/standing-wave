@@ -22,6 +22,7 @@ import { SoundDoors } from '../world/sound-doors';
 import { bellRoom, bellRoomData, bellRoomSensors } from './bell-room';
 import { encounterRoom } from './encounter-room';
 import { loadChapter, campaignChapters } from './campaign';
+import { loadChapterDraft } from './chapter-drafts';
 import { strings } from '../ui/strings';
 import { saveChapterProgress } from './progress';
 import { readSettings, saveSettings } from './settings';
@@ -38,8 +39,9 @@ startOffline(document.getElementById('offline-note')!);
 
 const params = new URLSearchParams(location.search);
 const chapterNumber = params.has('chapter') ? Number(params.get('chapter')) : undefined;
-const chapter = chapterNumber === undefined ? undefined : loadChapter(chapterNumber);
-const handBellEnabled = !chapter && params.get('handbell') === '1';
+const draftNumber = chapterNumber === undefined && params.has('draft') ? Number(params.get('draft')) : undefined;
+const chapter = chapterNumber !== undefined ? loadChapter(chapterNumber) : draftNumber !== undefined ? loadChapterDraft(draftNumber) : undefined;
+const handBellEnabled = chapter?.handBell ?? (params.get('handbell') === '1');
 const machineEnabled = !chapter && !handBellEnabled && params.get('machine') === '1';
 const cloakEnabled = !chapter && !handBellEnabled && !machineEnabled && params.get('cloak') === '1';
 const bellEnabled = !chapter && !handBellEnabled && !cloakEnabled && !machineEnabled && params.get('bell') === '1';
@@ -66,7 +68,7 @@ if (machineEnabled) {
   document.querySelector('h1')!.textContent = strings.machineTitle;
   document.querySelector('.intro')!.textContent = strings.machineIntro;
 }
-if (handBellEnabled) {
+if (handBellEnabled && !chapter) {
   document.querySelector('h1')!.textContent = strings.handBellTitle;
   document.querySelector('.intro')!.textContent = strings.handBellIntro;
 }
@@ -94,7 +96,7 @@ function saveProgress(completed: boolean) {
 const selector = document.querySelector<HTMLSelectElement>('#backend')!, pitch = document.querySelector<HTMLInputElement>('#pitch')!;
 if (['webgl2', 'webgpu'].includes(params.get('backend') ?? '')) selector.value = params.get('backend')!;
 if (chapter) {
-  const copy = { 1: [strings.chapter1Title, strings.chapter1Intro, strings.chapter1Note], 2: [strings.chapter2Title, strings.chapter2Intro, strings.chapter2Note], 3: [strings.chapter3Title, strings.chapter3Intro, strings.chapter3Note] }[chapterNumber as 1 | 2 | 3];
+  const copy = { 1: [strings.chapter1Title, strings.chapter1Intro, strings.chapter1Note], 2: [strings.chapter2Title, strings.chapter2Intro, strings.chapter2Note], 3: [strings.chapter3Title, strings.chapter3Intro, strings.chapter3Note], 7: [strings.chapter7Title, strings.chapter7Intro, strings.chapter7Note] }[(chapterNumber ?? draftNumber) as 1 | 2 | 3 | 7];
   document.title = `Standing Wave — ${copy[0]}`;
   document.querySelector('h1')!.textContent = copy[0]!;
   document.querySelector('.intro')!.textContent = copy[1]!;
@@ -174,7 +176,7 @@ function nearbyNeedle(state = player.snapshot()) {
   });
   doorState?.definitions.forEach((door, index) => {
     // Stand at the cavity mouth while its sensor measures the far antinode.
-    const point = bellEnabled ? { x: bellRoomData.cavity.left, y: bellRoomData.cavity.mouthY } : { x: door.sensorCell % width, y: Math.floor(door.sensorCell / width) };
+    const point = chapter?.doorFeedback.find((hint) => hint.id === door.id) ?? (bellEnabled ? { x: bellRoomData.cavity.left, y: bellRoomData.cavity.mouthY } : { x: door.sensorCell % width, y: Math.floor(door.sensorCell / width) });
     const next = Math.hypot(x - point.x, y - point.y);
     if (next < distance) { distance = next; value = Math.min(1, Math.sqrt(doorState!.doors[index]!.energy) / door.thresholdRms); }
   });
@@ -206,7 +208,7 @@ function draw() {
   if (handBell) { itemButton.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellPlace; itemButton.disabled = !!handBell.placed; }
   const needle = document.querySelector<HTMLElement>('#needle')!;
   const nearby = nearbyNeedle(state);
-  needle.style.transform = `rotate(${-55 + nearby.value * 110}deg)`; needle.parentElement!.hidden = !!chapter || !state.hum || nearby.distance > 30;
+  needle.style.transform = `rotate(${-55 + nearby.value * 110}deg)`; needle.parentElement!.hidden = (!!chapter && !glassDefinitions.length && !doorDefinitions.length) || !state.hum || nearby.distance > 30;
   document.querySelector('#diagnostics')!.textContent = `${monster ? 'Listener ' + monster.snapshot().state.mode + ' · ' : ''}${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n${width} × ${height} authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
 }
 function suspend() {

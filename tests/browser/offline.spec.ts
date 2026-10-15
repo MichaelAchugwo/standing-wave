@@ -35,7 +35,7 @@ for (const nested of [false, true]) test.describe(nested ? 'nested touch offline
     await activate('#home'); await expect(page.locator('#continue')).toHaveAttribute('href', './room.html?chapter=2&backend=webgl2');
     await page.screenshot({ path: `docs/shots/offline-${nested ? 'touch' : 'desktop'}-20261014.png`, fullPage: true });
     // Cold openings exercise assets/data of the remaining rooms, including field/audio startup.
-    for (const query of ['chapter=2', 'chapter=3', 'encounter=1', 'bell=1', 'cloak=1', 'machine=1', 'handbell=1', '']) {
+    for (const query of ['chapter=2', 'chapter=3', 'encounter=1', 'bell=1', 'cloak=1', 'machine=1', 'handbell=1', 'draft=7', '']) {
       await page.goto(base + 'room.html?backend=webgl2&' + query); await activate('#start');
       await expect.poll(async () => (await state()).active).toBe(true); expect((await state()).failure).toBeUndefined();
       await activate('#pause');

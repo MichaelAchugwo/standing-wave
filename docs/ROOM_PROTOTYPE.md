@@ -1,5 +1,7 @@
 # Listening Room development prototype
 
+The [chapter-seven first chamber](CHAPTER7.md) combines the enclosed cavity/door, portable bell and moving listener as authored JSON at `room.html?draft=7`. It uses the shared full solver, audio and ordinary controls. It remains separate from campaign progression and does not qualify the full chapter.
+
 The [Pump Hall](MACHINE_ROOM.md), linked as **Try the pump hall**, combines the physical machine source, listening creature and cloak in a shared playable room. Its entrance excludes the creature by body clearance. The route is a development draft; it does not unlock or stand in for chapter 6.
 
 The [cloak rehearsal](CLOAK.md) is available through **Try the cloak** or `room.html?cloak=1`. It adds a one-use temporary muffling item at the entrance, ordinary keyboard/touch interaction and coherent restart. It is a safe development room, not the planned chapter-six encounter.

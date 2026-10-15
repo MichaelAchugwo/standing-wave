@@ -2,21 +2,23 @@ import chapter1 from '../content/chapters/chapter-1.json';
 import chapter2 from '../content/chapters/chapter-2.json';
 import chapter3 from '../content/chapters/chapter-3.json';
 import { parseLevel } from '../content/schema';
-import { arrayAt, booleanAt, integerAt, objectAt, UINT32_MAX } from '../core/validation';
+import { arrayAt, booleanAt, integerAt, objectAt, stringAt, CONTENT_ID, UINT32_MAX } from '../core/validation';
 import { ACOUSTICS } from '../acoustics/config';
 import { parsePose } from '../monster/contracts';
 import { circleFits } from '../world/collision';
 import { MONSTER_BODY, type MonsterDefinition } from '../world/encounter';
 import { PLAYER } from './player';
 import { AmbientSources } from '../world/ambient';
+import { GlassMechanisms } from '../world/glass';
+import { SoundDoors } from '../world/sound-doors';
 export { campaignChapters } from './campaign-index';
 
 const authored = [chapter1, chapter2, chapter3];
 
 /** Campaign and replay share the same explicit cell maps and validated actors. */
 export function parseChapter(value: unknown) {
-  const hasAmbient = value !== null && typeof value === 'object' && Object.hasOwn(value, 'worldSources');
-  const data = objectAt(value, 'chapter', ['level', 'halo', 'floors', 'carriedStone', 'monster', ...(hasAmbient ? ['worldSources'] : [])]);
+  const optional = ['worldSources', 'glass', 'doors', 'doorFeedback', 'rattle', 'handBell'].filter((key) => value !== null && typeof value === 'object' && Object.hasOwn(value, key));
+  const data = objectAt(value, 'chapter', ['level', 'halo', 'floors', 'carriedStone', 'monster', ...optional]);
   const level = parseLevel(data.level), { width, height } = level.map;
   if (typeof level.chapter !== 'number' || level.map.cellSizeMeters !== ACOUSTICS.cellSize || width > 704 || height > 576) throw new Error('Invalid campaign grid.');
   const halo = integerAt(data.halo, 'chapter.halo', 1, Math.floor(Math.min(width, height) / 2) - 1);
@@ -38,13 +40,35 @@ export function parseChapter(value: unknown) {
   }
   if ((level.chapter === 1) === !!monster) throw new Error('Only chapter one is monster-free.');
   const carriedStone = booleanAt(data.carriedStone, 'chapter.carriedStone');
-  const roomData = { id: level.id, spawn, exit, rattle: { x: level.exit.x, y: level.exit.y } };
+  const handBell = optional.includes('handBell') ? booleanAt(data.handBell, 'chapter.handBell') : false;
+  if (handBell && carriedStone) throw Error('A chapter cannot start with two carried throw items.');
+  const glass = new GlassMechanisms(optional.includes('glass') ? data.glass : [], map, halo).snapshot().definitions;
+  const doors = new SoundDoors(optional.includes('doors') ? data.doors : [], map, halo).snapshot().definitions;
+  if (3 + (monster ? 2 : 0) + glass.length + doors.length > 16) throw Error('Chapter exceeds the sensor budget.');
+  const ids = [...glass, ...doors].map((mechanism) => mechanism.id);
+  if (new Set(ids).size !== ids.length) throw Error('Chapter mechanism ids must be distinct.');
+  const feedbackIds = new Set<string>();
+  const doorFeedback = arrayAt(optional.includes('doorFeedback') ? data.doorFeedback : [], 'chapter.doorFeedback').map((entry) => {
+    const hint = objectAt(entry, 'doorFeedback', ['id', 'x', 'y']), id = stringAt(hint.id, 'doorFeedback.id', CONTENT_ID);
+    if (!doors.some((door) => door.id === id) || feedbackIds.has(id)) throw Error('Door feedback must identify a distinct authored door.');
+    feedbackIds.add(id);
+    const x = integerAt(hint.x, 'doorFeedback.x', halo, width - halo - 1), y = integerAt(hint.y, 'doorFeedback.y', halo, height - halo - 1);
+    if (materials[y * width + x] === 1) throw Error('Door feedback point must be on a nonrigid cell.');
+    return { id, x, y };
+  });
+  let rattle = { x: level.exit.x, y: level.exit.y };
+  if (optional.includes('rattle')) {
+    const point = objectAt(data.rattle, 'chapter.rattle', ['x', 'y']);
+    rattle = { x: integerAt(point.x, 'chapter.rattle.x', halo, width - halo - 1), y: integerAt(point.y, 'chapter.rattle.y', halo, height - halo - 1) };
+    if (materials[rattle.y * width + rattle.x] === 1) throw Error('Chapter rattle sensor cannot be inside stone.');
+  }
+  const roomData = { id: level.id, spawn, exit, rattle };
   const sensors = (p: { x: number; y: number }) => [
     { x: (p.x - 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize },
     { x: (p.x + 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, roomData.rattle,
   ];
-  const ambient = new AmbientSources(hasAmbient ? data.worldSources : [], { width, height, halo, materials });
-  return { content: value, level, roomData, width, height, halo, materials, floors, map, monster, carriedStone, sensors, ambient };
+  const ambient = new AmbientSources(optional.includes('worldSources') ? data.worldSources : [], { width, height, halo, materials });
+  return { content: value, level, roomData, width, height, halo, materials, floors, map, monster, carriedStone, handBell, glass, doors, doorFeedback, sensors, ambient };
 }
 
 export function loadChapter(number: number) {
