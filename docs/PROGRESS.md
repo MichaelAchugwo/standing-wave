@@ -683,3 +683,14 @@ All 211 unit tests and eleven targeted browser checks pass. New coverage restore
 Typecheck/lint and verified source/assets pass. The development build is 632,586 bytes with zero banned matches in 79 non-title strings. This remains a small chamber draft, not full chapter 7: safe discovery, larger challenge, glass integration, bell utility, bots, enclosure-specific GPU numerical checks and physical-phone/audio evidence remain open. The rest of chapters 4–9 and release work continue; performance optimization stays deferred.
 
 The easier Sauce connector was revalidated offline and its desktop window reopened on request. User connection remains pending; no real credentials were read, and no phone or Colab sessions were allocated.
+
+
+## 2026-10-14 — Combined bell-chamber GPU world
+
+Continued after `dfaccfd`. Added a content-bound comparison for the actual authored chamber on WebGPU and WebGL2. Each GPU world independently advances its own player, listening creature, door, placed bell and rattle. Three complete-world restores exercise closed-door build-up, the placed bell's active strike and subsequent free ringing. All five fields, materials, clocks and subsequent actors/mechanisms are compared against uninterrupted CPU play. No production source/physics or authored map changed.
+
+Both numerical browser cases pass: 40,320 total and 120,960 attributed values per backend, exact complete actor/mechanism/collision agreement, zero hunt/capture and ordinary exit completion. Field/total-sensor/rattle error is zero; attribution differs by approximately 1.340e-37 relative to the reference peak, far below the unchanged 0.001 limit. All three components run; the chapter has no component-2 world emitter. [CHAPTER7](CHAPTER7.md) records checkpoint phases, report hashes and scope.
+
+Five keyboard/touch/offline regression cases also pass on the same build. Typecheck/lint/build and source/asset verification pass; 638,431 development bytes and zero banned matches in 79 non-title strings. The touch capture was inspected; the dark box layout, simple creature and duplicate completion copy still need polish. Full browser/unit/replay/cumulative suites were not rerun for this diagnostic-only change. Prior 211-unit and eighteen existing replay results retain their original scope.
+
+This closes the draft's local combined GPU numerical/restoration gap, not M6.4 or phone acceptance. The larger lesson/challenge, glass integration, useful carried-bell choice, remaining chapters, captions/art/audio and fairness/release checks still need work. Sauce connection remains pending; no credential read, physical phone or Colab allocation. Further frame-rate optimization stays deferred under the user instruction.

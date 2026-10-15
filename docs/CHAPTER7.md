@@ -26,7 +26,7 @@ Two new unit cases validate authored mechanism/material/feedback references, rej
 
 The first desktop/touch browser attempt overshoots the doorway vertically and hits its lower corner. Its failed traces are retained. A corrected route uses ordinary Sneak for the short vertical alignment; touch then completes. The desktop follow-up reaches the exit radius but stalls on the test's arbitrary x<1.7 waypoint, just 0.000473 m beyond that waypoint. The final test uses the authored exit position/radius and still requires an ordinary Interact, completed player state, zero captures, coherent restart and unchanged Continue. A test-runner JSON-import error during collection is retained separately; the test now reads the fixture with Node's file API.
 
-This small first chamber is not the full chapter length or final art. Safe discovery/readability, glass integration, the larger bell lesson/challenge, carried-bell utility, 100-seed reckless/frozen coverage, GPU numerical qualification in this enclosure, actual iPhone/Android play, audible quality and human comprehension remain open. The draft must not replace unfinished chapters 4–6 or promote M6.4. Further 60 fps optimization stays deferred, with previous failures retained.
+This small first chamber is not the full chapter length or final art. Safe discovery/readability, glass integration, the larger bell lesson/challenge, carried-bell utility, 100-seed reckless/frozen coverage, actual iPhone/Android play, audible quality and human comprehension remain open. The draft must not replace unfinished chapters 4–6 or promote M6.4. Further 60 fps optimization stays deferred, with previous failures retained.
 
 ## Final development evidence — October 14, 2026
 
@@ -49,6 +49,27 @@ The final three-arm physical run reproduces the table above on current content. 
 
 `artifacts/chapter7-evidence-20261014.json` binds reports, test/tool/content files and screenshots. Tested runtime source fingerprint: `f0a2a5cea5f71299b498039f3b3ff59d1ab6823b740418f9010119898ee4c0f3`; asset fingerprint: `b9a337fdb8c90741fddba775adf3aa26d47e65192b6f5a2bb7fe989c28b89924`. The development build is 632,586 bytes including provenance, with zero banned matches in 79 non-title catalog fields. SPEC is unchanged. This is not clean cumulative milestone or release verification.
 
+## Combined CPU/GPU world checks — after draft integration
+
+Both WebGPU and WebGL2 pass the authored 480-tick solution with independently advancing creatures and pressure-operated doors. Each backend runs 6,720 physical updates, compares 40,320 total and 120,960 attributed sensor values, and checks all five complete fields at six distinct boundaries. The CPU never supplies the GPU creature's ears or mechanism decisions. All three sound components are retained; this particular chamber has no world emitter, so component 2 remains zero. Other fixtures cover active world sound.
+
+Three complete GPU-world snapshots are restored through the production version-6 loader: step 1,400 (nonzero closed-door build-up), 2,114 (open door, placed bell, active finite impact) and 2,534 (open door, placed bell after the strike ends). Each restored GPU starts from its own field and actor state, and is compared immediately and on every following tick against the uninterrupted CPU. No player/monster/item state is reset to a reference value. Field comparison also checks material IDs and clocks.
+
+Both worlds agree exactly on complete player, creature and bell snapshots, door states/opening events and collision maps. No hunts or captures occur. Both complete, open the door at sample 1,566, and place the bell at cell (37,18) on step 2,100. Normalized error is zero for all measured complete fields, total sensors and rattle energy, and approximately 1.340e-37 for attribution. This tiny nonzero difference is retained; the unchanged criterion is at most 0.001. The two browser cases pass in 67.028 seconds with no errors/skips/retries.
+
+Five further ordinary UI/offline cases pass in 47.391 seconds on the same build: desktop/touch draft completion and restart, root/nested offline startup/completion/room loading, and online play with worker access denied. The updated touch capture was inspected and retains the prototype's visual limitations. Typecheck/lint/build and source/asset checks pass. No production gameplay code or authored map changed. The 211-test unit suite and eighteen existing CPU replay results remain dated evidence from the preceding integration; neither was unnecessarily repeated for this diagnostic-only addition.
+
+| Retained report | SHA-256 |
+| --- | --- |
+| `artifacts/chapter7-parity-first-20261014.json` | `a02a58916dd38a52d23475c62d2c20a5250c883ff47d665a4eac7c500f0f14c9` |
+| `artifacts/chapter7-parity-webgpu-20261014.json` | `9707369d8f431ae6ac3f4187c0f4cd3b5a8e09d0ef5c008d0552e93d1c31cbe3` |
+| `artifacts/chapter7-parity-webgl2-20261014.json` | `a8bcc76ee4941fd5a86f1ae519262e1bc40e36d077715e8f1bc03e71e5a32336` |
+| `artifacts/chapter7-parity-ui-regression-20261014.json` | `561c210e7786327734340c55dae47b2ef6d3ee826c4bbf3b0948e7d867777563` |
+
+Tested source fingerprint: `b757c22e8ee70e39841b15604b44f3f8c824fcbe82443f876bf10c6ecc0caf82`; asset fingerprint: `abeabcbd7778498b73cf1ae8e7de749c229aea31d792cf6e15061e5285fb4e43`. The development build is 638,431 bytes including provenance, with zero banned matches across 79 non-title strings. `artifacts/chapter7-parity-tested-build-20261014.json` binds the numerical reports to the test/helper/content hashes. The full browser suite and clean cumulative verifier were not rerun.
+
+These are local Chrome/SwiftShader checks, with offscreen WebGPU rendering and fake audio. They establish combined numerical/restoration behavior in this draft, not actual phone compatibility, physical audio, sustained performance, human comprehension or full chapter acceptance. Sauce remains pending user connection; no phone/Colab allocation occurred. Performance work stays deferred. SPEC and its thresholds remain unchanged.
+
 ## Reproduce
 
 From the repository root, use unused artifact paths:
@@ -58,6 +79,8 @@ node --import tsx tools/gameplay/chapter7-layout.ts artifacts/gameplay/new-chamb
 node --import tsx tools/gameplay/chapter7-route.ts artifacts/gameplay/new-chamber-controls.json
 node --import tsx tools/gameplay/chapter7-audit.ts artifacts/gameplay/new-chamber-controls.json
 node --import tsx tools/gameplay/listening-room.ts --draft=7
+npm run build
+npx playwright test tests/browser/chapter7-parity.spec.ts
 ```
 
 The route tool preserves per-tick total/class pressure, actor poses, mechanism state, commands and final-state hashes. Source/HEAD guards bracket its worlds. The saved-pressure auditor recomputes the door's energy/exposure recurrence independently, checks content-bound command coverage and validates outcome consistency. It is not a second field solve or an independent replay of the brain. Browser tests use `tests/browser/chapter7-draft.spec.ts`; local Chrome software rendering and fake audio are explicitly separate from phone/audio acceptance.

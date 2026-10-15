@@ -1,6 +1,7 @@
 import { checkRoomGlass } from './room-glass';
 import { checkBellRoom } from './bell-room';
 import { checkHandBell } from './hand-bell';
+import { checkChapter7 } from './chapter7';
 import { CpuAcoustics } from '../../src/acoustics/cpu/solver';
 import type { AcousticSnapshot, SourceIncrement } from '../../src/acoustics/cpu/solver';
 import { WebGpuAcoustics } from '../../src/acoustics/gpu/webgpu';
@@ -195,4 +196,4 @@ export async function runFullSolver(options: LabOptions) {
     return lastReport;
   } finally { running = false; document.removeEventListener('visibilitychange', hidden); }
 }
-Object.assign(window, { acousticLab: { parity, runFullSolver, checkReveal, checkBarrierVariants, checkRoomGlass, checkBellRoom, checkHandBell }, runPreflight: runFullSolver, preflightReport: () => lastReport });
+Object.assign(window, { acousticLab: { parity, runFullSolver, checkReveal, checkBarrierVariants, checkRoomGlass, checkBellRoom, checkHandBell, checkChapter7 }, runPreflight: runFullSolver, preflightReport: () => lastReport });
