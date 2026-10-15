@@ -7,12 +7,12 @@ import type { SensorBlock } from '../../src/acoustics/sensors';
 
 export const HONESTY = Object.freeze({ seeds: Object.freeze([7, 41, 334462, 0xffffffff]), ticks: 650,
   scenarios: Object.freeze(['external', 'own-second-burst'] as const),
-  ownSoundFirstTick: 24, ownSoundEndTick: 32, restoreTicks: Object.freeze([80, 300]) });
+  burstTicks: Object.freeze([0, 60, 120]), ownSoundFirstTick: 60, ownSoundEndTick: 68, restoreTicks: Object.freeze([80, 300]) });
 const home = Object.freeze({ x: 2, y: 2, heading: 0 });
 
 /** Deliberately synthetic, fixed ears test information flow, not acoustic accuracy. */
 function earFrame(tick: number): EarFrame {
-  const amplitude = tick < 90 && tick % 24 < 8 ? 0.01 : 0, lag = 21 * Math.sin(0.3);
+  const amplitude = HONESTY.burstTicks.some((start) => tick >= start && tick < start + 8) ? 0.01 : 0, lag = 21 * Math.sin(0.3);
   const signal = (step: number) => amplitude * (Math.sin(step * 0.13) + 0.4 * Math.sin(step * 0.23) + 0.25 * Math.cos(step * 0.071));
   return { firstStep: tick * 14 + 1, pose: { ...home },
     left: Float32Array.from({ length: 14 }, (_, k) => signal(tick * 14 + k)),

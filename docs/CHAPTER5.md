@@ -2,6 +2,8 @@
 
 October 15, 2026. Chapter five is not playable yet. The [qualified direction fixture](ECHO_LAYOUTS.md) passes A2, but transferring its reflector to the ordinary moving creature has not yet demonstrated a useful escape. This document separates that gameplay investigation from the scripted perception gate.
 
+The baseline below uses the original 0.4-second listening policy. The subsequent [stable head-angle change](MONSTER_LISTENING.md) improves ordinary two-clap direction estimates and retains separate fresh physical/regression evidence. It does not retroactively change these recorded failures or complete the chapel.
+
 ## Full-world transfer
 
 `tools/gameplay/chapter5-echo-fixture.ts` authors a small 128×128 development room with the qualified north reflector and central four-cell moss section. The matched control replaces the reflector with moss. Both use the same collision map, player position, creature home/heading/seed, floor and ordinary inputs. The 32-cell halo remains inaccessible. The playable interior is only about 4.7 m across; this is not the specified large chapel.

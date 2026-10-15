@@ -27,8 +27,9 @@ export class BlindMonster {
   private routeAt = -840;
   private waypoint: { x: number; y: number } | null = null;
   private scanSign: number;
+  private listenHeading: number;
 
-  constructor(home: Pose, seed: number) { this.home = parsePose(home); this.rng = new SeededRng(seed); this.scanSign = this.rng.int(0, 2) ? 1 : -1; }
+  constructor(home: Pose, seed: number) { this.home = parsePose(home); this.listenHeading = this.home.heading; this.rng = new SeededRng(seed); this.scanSign = this.rng.int(0, 2) ? 1 : -1; }
 
   update(input: unknown, navigation: unknown = null, ownSound = false): MonsterIntent {
     booleanAt(ownSound, 'ownSound');
@@ -37,7 +38,10 @@ export class BlindMonster {
     const heard = this.hearing.consume(frame), step = heard.step;
     if (reply) this.waypoint = reply.next ? { ...reply.next } : null;
     let tell: MonsterMode | null = null;
-    const enter = (mode: MonsterMode) => { if (this.mode !== mode) { this.mode = mode; this.modeStep = step; this.waypoint = null; this.routeAt = -840; tell = mode; } };
+    const enter = (mode: MonsterMode) => { if (this.mode !== mode) {
+      this.mode = mode; this.modeStep = step; this.waypoint = null; this.routeAt = -840; tell = mode;
+      if (mode === 'listen') this.listenHeading = frame.pose.heading;
+    } };
     const eligible = heard.heard && !ownSound;
     if (eligible) this.lastHeard = step;
     if (eligible && heard.onset && step - this.lastOnset >= 168) { this.lastOnset = step; this.alert = Math.min(4, this.alert + 1); }
@@ -47,7 +51,10 @@ export class BlindMonster {
     if (eligible && this.mode === 'sleep') enter('listen');
     if (eligible && this.alert >= 3) enter('hunt');
     else if (eligible && (this.mode === 'return' || this.mode === 'search')) enter('listen');
-    if (this.mode === 'listen' && step - this.modeStep >= 336 && this.memory) enter('investigate');
+    // Hold the first axis, turn once, then hold the second axis long enough to
+    // sample another sound. Chasing each ambiguous bearing while listening
+    // continually resets Hearing's stable-axis window.
+    if (this.mode === 'listen' && step - this.modeStep >= 1008 && this.memory) enter('investigate');
     if ((this.mode === 'hunt' && step - this.lastHeard > 2100) || (this.mode === 'investigate' && step - this.lastHeard > 2520)
       || (this.mode === 'listen' && step - this.lastHeard > 2520)) enter('search');
     if (this.mode === 'search' && step - this.modeStep >= 2520) { this.alert = 0; enter('return'); }
@@ -65,19 +72,21 @@ export class BlindMonster {
       const speed = this.mode === 'hunt' ? 2.6 : 1.1;
       if (length > 0.025) { x = dx / length * Math.min(speed, length * 60); y = dy / length * Math.min(speed, length * 60); }
     }
-    const scanning = (this.mode === 'listen' && step - this.modeStep >= 168) || this.mode === 'search';
     const baseHeading = this.memory ? Math.atan2(this.memory.y - frame.pose.y, this.memory.x - frame.pose.x) : this.home.heading;
-    const headHeading = wrapAngle(baseHeading + (scanning ? this.scanSign * (Math.floor((step - this.modeStep) / 252) % 2 ? -0.55 : 0.55) : 0));
+    const headHeading = this.mode === 'listen'
+      ? wrapAngle(this.listenHeading + (step - this.modeStep >= 168 ? this.scanSign * 0.65 : 0))
+      : wrapAngle(baseHeading + (this.mode === 'search' ? this.scanSign * (Math.floor((step - this.modeStep) / 252) % 2 ? -0.55 : 0.55) : 0));
     return { mode: this.mode, velocity: { x, y }, headHeading, attack: this.mode === 'hunt' && step - this.modeStep >= 294, tell, route, hearing: heard };
   }
 
-  snapshot() { return { version: 1 as const, mode: this.mode, modeStep: this.modeStep, lastHeard: this.lastHeard, lastOnset: this.lastOnset, alert: this.alert,
+  snapshot() { return { version: 2 as const, mode: this.mode, modeStep: this.modeStep, lastHeard: this.lastHeard, lastOnset: this.lastOnset, alert: this.alert,
     memory: this.memory ? { ...this.memory } : null, home: { ...this.home }, requestId: this.requestId, routeAt: this.routeAt,
-    waypoint: this.waypoint ? { ...this.waypoint } : null, scanSign: this.scanSign, rng: this.rng.snapshot(), hearing: this.hearing.snapshot() }; }
+    waypoint: this.waypoint ? { ...this.waypoint } : null, scanSign: this.scanSign, listenHeading: this.listenHeading, rng: this.rng.snapshot(), hearing: this.hearing.snapshot() }; }
 
   static restore(value: unknown): BlindMonster {
-    const s = dataObject(value, 'monster', ['version', 'mode', 'modeStep', 'lastHeard', 'lastOnset', 'alert', 'memory', 'home', 'requestId', 'routeAt', 'waypoint', 'scanSign', 'rng', 'hearing']);
-    if (s.version !== 1 || typeof s.mode !== 'string' || !['sleep', 'listen', 'investigate', 'hunt', 'search', 'return'].includes(s.mode)) throw new Error('Invalid monster checkpoint mode/version.');
+    const hasHeading = value !== null && typeof value === 'object' && Object.hasOwn(value, 'listenHeading');
+    const s = dataObject(value, 'monster', ['version', 'mode', 'modeStep', 'lastHeard', 'lastOnset', 'alert', 'memory', 'home', 'requestId', 'routeAt', 'waypoint', 'scanSign', 'rng', 'hearing', ...(hasHeading ? ['listenHeading'] : [])]);
+    if ((s.version !== 1 && s.version !== 2) || hasHeading !== (s.version === 2) || typeof s.mode !== 'string' || !['sleep', 'listen', 'investigate', 'hunt', 'search', 'return'].includes(s.mode)) throw new Error('Invalid monster checkpoint mode/version.');
     const home = parsePose(s.home), hearing = Hearing.restore(s.hearing), step = hearing.snapshot().expected - 1;
     const clock = (name: string, min = 0) => {
       const time = integerAt(s[name], `monster.${name}`, min, step);
@@ -91,6 +100,9 @@ export class BlindMonster {
     monster.alert = integerAt(s.alert, 'monster.alert', 0, 4); monster.requestId = integerAt(s.requestId, 'monster.requestId');
     if (s.scanSign !== -1 && s.scanSign !== 1) throw new Error('Invalid head scan state.');
     monster.scanSign = s.scanSign; monster.rng.restore(s.rng);
+    // Legacy saves have no listening anchor. Preserve their measured hearing
+    // and world state, using the owned home heading for the new scan policy.
+    monster.listenHeading = s.version === 1 ? home.heading : numberAt(s.listenHeading, 'monster.listenHeading', -Math.PI, Math.PI);
     monster.waypoint = s.waypoint === null ? null : point(s.waypoint);
     if (s.memory !== null) {
       const memory = dataObject(s.memory, 'monster.memory', ['x', 'y', 'uncertainty', 'heardStep']);

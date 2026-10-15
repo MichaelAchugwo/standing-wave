@@ -46,7 +46,8 @@ describe('blind monster boundary and hearing', () => {
     let reply: { id: number; next: { x: number; y: number }; reached: boolean } | null = null, huntAt = -1, attacks = 0;
     const modes = new Set<string>();
     for (let tick = 0; tick < 650; tick++) {
-      const noisy = tick < 90 && tick % 24 < 8;
+      // Separate bursts exercise investigation before the third onset hunts.
+      const noisy = [0, 60, 120].some((start) => tick >= start && tick < start + 8);
       const worlds = [{ player: { x: tick, y: 0 }, ears: frame(tick, 0, 0.3, noisy ? 0.01 : 0) }, { player: { x: -tick, y: 200 }, ears: frame(tick, 0, 0.3, noisy ? 0.01 : 0) }];
       const left = a.update(worlds[0]!.ears, reply), right = b.update(worlds[1]!.ears, reply);
       expect(left).toEqual(right); modes.add(left.mode);
@@ -56,6 +57,33 @@ describe('blind monster boundary and hearing', () => {
     }
     expect(attacks).toBeGreaterThan(0); expect(modes.has('listen')).toBe(true); expect(modes.has('investigate')).toBe(true); expect(modes.has('search')).toBe(true); expect(modes.has('sleep')).toBe(true);
     expect(a.snapshot()).toEqual(b.snapshot());
+  });
+  it('holds two owned head axes and resolves a rear sound before ordinary investigation', () => {
+    const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7), bearing = 2.5;
+    let heading = 0.4, target = heading, resolved = false, investigated = false;
+    const firstAxis = heading;
+    for (let tick = 0; tick < 90; tick++) {
+      heading = wrapAngle(heading + Math.max(-0.05, Math.min(0.05, wrapAngle(target - heading))));
+      const noisy = tick < 10 || (tick >= 60 && tick < 70);
+      const intent = monster.update(frame(tick, heading, bearing, noisy ? 0.01 : 0)); target = intent.headHeading;
+      if (tick < 10) expect(target).toBeCloseTo(firstAxis, 12);
+      if (tick < 70) { expect(intent.mode).toBe('listen'); expect(intent.velocity).toEqual({ x: 0, y: 0 }); }
+      if (tick === 69) {
+        expect(intent.hearing.bearing).not.toBeNull(); expect(intent.hearing.ambiguous).toBe(false);
+        expect(Math.abs(wrapAngle(intent.hearing.bearing! - bearing))).toBeLessThan(0.18); resolved = true;
+      }
+      if (intent.mode === 'investigate') investigated = true;
+    }
+    expect(resolved).toBe(true); expect(investigated).toBe(true);
+  });
+  it('still enters hunt promptly for repeated eligible onsets during the longer listening turn', () => {
+    const monster = new BlindMonster({ x: 2, y: 2, heading: 0 }, 7);
+    let huntAt: number | null = null;
+    for (let tick = 0; tick < 70; tick++) {
+      const intent = monster.update(frame(tick, 0, 0.3, tick % 24 < 8 ? 0.01 : 0));
+      if (huntAt === null && intent.mode === 'hunt') huntAt = tick;
+    }
+    expect(huntAt).not.toBeNull(); expect(huntAt!).toBeLessThan(60);
   });
   it('routes toward a belief around static walls without a player-aware helper', () => {
     const width = 6, height = 5, materials = Array<number>(width * height).fill(0), walkable = Array<boolean>(width * height).fill(true);

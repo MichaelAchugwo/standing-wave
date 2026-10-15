@@ -10,11 +10,11 @@ Development after `5ba107d`, October 14, 2026. The standalone A5 architecture an
 
 ## Fixed counterfactuals and positive controls
 
-`HONESTY` fixes four seeds (7, 41, 334462 and 4294967295), two sound-ownership scenarios, 650 ticks per scenario and checkpoint restores at ticks 80 and 300. Every scenario runs three actual `ListeningMonster` adapters:
+`HONESTY` fixes four seeds (7, 41, 334462 and 4294967295), two sound-ownership scenarios, 650 ticks per scenario and checkpoint restores at ticks 80 and 300. The October 15 [listening change](MONSTER_LISTENING.md) spaces its eight-tick synthetic bursts at ticks 0, 60 and 120 so the fixture continues to exercise investigation before hunt. Earlier reports retain their original faster schedule. Every scenario runs three actual `ListeningMonster` adapters:
 
 - Pair A/B has identical selected total ears, own pose and navigation replies. A assigns the sound to player attribution, B to world attribution. All three unselected sensor streams differ strongly in sign/value. Every intent and complete brain snapshot must agree at every tick, while the world-owned receipt must differ.
 - A third adapter receives silent selected ears and large unselected sensor values. It must stay asleep with no detection or attack. The audible pair must respond, request routes and reach the expected modes. This rules out an always-inert listener as a vacuous pass.
-- The external-sound scenario exercises sleep, listen, investigate, hunt and search. The otherwise identical own-second-burst scenario marks ticks 24–31 as the creature's own emission; it must still investigate/search but must not escalate to hunt or attack in this fixed sequence.
+- The external-sound scenario exercises sleep, listen, investigate, hunt and search. The otherwise identical own-second-burst scenario now marks ticks 60–67 as the creature's own emission; it must still investigate/search but must not escalate to hunt or attack in this fixed sequence. The earlier protocol used ticks 24–31.
 
 The ears are deliberately synthetic for an information-flow test. They do not establish acoustic accuracy, sound travel, masking or real-world audibility. Own pose is fixed and route replies are controlled; this fixture does not run a complete moving game. Existing physical encounter tests remain independently necessary.
 

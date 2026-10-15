@@ -9,7 +9,7 @@ import { toneBurst } from '../../src/acoustics/sources';
 const home = { x: 2.5, y: 2.5, heading: 0 };
 function ears(tick: number) {
   const heading = tick < 100 ? 0 : 0.7, lag = 21 * Math.sin(0.3 - heading);
-  const amplitude = tick < 90 && tick % 24 < 8 ? 0.01 : 0;
+  const amplitude = [0, 60, 120].some((start) => tick >= start && tick < start + 8) ? 0.01 : 0;
   const signal = (sample: number) => amplitude * (Math.sin(sample * 0.13) + 0.4 * Math.sin(sample * 0.23) + 0.25 * Math.cos(sample * 0.071));
   return { firstStep: tick * 14 + 1, pose: { ...home, heading }, left: Float32Array.from({ length: 14 }, (_, k) => signal(tick * 14 + k)), right: Float32Array.from({ length: 14 }, (_, k) => signal(tick * 14 + k - lag)) };
 }
@@ -65,11 +65,24 @@ describe('complete acoustic listener restoration', () => {
       (v) => { v.hearing.left[0] = NaN; }, (v) => { v.hearing.noisePower = -1; },
       (v) => { v.hearing.cues[0]!.lateral = 2; }, (v) => { v.modeStep = 999999; },
       (v) => { Object.assign(v.rng, { state: [0, 0, 0, 0] }); }, (v) => { v.alert = 5; },
+      (v) => { v.listenHeading = NaN; }, (v) => { v.listenHeading = 4; },
     ];
     for (const corrupt of corruptions) { const v = structuredClone(brain.snapshot()); corrupt(v); expect(() => BlindMonster.restore(v)).toThrow(); }
     const listener = new ListeningMonster(home, 0, 0, 1), state = listener.snapshot();
     state.capture.expected += 14; expect(() => ListeningMonster.restore(state)).toThrow('clocks');
     state.capture.expected -= 14; state.capture.lastAudiblePlayer = 14; expect(() => ListeningMonster.restore(state)).toThrow();
+  });
+
+  it('retains the listening anchor across restores and explicitly migrates legacy brain saves', () => {
+    const brain = new BlindMonster(home, 17);
+    const input = ears(0); input.pose.heading = 0.6; brain.update(input);
+    const saved = brain.snapshot(); expect(saved.listenHeading).toBe(0.6);
+    expect(BlindMonster.restore(saved).snapshot()).toEqual(saved);
+    const { listenHeading: removed, ...legacy } = saved; expect(removed).toBe(0.6);
+    const upgraded = BlindMonster.restore({ ...legacy, version: 1 }).snapshot();
+    expect(upgraded).toEqual({ ...saved, listenHeading: home.heading });
+    expect(() => BlindMonster.restore(legacy)).toThrow('version');
+    expect(() => BlindMonster.restore({ ...saved, version: 1 })).toThrow('version');
   });
 
   it('owns attribution in transit and rejects bad classes or an incomplete sensor block atomically', () => {

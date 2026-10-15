@@ -30,8 +30,8 @@ for (const [index, backend] of ['webgpu', 'webgl2'].entries()) {
       && report.monster?.passed === true && report.monster.ticks === 96 && report.monster.steps === 1344 && report.monster.samples === 2688 && report.monster.attributionSamples === 8064
       && report.monster.decisionsAgree === true && report.monster.restoredAgree === true && report.monster.heardTicks > 0 && report.monster.captureTicks > 0
       && Number.isFinite(report.monster.sensorMaxError) && Number.isFinite(report.monster.attributionMaxError)
-      && report.encounter?.passed === true && report.encounter.chapter === 3 && report.encounter.ticks === 289 && report.encounter.steps === 4046
-      && report.encounter.samples === 20230 && report.encounter.attributionSamples === 60690 && report.encounter.completed === true && report.encounter.impacts === 1
+      && report.encounter?.passed === true && report.encounter.chapter === 3 && report.encounter.ticks === 337 && report.encounter.steps === 4718
+      && report.encounter.samples === 23590 && report.encounter.attributionSamples === 70770 && report.encounter.completed === true && report.encounter.impacts === 1
       && report.encounter.decisionsAgree === true && report.encounter.playersAgree === true && report.encounter.captures === 0 && report.encounter.hunts === 0 && report.encounter.sideRoom === true
       && ['stateMaxRelativeError', 'sensorMaxRelativeError', 'attributionMaxRelativeError'].every((key) => Number.isFinite(report.encounter[key]) && report.encounter[key] <= 0.001)
       && Number.isFinite(report.encounter.bodyMaxMeters) && report.encounter.bodyMaxMeters <= 1e-6

@@ -3,7 +3,7 @@
   "levelId": "chapter-3",
   "levelHash": "d94a460ef00df0288233781a3f6c5f6381492126907356a13e83922436332f34",
   "seed": 1,
-  "durationTicks": 289,
+  "durationTicks": 337,
   "commands": [
     {
       "tick": 5,
@@ -30,7 +30,7 @@
       }
     },
     {
-      "tick": 155,
+      "tick": 203,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -39,7 +39,7 @@
       }
     },
     {
-      "tick": 155,
+      "tick": 203,
       "sequence": 1,
       "command": {
         "kind": "sneak",
@@ -47,7 +47,7 @@
       }
     },
     {
-      "tick": 288,
+      "tick": 336,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -56,7 +56,7 @@
       }
     },
     {
-      "tick": 288,
+      "tick": 336,
       "sequence": 1,
       "command": {
         "kind": "interact"

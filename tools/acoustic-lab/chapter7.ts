@@ -102,8 +102,8 @@ export async function checkChapter7(backend: 'webgpu' | 'webgl2') {
       // displacement, and independently computed ears. Retain exact-state
       // diagnostics above rather than pretending floating filters are identical.
       const decisions = (m: typeof am) => {
-        const { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, rng, hearing } = m.listener.brain;
-        return { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, rng,
+        const { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng, hearing } = m.listener.brain;
+        return { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng,
           heard: hearing.wasHeard, hearingStep: hearing.expected, capture: m.listener.capture,
           step: m.state.step, ownSoundUntil: m.state.ownSoundUntil, pulses: m.state.pulses, reply: m.state.reply };
       };

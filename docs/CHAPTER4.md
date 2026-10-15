@@ -1,5 +1,7 @@
 # Chapter four: folded-passage draft
 
+October 15 listening-policy regression: both ordinary desktop/emulated-touch routes and both independent CPU/GPU comparisons with four complete-world restores pass after the [stable head-turn change](MONSTER_LISTENING.md). The fresh CPU draft solution also repeats exactly in two processes without hunts/captures. The route and geometry are unchanged. These current local checks remain separate from the initial measurements below and do not establish a finished chapter or real-phone acceptance.
+
 Updated October 15, 2026. Open `room.html?draft=4`. This draft is separate from Continue and the playable chapters 1–3. It demonstrates the intended deep-hum/clap contrast with a moving listener and an ordinary-input exit route. It is not a finished chapter or release acceptance.
 
 ## Physical design and scope

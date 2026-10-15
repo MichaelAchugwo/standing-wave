@@ -42,8 +42,8 @@ export async function checkChapter4(backend: 'webgpu' | 'webgl2') {
   const fieldSteps: number[] = [], restores: { step: number; mode: string; hum: boolean; pulses: string[]; completed: boolean }[] = [], classPeaks = [0, 0, 0];
   let firstDecisionDifference: { tick: number; reference: unknown; tested: unknown } | undefined;
   const decisions = (m: MonsterBodySnapshot) => {
-    const { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, rng, hearing } = m.listener.brain;
-    return { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, rng,
+    const { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng, hearing } = m.listener.brain;
+    return { mode, modeStep, lastHeard, lastOnset, alert, requestId, routeAt, waypoint, scanSign, listenHeading, rng,
       heard: hearing.wasHeard, hearingStep: hearing.expected, capture: m.listener.capture, step: m.state.step,
       ownSoundUntil: m.state.ownSoundUntil, pulses: m.state.pulses, reply: m.state.reply };
   };

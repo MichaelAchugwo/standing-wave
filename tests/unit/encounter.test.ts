@@ -46,7 +46,7 @@ describe('physical encounter', () => {
   });
   it('restores the complete active encounter and matches uninterrupted samples and state', async () => {
     const f = await fixture();
-    for (let tick = 0; tick < 36; tick++) await advanceEncounter(f.player, f.monster, f.ticks, tick === 0 ? [{ kind: 'clap' }] : [], roomSensors);
+    for (let tick = 0; tick < 24; tick++) await advanceEncounter(f.player, f.monster, f.ticks, tick === 0 ? [{ kind: 'clap' }] : [], roomSensors);
     const checkpoint: RoomCheckpoint = { version: 2, levelHash: f.level.hash, acoustic: f.cpu.snapshot(), player: f.player.snapshot(), monster: f.monster.snapshot(), rattleEnergy: 0 };
     expect(checkpoint.monster!.state.pulses.length).toBeGreaterThan(0);
     expect(checkpoint.monster!.state.mode).not.toBe('sleep');

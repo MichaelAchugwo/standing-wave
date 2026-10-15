@@ -1,5 +1,7 @@
 # Fallen stones and physical actor contact
 
+October 15 follow-up: the [stable listening sequence](MONSTER_LISTENING.md) requires 48 additional waiting ticks in the chapter-three solution before the unchanged crossing. The 337-tick replay exits without hunts/captures; the no-throw counterfactual stays blocked. The physical level, throw, source strengths and movement speed are unchanged. Historical timings and hashes below belong to their recorded revisions.
+
 Development after `ee3857c`, 2026-10-14. Chapter 3, **Fallen stones**, follows Behind the bars through the ordinary exit link. It is an authored decoy draft, not completed M5/campaign acceptance. Physics, hearing thresholds and the three-class acoustic field are unchanged.
 
 The measurements below describe that revision. Later [danger/fairness work](BOT_TESTING.md) revises Chapter 2's route and rechecks progression. Chapter 3's content and successful solution are unchanged; use the later record for current Chapter 2 hashes and catch measurements.

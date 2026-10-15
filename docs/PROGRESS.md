@@ -1,5 +1,17 @@
 # Standing Wave progress
 
+## 2026-10-15 — Stable listening turn and current gameplay regression
+
+The ordinary creature now holds its entry head angle, turns once after 0.2 seconds and holds that second angle through its 1.2-second listening interval. Repeated eligible onsets still hunt immediately. Physics, sources, hearing thresholds, movement speeds and capture rules are unchanged. Brain checkpoint version 2 retains the listening anchor; explicitly supported old brain checkpoints continue under the new policy. [MONSTER_LISTENING.md](MONSTER_LISTENING.md) records migration details and retained failures.
+
+The repeated 42-world comparison now resolves the second ordinary clap at all seven positions; independent saved-ear audits reproduce 15,120 decisions. Continuous hum remains unresolved, and maximum paired body-path separation is only 0.105390 m. This does not complete chapter five or establish an echo escape. The old baseline remains intact.
+
+All 235 units, typecheck/lint, 22 paired fresh-process CPU replays across 11 prototype/draft/chapter levels, A5's 5,200 paired decisions, both standard software GPU suites and the two new ordinary desktop/touch head-turn tests pass. The full reckless corpus catches 100/100 in each of chapters two/three, and four 30-second frozen controls remain uncaught even when room sound drives the creature into contact. Chapter three's authored replay now waits 48 ticks longer before crossing; its no-throw counterfactual remains blocked. These are scoped checks; campaign/draft browser and complete restore results are recorded in MONSTER_LISTENING.md as they finish.
+
+A fresh read-only Sauce audit succeeds with 54 matching ended jobs and zero active. The last allocation failed for zero public-device concurrency; no new phone allocation or account change was attempted. Real-phone and full-game performance acceptance remain open.
+
+The completed browser regression adds 12 passes and one confirmed Windows software WebGPU canvas skip, covering chapters 1–3, both draft routes, both independent GPU worlds/four restores per draft and encounter respawn. Together with the new head-turn tests, 14 cases pass across two runs. Respawn measures 1,036 ms locally. Historical captures are preserved; representative new captures were inspected. The 350-file evidence manifest binds source, reports and captures; no cumulative milestone or phone/performance result is claimed.
+
 ## 2026-10-15 — Echo fixture transferred to ordinary moving-creature worlds
 
 Added a guarded chapter-five development runner and independent saved-ear brain audit. Forty-two full CPU worlds compare the qualified north reflector with an otherwise identical absorbent room at seven player positions, using silence, ordinary claps and the production hum. Every quiet control is silent/asleep; all audible arms wake the creature. The audits reproduce 15,120 complete blind-brain decisions, and eight corrupted reports are rejected. Physics, sounds, hearing and behavior remain unchanged.

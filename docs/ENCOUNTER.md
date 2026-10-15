@@ -1,5 +1,7 @@
 # Listener test encounter
 
+October 15 follow-up: the [stable listening turn](MONSTER_LISTENING.md) now holds two head angles before ordinary investigation, preserves rapid-onset hunting and adds a version-2 brain anchor to full-world saves. Its fresh route, bot, numerical and browser evidence is recorded separately there; the dated initial results below remain historical.
+
 Implemented 2026-10-14 after `692c6b0`. Build and preview, then open `/room.html?encounter=1`, or use **Try the listener room** before entering the quiet room. Both rooms share the ordinary PC/touch controls. On this Windows VPS, choose WebGL2; forced software WebGPU canvas presentation is unavailable as described below. This is a small development encounter, not chapter 2 or a completed M4 milestone.
 
 ## What is implemented

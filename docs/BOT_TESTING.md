@@ -1,5 +1,7 @@
 # Reckless and silent-player diagnostics
 
+October 15 listening-policy follow-up: after adding stable head-angle holds, the unchanged 100-seed corpus again catches 100/100 in both chapters 2–3. Four 30-second frozen entry/world cases keep player movement, player-attributed ear pressure, receipts and captures at zero. World challenges exercise 1,288 hunt / 899 contact ticks in chapter 2 and 1,677 hunt / 431 contact ticks in chapter 3. [MONSTER_LISTENING.md](MONSTER_LISTENING.md) records these reports, the unchanged danger/fairness rules and the separate chapter-three solution timing correction. No full-campaign or universal fairness acceptance follows.
+
 Development after `d11c997`, 2026-10-14. Successful solution replays do not prove that noisy play is dangerous or that silent play is safe. These checks exercise the complete CPU field, moving sources/ears, blind behavior, navigation, body contact and world capture veto with ordinary player inputs. They do not qualify perception, phone performance or the full campaign.
 
 Later contact-rounding/ambient development after `870000a` reruns a bounded ten-seed prefix in each chapter (10/10 catches each) and all four thirty-second silent diagnostics (zero violations). It does not rerun the full hundred seeds. [AMBIENT.md](AMBIENT.md) records exact hashes, a repeatable changed final hash for one contact case, and the unchanged chapter solution hashes. The full-corpus results below belong to the earlier source revision.

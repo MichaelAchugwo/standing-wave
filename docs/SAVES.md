@@ -1,5 +1,7 @@
 # Campaign save and continue
 
+The October 15 [listening update](MONSTER_LISTENING.md) adds the owned head-scan anchor to version-2 brain snapshots inside the existing complete-world formats. Version-1 brains migrate explicitly using their home heading while retaining hearing/history, timers, routes and RNG. They continue under the new behavior, not the old future trajectory. Persistent Continue still stores reached entrances only.
+
 The [chapter-seven draft](CHAPTER7.md) uses the same version-6 world restore for its opened door, placed bell and moving creature. Entering/completing/restarting `?draft=7` does not write the entrance progress record or offer a next-hall link. Draft numbers are separate from progression numbers; the draft cannot unlock unfinished halls.
 
 The [cloak rehearsal](CLOAK.md) uses version-5 complete in-memory world checkpoints for one-use state, remaining simulation time and gain fade. These are separate from the entrance progress record described below; no live field or cloak timer is stored in localStorage.
