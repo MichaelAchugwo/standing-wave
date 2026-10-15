@@ -5,7 +5,7 @@ import { toneBurst } from '../../src/acoustics/sources';
 import { loadChapter } from '../../src/game/campaign';
 import { loadChapterDraft } from '../../src/game/chapter-drafts';
 import { PLAYER, PlayerSimulation } from '../../src/game/player';
-import { MonsterBody, MONSTER_BODY, advanceEncounter } from '../../src/world/encounter';
+import { MonsterBody, MONSTER_BODY, CONTACT_TOLERANCE, advanceEncounter } from '../../src/world/encounter';
 import { circleFits } from '../../src/world/collision';
 import { hashJson } from '../../src/core/hash';
 import { AmbientBackend } from '../../src/world/ambient';
@@ -46,7 +46,7 @@ for (let tick = 0; tick < BOT_PROTOCOL.timeoutTicks; tick++) {
   if (commands.length) commandsLog.push({ tick, commands });
   const result = await advanceEncounter(player, monster, ticks, commands, c.sensors), p = player.snapshot(), m = monster.snapshot();
   const distance = Math.hypot(p.x - m.state.pose.x, p.y - m.state.pose.y);
-  if (distance <= PLAYER.radius + MONSTER_BODY.radius + 1e-9) contactTicks++;
+  if (distance <= PLAYER.radius + MONSTER_BODY.radius + CONTACT_TOLERANCE) contactTicks++;
   if (m.state.mode === 'hunt') huntTicks++;
   if (m.listener.capture.lastAudiblePlayer !== null) receiptTicks++;
   playerDisplacement = Math.max(playerDisplacement, Math.hypot(p.x - spawn.x, p.y - spawn.y));
