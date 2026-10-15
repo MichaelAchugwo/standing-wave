@@ -1,5 +1,11 @@
 # Standing Wave progress
 
+## 2026-10-15 — Echo direction fixture and audited verification
+
+Completed seven perimeter-layout screens and full-corpus follow-ups while preserving the detector, sounds, corpus, head movement, score clock and physical solver. The four-cell absorbent section in the north reflector passes a fresh 200-case A1/A2 measurement: open median 0.628221°, echo median 1.658204°, ratio 2.639523×, no missing estimates. Fresh large references and open observations match the historical A1 run exactly; every new echo sample/observation/final-field hash matches its independent development run. The full all-moss control stays near the open result at 1.034248×. [ECHO_LAYOUTS.md](ECHO_LAYOUTS.md) preserves failed layouts, the initial diagnostic storage-guard error, exact evidence and limits.
+
+All 10,800 fresh echo observations reproduce in the saved-ear audit. Legacy auditing still reproduces 148 missing cases. Verifier ingestion now requires the audit of the exact report bytes and checks complete frozen trial rows, coverage, medians, controls and gate labels. Actual new/legacy reports ingest with their correct passing/failing outcomes; seven corrupt candidate reports are rejected. The full unit suite passes 232 tests. Runtime gameplay/hearing/physics are unchanged; no browser, GPU, phone, performance or clean cumulative result is newly claimed. Chapter-five gameplay and M4.5 remain unfinished.
+
 ## 2026-10-15 — Moving-creature folded-passage draft
 
 The eleven-expansion candidate now runs as `room.html?draft=4`, outside Continue and campaign progression. Six stationary full-world arms establish the intended contrast: both deep hum and clap wake the creature in the matched plain passage, whereas only deep hum wakes it in the expanded passage. Quiet controls remain asleep. Two corrected ordinary CPU routes exit without hunts/captures, and 9,280 saved moving-pose hearing observations reproduce in an independent audit. Two fresh production replays of the generated content have identical complete-world hashes. [CHAPTER4.md](CHAPTER4.md) records the unchanged physical rules, retained initial route failure, evidence and remaining acceptance work.

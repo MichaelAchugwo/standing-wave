@@ -1,6 +1,8 @@
 # Direction and echo qualification
 
-Development after `792c066`, October 14, 2026. The fresh 200-case CPU open-room fixture passes its A1 criteria: every direction resolves, median error is **0.628221 degrees**, and the minimum conservative signal/noise comparison is **57.2202 dB**. A2 fails: the lined echo hall has **148 missing estimates**. These are fixture results, not a clean cumulative milestone or full game acceptance. Physics, perception thresholds and gameplay code are unchanged.
+Updated October 15, 2026. A fresh 200-case CPU run now passes both individual direction measurements. Open-room median error remains **0.628221°**; the north-reflector layout with a four-cell absorbent section produces **1.658204°**, a **2.639523×** ratio, with no missing bearings. Both large open references and every open observation match the historical run exactly. The detector, sounds, corpus, head turn, scoring time and physics remain unchanged. [ECHO_LAYOUTS.md](ECHO_LAYOUTS.md) records the geometry experiments, failures, all-moss control, repeatability and audited ingestion. Clean cumulative verification and a playable echo chapel remain unfinished.
+
+The historical October 14 lined-hall result below remains failed, with 148 missing estimates. It is available through `--hall=legacy-lined` and is not overwritten or reclassified by the new layout.
 
 ## Why the old open room was insufficient
 
@@ -18,11 +20,11 @@ The fresh full run executes 200 additional independent short solves at the origi
 
 The first 14 physical steps precede source onset and measure exactly zero noise. The SNR calculation conservatively uses the larger of that measured RMS and the detector's minimum floor (`absoluteRms / sqrt(contrastPower)`). Signal is peak ear-block RMS before the head turn. This gives a finite lower bound relative to measured silence; it is not a calibrated real-world sound level. All raw ears, per-tick observations, true bearings and errors are retained.
 
-## Echo result remains failed
+## Historical lined-hall failure
 
 The diagnostic candidate preserves the original hall dimensions and source/listener schedule, with stone horizontal walls and moss vertical walls. A 128 × 128 allocation with 32-cell exterior halo adds padding; all local positions translate by 16 cells. The original fully rigid hall and its 190 missing estimates remain in the earlier diagnostic report. Neither the detector nor the scoring instant was adjusted.
 
-The 12-case cached-reference prefix missed eight echo estimates. The subsequent fresh full run missed **148/200**. Its 52 resolved estimates have median error **4.989373 degrees**, or **7.942066** times the open median. That ratio describes a selected subset and cannot pass A2. Missing or ambiguous estimates remain null, never fabricated 180-degree errors. The complete direction command returns exit 1 while retaining the independently passing A1 result.
+The 12-case cached-reference prefix missed eight echo estimates. The subsequent fresh full run missed **148/200**. Its 52 resolved estimates have median error **4.989373 degrees**, or **7.942066** times the open median. That ratio describes a selected subset and cannot pass A2. Missing or ambiguous estimates remain null, never fabricated 180-degree errors. That completed run returns exit 1 while retaining the independently passing A1 result; the new default uses the separately measured reflector layout.
 
 ## Verification and provenance
 
@@ -40,14 +42,18 @@ Development ingestion was exercised against the actual fresh direction report an
 
 ## Reproduction and next work
 
-Run `npm run test:direction -- --out=artifacts/perception/new-direction.json` for fresh references and the full corpus. Output paths must be unused; completed trials are journaled, and source changes invalidate execution. `--trials=12` or `--reference=path` are development aids and cannot qualify A1/A2. A failed A2 makes the command exit 1 even when A1 passes. The optional boundary comparison requires the exact retained original diagnostic report and validates its checksum.
+Run `npm run test:direction -- --out=artifacts/perception/new-direction.json` for fresh references and the full corpus using `north-slot`. Add `--hall=legacy-lined` to reproduce the historical two-reflector hall, or choose an explicit named preset from ECHO_LAYOUTS. Output paths must be unused; completed trials are journaled, and source changes invalidate execution. `--trials=12` or `--reference=path` are development aids and cannot qualify A1/A2. A failed A2 makes the command exit 1 even when A1 passes. The optional boundary comparison requires the exact retained original diagnostic report and validates its checksum.
+
+Run `npm exec -- tsx tools/perception/echo-analysis.ts <direction-report.json> <unused-audit.json>` to independently replay all 10,800 saved echo observations. The cumulative verifier now runs this audit automatically and binds it to the exact report bytes. Ingestion checks every frozen trial, resolved/error consistency, controls, medians, ratio, gate labels and audit coverage; malformed or incomplete evidence cannot become a passing gate. The actual new report ingests as A1/A2 passed, while the audited legacy report still ingests as A1 passed/A2 failed. These ingestion checks are separate from a full cumulative verification run.
 
 Run `npm run test:masking -- --out=artifacts/perception/new-masking.json`, then `npm run test:masking:audit -- artifacts/perception/new-masking.json`. Run `npm run verify` on stable inputs to execute these alongside the other implemented gates. A clean milestone claim still requires the documented clean-checkout workflow.
 
-Next: investigate echo detection versus direction ambiguity without changing thresholds merely to pass a fixture; finish lattice hearing and honesty qualification; integrate machinery into ordinary campaign movement; implement chapters 4–9 and saved progression. Real-phone validation resumes after the user reconnects Sauce. Further 60 fps optimization remains deferred, with the target and failed full-solver results unchanged.
+Next: integrate a measured reflector into chapter five and test actual moving-creature decisions, ordinary sounds, readable tells and escape. Finish lattice hearing, useful machinery encounters, the remaining chapters and cumulative qualification. A5 already has its separate standalone fixture. Sauce authentication works, but the latest phone allocation was rejected for zero public-device capacity. Further 60 fps optimization remains deferred, with the target and failed full-solver results unchanged.
 
 ## Retained-ears analysis — later October 14
 
 `echo-analysis.ts` independently replays all 10,800 recorded echo observations and reproduces them exactly. Of the 148 missing final estimates, 147 never detect the second burst, have expired recent detections and never resolve a bearing. The remaining trial, index 49, detects through step 602 and has an earlier resolved bearing, but no resolved estimate at the fixed final score. Its last detection is 154 steps old and its maximum second-interval power/noise contrast is 11.11746. This distinction prevents attributing every missing result to the same cause.
 
-Artifact: `artifacts/perception/echo-analysis-lined-20261014.json`, SHA-256 `6feab160cfbccdc604d5437b441d1e6e53bdf8fd26453c5b53638bbea0ec708e`. Run `node --import tsx tools/perception/echo-analysis.ts direction-report.json unused-analysis.json` to reproduce the analysis with the unchanged hearing implementation. This is saved-ear replay, not a fresh solve or a detector fix. A2 remains failed. The next independent qualification, [A5's information boundary](HONESTY.md), now has a standalone passing fixture; clean cumulative verification and A4 remain pending.
+Artifact: `artifacts/perception/echo-analysis-lined-20261014.json`, SHA-256 `6feab160cfbccdc604d5437b441d1e6e53bdf8fd26453c5b53638bbea0ec708e`. Run `node --import tsx tools/perception/echo-analysis.ts direction-report.json unused-analysis.json` to reproduce the analysis with the unchanged hearing implementation. This is saved-ear replay, not a fresh solve or a detector fix. That historical A2 result remains failed. The next independent qualification, [A5's information boundary](HONESTY.md), now has a standalone passing fixture; clean cumulative verification and A4 remain pending.
+
+The October 15 auditor retains compatibility with that report and reproduces its 148 missing cases exactly. For the new layout it reproduces 200 resolved bearings instead. The latest source, report hashes, experimental controls and remaining scope limits are in [ECHO_LAYOUTS.md](ECHO_LAYOUTS.md).
