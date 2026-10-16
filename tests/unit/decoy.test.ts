@@ -53,7 +53,7 @@ it('stones that land anywhere in the hall, its middle included, draw the creatur
   // there, not clipped on an edge: its corners and the middle, thrown from the
   // middle of the tunnel mouth, plus the middle from its two ends and from further
   // in, inside the thicket at the corridor's west end. (The hall's south-east part
-  // now has rock below it, so the low corner there is (96, 40); a throw aimed lower
+  // has rock below it, so the low corner there is (96, 40); a throw aimed lower
   // there strikes the rock and drops just above the bed.)
   const throws: { aim: [number, number]; from: [number, number] }[] = [
     { aim: [84, 38], from: [62, 55] }, { aim: [72, 30], from: [62, 55] }, { aim: [96, 30], from: [62, 55] },
@@ -71,14 +71,15 @@ it('stones that land anywhere in the hall, its middle included, draw the creatur
   }
 }, 300000);
 
-it('without a throw there is no way round the sleeping creature through the hall', async () => {
-  // A review found that sneaking up into the hall, across it above the bed and down
-  // its east side finished the chapter. Rock between the hall and the corridor east
-  // of the bed closes that, at any gait and after waiting for it to sleep.
+it('without a throw, walking round it through the hall or following it east fails', async () => {
+  // Reviews found: sneaking up into the hall, across it and down past the bed (closed by
+  // rock east of the bed); clapping so that it walked off east past the exit and
+  // following it (closed by the narrowing below the creature's width before the exit).
+  // Clapping it west and going round it through the hall is NOT closed: see DECOYS.md.
   const { STONES_ARMS } = await import('../../tools/gameplay/opening-arms');
   const { playScenario } = await import('../../tools/gameplay/opening-play');
-  for (const name of ['hallSneak', 'hallWalk', 'hallRun', 'hallSneakAfterSleep'] as const) {
-    const run = await playScenario(c.content, STONES_ARMS[name], { lenient: true, maxTicks: 3000 });
+  for (const name of ['hallSneak', 'hallWalk', 'hallRun', 'hallSneakAfterSleep', 'clapTailgate', 'mouthClapTailgate'] as const) {
+    const run = await playScenario(c.content, STONES_ARMS[name], { lenient: true, maxTicks: 4000 });
     expect({ name, completed: run.completed, catches: run.catches }).toEqual({ name, completed: false, catches: 0 });
   }
 }, 900000);

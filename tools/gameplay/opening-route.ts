@@ -26,7 +26,7 @@ export const BARS_ROUTE: readonly Step[] = [
   { kind: 'wait', name: 'wait until it sleeps again', until: (world) => creature(world).mode === 'sleep', limit: 1200 },
   { kind: 'hold', name: 'sneak into the echoing end of the band', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 112 } },
   { kind: 'hold', name: 'up the echoing corridor', dir: [0, -1], until: { axis: 'y', past: 15.5 } },
-  { kind: 'hold', name: 'west along the gallery to the exit', dir: [-1, 0], until: { axis: 'x', past: 48.5 } },
+  { kind: 'hold', name: 'west along the gallery to the exit', dir: [-1, 0], until: { axis: 'x', past: 56.5 } },
   { kind: 'interact', name: 'use the exit' },
 ];
 

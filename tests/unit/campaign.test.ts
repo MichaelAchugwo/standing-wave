@@ -46,8 +46,12 @@ describe('authored campaign opening', () => {
     const player = reachable(PLAYER.radius, c.roomData.spawn), monster = reachable(MONSTER_BODY.radius, c.monster!.home);
     const spawn = c.level.spawn.y * width + c.level.spawn.x, exit = c.level.exit.y * width + c.level.exit.x;
     expect(player.has(exit)).toBe(true);
-    // The creature can stand over the exit (within half a metre of it), so it can guard it.
-    expect([...monster].some((cell) => Math.hypot(cell % width - c.level.exit.x, Math.floor(cell / width) - c.level.exit.y) * size <= 0.5)).toBe(true);
+    // The creature can guard the exit: in chapter 2 it can stand over it (within half a
+    // metre). Chapter 3's exit lies in a passage too narrow for it (a creature drawn east
+    // past the exit let a player follow it out), so there it must be able to stand across
+    // that passage's mouth at x 97, the only way to the exit.
+    const guard = number === 3 ? { x: 96, y: 55 } : c.level.exit;
+    expect([...monster].some((cell) => Math.hypot(cell % width - guard.x, Math.floor(cell / width) - guard.y) * size <= 0.5)).toBe(true);
     expect(monster.has(spawn)).toBe(false);
     // Acoustic gaps are air, though their width prevents either actor passing.
     if (number === 2) {

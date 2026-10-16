@@ -1,5 +1,31 @@
 # Fallen stones and physical actor contact
 
+## October 16 — loophole reviews: what is closed, what is not
+
+Two adversarial passes on `codex/gameplay-dynamics` looked for ways through chapter 3 without a throw. Each route they reported was replayed in a fresh process. The layout below is the result; the October 15 description further down is otherwise still accurate.
+
+**Changes to `fallenStones()`.**
+
+- **Rock between the hall and the corridor east of the bed's centre** (x 82–102, y 47–49), lined with moss. The hall now opens onto the corridor only above and west of the bed.
+- **A narrowing before the exit.** East of x 97 the corridor shrinks to a 0.47 m passage (rows 52–57) that holds the exit. The player fits; the creature does not.
+- **Thicket on the corridor's top row** at x 64–72.
+- **The recorded solution sneaks the crossing.** It is 548 ticks long, with no hunt (levelHash `f3f695f2…f555`). With the opening right above the crossing, a walked crossing is heard and starts a hunt.
+
+| No-throw route | Found by | Now |
+| --- | --- | --- |
+| Sneak up into the hall, across it above the bed, down its east side (`hallSneak` / `hallWalk` / `hallRun` / `hallSneakAfterSleep`) | first review | **closed** by the rock |
+| Clap, let it walk off east (it hears a sound from behind as coming from in front, and walks to the corridor's end past the exit), follow it (`clapTailgate` / `mouthClapTailgate`) | loophole hunt | **closed** by the narrowing: it stops at the passage's mouth, still across the corridor |
+| Walk the solution route without throwing (`noThrow`) | — | held at the bed (1,701 ticks pressed against it, not caught) |
+| **Clap in the tunnel mouth, wait until it comes west under the hall's opening, go up into the hall and down behind it** (`mouthClapCircle`) | this pass | **still open**: completes in 610 ticks, no hunt (`ch3-arm-circle.json`) |
+
+**Why the last route stays open, and what was tried.** The hall's opening runs from x 64 to 81. When the creature stands in the corridor west of about x 76, a player can go up one side of it and come down the other. Closing that needs an opening narrower than about 17 cells; the creature needs at least 11 to climb in. Three variants were measured, and each was rejected (reports in `artifacts/opening4/`):
+
+- **A 14-cell opening with the bed beneath it** (bed at x 71): every sound from behind, a clap included, sent the creature up into the hall and east inside it, because its nearest point to the far-east belief was now in the hall. The corridor opened without a stone.
+- **The same, with the creature facing west:** claps were localized correctly and the circle was closed. But returning from the hall, the creature settled up to 0.25 m short of its bed, drifted up into the opening, and left a 0.37 m gap under it.
+- **The bed under rock beside a 14-cell opening** (bed at x 70 or 72, facing west): this closed the circle, both tailgates and the bypass. But a player sneaking into the corridor and pressing against the creature woke it, and its search probes then led it up into the hall (`noThrow` completed in 677 ticks, a clap-and-follow in 774). Lures also had to be aimed through the opening, and a step heard just before the throw spoiled them from two of the three throwing rows.
+
+The common cause is that whenever the creature wanders into the hall on its own (to search after any sound), the corridor opens. Making the stone strictly necessary therefore needs a design decision about how the creature searches, or a different chapter concept, not more geometry. **Owner decision.**
+
 ## October 15 (fix) — a hall above the bed; the decoy is the lesson, sneaking is not
 
 Two review findings against part 2 held up on the CPU:
@@ -41,7 +67,7 @@ There is no diagonal opening, bay or grate any more. The throw is made from the 
 
 **Review fix (October 16).** As first merged, the chapter could be finished with no throw: sneak up into the hall, across above the bed and down its east lining past the sleeping body (797 ticks). Rock now separates the hall from the corridor east of the bed's centre, so the hall opens onto the corridor only above and west of the bed. The arms `hallSneak`, `hallWalk`, `hallRun` and `hallSneakAfterSleep` are all blocked at the rock (`artifacts/opening4/ch3-arms-final.json`). With the opening now right over the crossing, a walked crossing is heard and starts a hunt (the walker still gets out first). So the recorded solution sneaks the crossing (548 ticks, no hunt); a run still passes unhunted (292 ticks). Without a throw, the same route is held at the bed (1,506 ticks pressed against it, not caught). The lure grid with the rock: 47 of 49 throws lure (`ch3-lure-wall-1.json`).
 
-So the chapter teaches the decoy: without a stone the corridor is shut, with one landing in the hall's open interior it opens for 4–8 s. **Sneaking is not strictly required**: a run gets through. Before the rock, the recorded solution walked. Making a walk across fail did not work in any candidate: the creature is deaf while it walks up into the hall, and while it searches, its own footsteps and calls raise its noise floor above an ordinary step. Five candidates that tried (an iron grate under the hall or along the whole corridor, and a version entered from the corridor's far end so the walk ran head-on toward the hall) are recorded in `artifacts/opening3/ch3-failed-candidates-20261015.txt` with their builders under `artifacts/opening3/experiments/`.
+So the chapter teaches the decoy: with a stone landing in the hall's open interior the corridor opens for 4–8 s. Without one it is shut against every route tried except the clap-and-circle recorded in the October 16 section above. **Sneaking is not strictly required**: a run gets through. Before the rock, the recorded solution walked. Making a walk across fail did not work in any candidate: the creature is deaf while it walks up into the hall, and while it searches, its own footsteps and calls raise its noise floor above an ordinary step. Five candidates that tried (an iron grate under the hall or along the whole corridor, and a version entered from the corridor's far end so the walk ran head-on toward the hall) are recorded in `artifacts/opening3/ch3-failed-candidates-20261015.txt` with their builders under `artifacts/opening3/experiments/`.
 
 **Solution and tests.** `chapter-3-solution.json`: 548 ticks with a sneaked crossing, levelHash `49f67959…cc76`, since the review fix. Before it: 351 ticks walked, levelHash `3468e53d…cc34`, final hash `87f708de…74aa`. `tests/unit/decoy.test.ts` replays it with and without its throw (`{ completed: false, impacts: 0, hunts: 0, inHall: false }` and `{ completed: true, impacts: 1, hunts: 0, inHall: true }`). It also throws at the hall's middle and its inner corners (the low south-east one is now (96, 40), above the rock) from the tunnel mouth, plus the middle from both ends of the mouth and from x 66 inside the thicket. Each throw must land within a cell of its aim, be unheard beforehand, put the creature in the hall within 7 s and keep it there at least 3.5 s. `tests/unit/fair-contact.test.ts` moved its fixed position to (6.05, 4.61) m, legal corridor floor beside the new bed; its assertions are unchanged.
 

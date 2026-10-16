@@ -24,7 +24,7 @@ const shortLane = (gait: Gait, wait = false): Step[] => [
   { kind: 'hold', name: 'east to the foot of the short lane', dir: [1, 0], until: { axis: 'x', past: 48.5 } },
   ...(wait ? [waitSleep] : []),
   { kind: 'hold', name: 'up the short lane', dir: [0, -1], gait, until: { axis: 'y', past: 15 } },
-  { kind: 'hold', name: 'to the exit', dir: [-1, 0], until: { axis: 'x', past: 48.5 } },
+  { kind: 'hold', name: 'to the exit', dir: [1, 0], until: { axis: 'x', past: 55 } },
   { kind: 'interact', name: 'use the exit' },
 ];
 /** Clap, then straight round and up the short lane while the creature is up in the
@@ -43,7 +43,7 @@ const longLane = (band: Gait, echo: Gait, wait = false): Step[] => [
   ...(wait ? [waitSleep] : []),
   { kind: 'hold', name: 'into the echoing end of the band', dir: [1, 0], gait: echo, until: { axis: 'x', past: 112 } },
   { kind: 'hold', name: 'up the echoing corridor', dir: [0, -1], until: { axis: 'y', past: 15.5 } },
-  { kind: 'hold', name: 'west along the gallery to the exit', dir: [-1, 0], until: { axis: 'x', past: 48.5 } },
+  { kind: 'hold', name: 'west along the gallery to the exit', dir: [-1, 0], until: { axis: 'x', past: 56.5 } },
   { kind: 'interact', name: 'use the exit' },
 ];
 
@@ -61,6 +61,15 @@ export const BARS_ARMS = {
   shortClapWalk: shortAfterClap('walk', 47.9),
   shortClapRun: shortAfterClap('run', 47.9),
   shortClapWalkMiddle: shortAfterClap('walk', 50.5),
+  /** Clap, run to the lane foot, wait until it is up in the hall, throw the stone up the
+   * lane into the gallery mouth, then run up the hall's west side (a loophole hunt found
+   * this drew the creature's body into the gallery mouth and left a strip beside it). */
+  laneFootThrowGallery: [clap, ...out('run'),
+    { kind: 'hold', name: 'east to the foot of the short lane', dir: [1, 0], until: { axis: 'x', past: 48.1 } },
+    { kind: 'wait', name: 'until it is up in the hall', until: (world) => cell(world.monster!.state.pose.y) < 17, limit: 900 },
+    { kind: 'throw', name: 'throw up the lane into the gallery mouth', aim: [59.66, 15.22] },
+    { kind: 'hold', name: 'up the lane, the bed and the hall', dir: [0, -1], gait: 'run', until: { axis: 'y', past: 11 } },
+    { kind: 'interact', name: 'use the exit' }],
   /** Clap, wait at the foot of the short lane until it sleeps again, then walk up. */
   shortClapWaitWalk: [clap, ...out('sneak'), ...shortLane('walk', true)],
   /** The long lane at one gait from the spawn, with and without the clap. */
@@ -85,6 +94,11 @@ const hallBypass = (gait: Gait, waitForSleep = false): Step[] => [
   { kind: 'hold', name: 'east to the exit', dir: [1, 0], until: { axis: 'x', past: 106 } },
   { kind: 'interact', name: 'use the exit' },
 ];
+const waitEast: Step = { kind: 'wait', name: 'until it walks off east', until: (world) => cell(world.monster!.state.pose.x) > 80, limit: 900 };
+const followEast: Step[] = [
+  { kind: 'hold', name: 'follow it east', dir: [1, 0], gait: 'walk', until: { axis: 'x', past: 104 } },
+  { kind: 'interact', name: 'use the exit' },
+];
 const crossing = STONES_ROUTE.findIndex((step) => step.name === 'cross the corridor past its bed');
 const gaitAt = (gait: Gait) => STONES_ROUTE.map((step, i) => i === crossing ? { ...step, gait } : step);
 /** Chapter 3: the recorded solution (a walked crossing), the same inputs with the
@@ -102,6 +116,23 @@ export const STONES_ARMS = {
   hallWalk: hallBypass('walk'),
   hallRun: hallBypass('run'),
   hallSneakAfterSleep: hallBypass('sneak', true),
+  /** No throw: clap, wait for it to walk off east, follow it and use the exit behind it
+   * (a loophole hunt found it walked past the exit to the corridor's end). */
+  clapTailgate: [{ kind: 'clap', name: 'clap at the spawn' }, waitEast, ...followEast],
+  mouthClapTailgate: [{ kind: 'hold', name: 'into the tunnel mouth', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 62 } },
+    { kind: 'clap', name: 'clap in the mouth' }, waitEast, ...followEast],
+  /** No throw: clap in the tunnel mouth, wait until it stands in the corridor under the
+   * hall's opening (west of x 77), go up into the hall at its west end and come down just
+   * behind it at x 79.5. This route is still open (docs/DECOYS.md, October 16). */
+  mouthClapCircle: [{ kind: 'hold', name: 'into the tunnel mouth', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 62 } },
+    { kind: 'clap', name: 'clap in the mouth' },
+    { kind: 'wait', name: 'until it stands under the opening', until: (world) => cell(world.monster!.state.pose.y) > 50 && cell(world.monster!.state.pose.x) < 77, limit: 1500 },
+    { kind: 'hold', name: 'east into the corridor west end', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 66 } },
+    { kind: 'hold', name: 'north into the hall', dir: [0, -1], until: { axis: 'y', past: 46 } },
+    { kind: 'hold', name: 'east above it', dir: [1, 0], until: { axis: 'x', past: 79.5 } },
+    { kind: 'hold', name: 'south behind it', dir: [0, 1], until: { axis: 'y', past: 54 } },
+    { kind: 'hold', name: 'east into the narrowing', dir: [1, 0], until: { axis: 'x', past: 104 } },
+    { kind: 'interact', name: 'use the exit' }],
 } satisfies Record<string, readonly Step[]>;
 
 /** One arm's outcome on the complete CPU world. `heldTicks` counts ticks the

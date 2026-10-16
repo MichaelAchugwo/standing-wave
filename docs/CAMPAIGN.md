@@ -1,21 +1,27 @@
 # Authored opening halls
 
-**Review fixes after the merge into `codex/gameplay-dynamics` (October 16).** An adversarial review of the merged chapters found two loopholes, each reproduced in a fresh process, and both are now closed:
+**Review fixes after the merge into `codex/gameplay-dynamics` (October 16).** Two adversarial passes on the merged chapters (a review, then a loophole hunt) found ways through that skipped the lesson. Each was reproduced in a fresh process. A static check now samples every position the creature's body can occupy, not just positions near its home.
 
-- **Chapter 2: the short lane reached the old exit right after a clap** (447 ticks; reviewer replay `ch2-short-walk-replay.json`). The exit at (48, 15) had a 0.45 m reach that extended into the top of the creature's bed, which is empty while the creature searches the hall.
-  - **Fix:** the exit moves to (49, 11), at the top of the hall. The hall is only 0.94 m tall and the creature 0.84 m, so whenever the creature is in the hall, a player coming up from the bed is held below it.
-  - **Evidence:** 16 runs clapping and then going straight up the short lane, walking and running at eight lane offsets, never came within 9.6 cells of any row-11 exit candidate (reach 5.76 cells). The old exit was reached at 5.54 cells.
-  - **New arms:** `shortClapWalk`, `shortClapRun` and `shortClapWalkMiddle` in `tools/gameplay/opening-arms.ts`, tested in `bars-lanes.test.ts`, are all blocked.
-- **Chapter 3: the chapter could be finished with no throw** (797 ticks; reviewer replay `ch3-hall-sneak-replay.json`). The player sneaked up into the hall, across it above the bed, and down its east lining past the sleeping body.
-  - **Fix:** rock now separates the hall from the corridor from just east of the bed's centre (x 82–102, y 47–49), with moss-lined faces. The hall opens onto the corridor only above and west of the bed.
-  - **Evidence:** a static check finds no player route to the exit with the creature anywhere within 0.25 m of its home. The arms `hallSneak`, `hallWalk`, `hallRun` and `hallSneakAfterSleep` are all blocked at the rock (tested in `decoy.test.ts`).
-  - **Side effects:** a throw aimed at the hall's low south-east part now strikes the rock and drops just above the bed. With the opening now right over the crossing, a walked crossing is heard and starts a hunt (the walker still gets out first). The recorded solution therefore sneaks the crossing: 548 ticks, no hunt. A run still gets through unhunted (292 ticks).
+- **Chapter 2: closed.**
+  - **Old exit (48, 15).** Its 0.45 m reach extended into the top of the creature's bed, so clapping and going straight up the short lane reached it (447 ticks).
+  - **Interim exit (49, 11).** A stone thrown into the gallery mouth drew the creature's body into the mouth. That left a 0.40 m strip on the hall's west side, enough for the player (the short lane completed in 286–1,262 ticks).
+  - **Fix.** The exit is now (55, 11), at the hall's top-east corner. Stone jambs narrow the gallery mouth to rows 13–18 (0.47 m), so the body cannot bulge into it.
+  - **Static evidence.** With the gallery closed, no route from the spawn reaches the exit for any of the 282 positions the creature fits in the hall or its bed.
+  - **Dynamic evidence.** All 10 short-lane arms are blocked, including `shortClapWalk`, `shortClapRun`, `shortClapWalkMiddle` and `laneFootThrowGallery`. The solution is 1,424 ticks with no hunt (levelHash `6c161bbf…d893`).
+  - **Long lane.** The documented non-sneaking exceptions still pass (5 of 8). A run from the spawn now passes without being held first (334 ticks).
+- **Chapter 3: one route still open.** Rock (x 82–102, y 47–49) separates the hall from the corridor east of the bed, and the corridor narrows to 0.47 m before the exit, which is too narrow for the creature. These close:
+  - **The hall bypass:** up into the hall, across above the bed and down past it.
+  - **Clap-and-follow:** a clap it hears from behind is taken as in front, so it walked past the exit and the player followed. It now stops at the narrowing's mouth, still across the corridor.
+  - **The no-throw walk:** held at the bed.
+
+  **Still open (`mouthClapCircle`, 610 ticks, no hunt):** clap in the tunnel mouth, wait until the creature comes west under the hall's opening, go up into the hall and come down behind it. Variants that closed it opened simpler routes. The details, and why this needs a design decision about the creature's search, are in [DECOYS.md](DECOYS.md). The solution now sneaks the crossing: 548 ticks with no hunt (levelHash `f3f695f2…f555`).
 - **Smaller fixes.**
-  - The corridor's top row at x 64–72 is now thicket too, closing the sneaking step a review found audible there.
-  - `bars-lanes.test.ts` now counts an arm as blocked only when a held leg runs out its whole 30 s cap (or the player is caught). Its old 10 s cut-off would have passed a hold that the creature later gives up.
-  - The hand-bell browser spec asserts that the bell is solid, not that it blocks: the doorway assist steers round a free-standing bell met near its edge.
+  - The corridor's top row at x 64–72 is thicket.
+  - `bars-lanes.test.ts` counts an arm as blocked only when a held leg runs out its whole 30 s cap (or the player is caught).
+  - The hand-bell browser spec asserts that the bell is solid, not that it blocks, because the doorway assist steers round a free-standing bell.
+  - `campaign.test.ts`'s guard invariant now accepts chapter 3's narrowing mouth as the place the creature guards.
 
-Final arms: `artifacts/opening4/ch2-arms-final.json` and `ch3-arms-final.json`. The lure grid with the rock is `ch3-lure-wall-1.json`: 47 of 49 throws lure, with no hunts or catches. One throw struck the rock and drew the creature up only briefly; one steep throw from the tunnel's top row clipped the tunnel ceiling and never reached the hall. New level hashes: chapter 2 `8f00c652…3b43`, chapter 3 `49f67959…cc76`. The opening branch's evidence was copied from `D:/sw-opening/artifacts` into this worktree's ignored `artifacts/` before cleanup.
+Final arms: `artifacts/opening4/ch2-arms-redesign-final.json`, `ch3-arms-final-narrowing.json` and `ch3-arm-circle.json`. The opening branch's evidence was copied from `D:/sw-opening/artifacts` into this worktree's ignored `artifacts/` before cleanup.
 
 ## October 15 (fix) — chapter 2's short lane closed, chapter 3's lure made robust
 
@@ -25,7 +31,7 @@ This follows a review of part 2 (below) and a merge of `codex/gameplay-dynamics`
 
 - **1 · Arrival**: unchanged. The exit glyph's sound reveal now applies only to the campaign chapters; drafts keep an always-visible exit (see the exit reveal paragraph further down).
 - **2 · Behind the bars**: clap at the bars and the creature climbs out of its moss bed into the exit hall behind them, searches it and lies down again. Two ways lead on from the overgrown way out:
-  - the **short lane**, an overgrown passage straight up from the band, ends in the creature's bed. Its body fills the bed, and awake it is only ever in the bed or the hall, so the lane never reaches the exit at any pace (since the review fix, which moved the exit to (49, 11) so that its reach no longer extends into the bed);
+  - the **short lane**, an overgrown passage straight up from the band, ends in the creature's bed. Its body fills the bed, and awake it is only ever in the bed or the hall, so the lane never reaches the exit at any pace (since the review fixes: exit at (55, 11), stone jambs at the gallery mouth);
   - the **long lane**: a thicket band (quiet at a walk), then about 9 m of echoing band end, corridor and gallery leading into the hall. Walking there is heard by a creature that has slept undisturbed for a while, sneaking is not; heard, the creature climbs into the hall and blocks the gallery. Walking it during the search after a clap or just after the creature lies down, or running it, can still get through (arms below).
 - **3 · Fallen stones**: sneak into the mouth of a low thicket tunnel, throw a stone anywhere into the hall above the sleeping creature, and cross the corridor past its empty bed while it searches the hall. Without a stone the corridor stays shut. Since the review fix, rock between the hall and the corridor east of the bed also closes the way round through the hall. Details in [DECOYS.md](DECOYS.md).
 
@@ -36,7 +42,7 @@ This follows a review of part 2 (below) and a merge of `codex/gameplay-dynamics`
 | Barred alcove, spawn (30, 36) | x 9–43, y 9–49 | air, plain floor; bare north wall; thicket on its west and south sides (y 40–49) |
 | Overgrown way out (0.78 m) | x 13–22, y 50–54 | thicket |
 | Bars, onto the exit hall only | x 44–45, y 9–20 | two-cell rods, two-cell air gaps; stone below y 20 |
-| Exit hall, exit (49, 11) (was (48, 15) before the review fix) | x 46–59, y 9–20 | moss floor, thicket y 9–10 |
+| Exit hall, exit (55, 11) (was (48, 15) before the review fixes); stone jambs narrow the gallery mouth to rows 13–18 | x 46–59, y 9–20 | moss floor, thicket y 9–10 |
 | Creature's bed, home (52, 38), facing west | x 46–58, y 21–43 | thicket |
 | Short lane | x 46–55, y 44–52, foot x 46–51, y 53–54 | thicket, too narrow for the creature |
 | Thicket band | x 9–89, y 55–72 | thicket |

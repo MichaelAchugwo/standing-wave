@@ -42,6 +42,8 @@ test.describe('coarse pointer with a mouse or trackpad', () => {
     const now = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): Throw } }).roomPrototype.snapshot());
     await page.goto('/room.html?draft=5&backend=webgl2');
     await page.locator('#start').tap(); await expect.poll(async () => (await now()).camera.active).toBe(true);
+    // Under host load the field can lack a layout box for a moment after start; wait for it.
+    await expect.poll(async () => await page.locator('#field').boundingBox()).not.toBeNull();
     const p = (await now()).player, box = (await page.locator('#field').boundingBox())!;
     // Aim 1.5 m to the player's left, in the open narthex (its east side is wall), through the zoomed field box.
     const target = { x: p.x - 1.5, y: p.y };

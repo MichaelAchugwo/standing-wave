@@ -156,10 +156,14 @@ function behindTheBars() {
   thicket(rect(46, 44, 55, 52)); // short lane: the overgrown passage up into the bed
   thicket(rect(46, 53, 51, 54)); // its narrow foot on the band
   open(rect(60, 11, 118, 20), FLOOR.moss); // echoing gallery, too low for the creature
+  // Stone jambs narrow the gallery's mouth to rows 13-18 (0.47 m), so the creature's
+  // body cannot bulge into it and leave a strip on the hall's west side wide enough
+  // for a player from the short lane (a review found a thrown stone could put it there).
+  grid.paint(rect(60, 11, 61, 12), { material: MATERIAL.stone }); grid.paint(rect(60, 19, 61, 20), { material: MATERIAL.stone });
   thicket(rect(9, 55, 89, 72)); // thicket band
   open(rect(90, 55, 105, 72), FLOOR.moss); // the band's echoing east end
   open(rect(106, 21, 118, 72), FLOOR.moss); // echoing east corridor
-  return chapterContent(2, grid, { spawn: { x: 30, y: 36 }, exit: { x: 49, y: 11 }, carriedStone: true, monster: { home: { x: 52, y: 38 }, heading: Math.PI, seed: 3917 } });
+  return chapterContent(2, grid, { spawn: { x: 30, y: 36 }, exit: { x: 55, y: 11 }, carriedStone: true, monster: { home: { x: 52, y: 38 }, heading: Math.PI, seed: 3917 } });
 }
 
 /** 3 · Fallen stones: halls carved from solid rock and lined with moss where
@@ -192,9 +196,19 @@ function fallenStones() {
   // Rock between the hall and the corridor from just east of the bed's centre, lined
   // like every other face: the hall opens onto the corridor only above and west of
   // the bed, so a player in the hall can come down only on the creature's west side.
+  // (Variants that moved the bed under rock beside a narrower opening, or turned the
+  // creature to face west, closed other routes but let the player's own noise send
+  // it searching into the hall; see docs/DECOYS.md.)
   grid.paint(rect(82, 47, 102, 49), { material: MATERIAL.stone });
   grid.lineCarvedEdges();
   moss(rect(64, 59, 117, 61)); moss(rect(103, 50, 117, 52)); moss(rect(115, 50, 117, 61)); // the corridor's
+  // East of x 97 the corridor narrows to a 0.47 m passage (rows 52-57) that holds the
+  // exit: the player fits, the creature does not. A creature drawn east (a clap it
+  // hears in front of it) stops at the narrowing's mouth and still fills the corridor
+  // between the player and the exit, instead of walking on past the exit.
+  grid.paint(rect(97, 50, 117, 51), { material: MATERIAL.stone });
+  grid.paint(rect(97, 58, 117, 61), { material: MATERIAL.stone });
+  grid.lineCarvedEdges();
   // The tunnel and the corridor's west end are thicket: steps there die in the moss, so the throw is made unheard.
   grid.paint(rect(60, 51, 72, 60), { material: MATERIAL.moss, floor: FLOOR.moss });
   grid.paint(rect(64, 50, 72, 50), { material: MATERIAL.moss, floor: FLOOR.moss }); // and the corridor's top row there

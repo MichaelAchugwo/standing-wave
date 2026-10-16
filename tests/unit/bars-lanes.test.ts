@@ -60,8 +60,10 @@ describe('behind the bars: the short lane is closed; walking the long lane past 
   }, 900000);
 
   it('clapping and going straight up the short lane while it is in the hall never reaches the exit', async () => {
-    // A review found this reached the old exit (48, 15): its reach extended into the top of the bed.
-    for (const name of ['shortClapWalk', 'shortClapRun', 'shortClapWalkMiddle'] as const) {
+    // Reviews found this reached the old exit (48, 15), whose reach extended into the top of
+    // the bed, and that a stone thrown into the gallery mouth drew the body there and left a
+    // strip beside it. The exit is now (55, 11) and stone jambs narrow the gallery mouth.
+    for (const name of ['shortClapWalk', 'shortClapRun', 'shortClapWalkMiddle', 'laneFootThrowGallery'] as const) {
       const run = await arm(BARS_ARMS[name]);
       expect({ name, completed: run.completed }).toEqual({ name, completed: false });
       expect(run.catches > 0 || run.blockedLeg !== null).toBe(true);

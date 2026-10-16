@@ -1,9 +1,9 @@
 {
   "version": 1,
   "levelId": "chapter-2",
-  "levelHash": "8f00c6523d0808602931fde4e2677bd9d447261a0357464b0550cc7b55253b43",
+  "levelHash": "6c161bbf70fed8b892f250a7e076baf1fe12a72833b2b00ee138928ddc38d893",
   "seed": 1,
-  "durationTicks": 1482,
+  "durationTicks": 1424,
   "commands": [
     {
       "tick": 0,
@@ -142,7 +142,7 @@
       }
     },
     {
-      "tick": 1481,
+      "tick": 1423,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -151,7 +151,7 @@
       }
     },
     {
-      "tick": 1481,
+      "tick": 1423,
       "sequence": 1,
       "command": {
         "kind": "interact"
