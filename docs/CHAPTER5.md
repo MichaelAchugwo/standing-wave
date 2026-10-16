@@ -46,6 +46,24 @@ Earlier candidates and their failures are retained under `artifacts/gameplay/cha
 - `c1`/`c2` (thin choir gate): one reckless escape (`chapel-2.json`, seed 3, exit at tick 180 after slipping past a hunting creature in open floor).
 - `c3` (corridor far from the west gap): the clap route was blocked when the creature returned in time.
 
+### Measured alternative: a moss-lined choir corridor (`chapel2`, not adopted)
+
+At `00df01f`, the reckless corpus showed a weakness of the stone corridor. Seeds 3, 4, 9 and 19 time out unhunted: the runner is pressed against the guard and claps every second, but in the rigid, lossless corridor the claps ring together and rarely register as new sounds. The guard therefore never reaches its third onset.
+
+Lining the corridor's walls with two cells of moss (`chapel2` in `chapel-plans.ts`, same width and route) fixes that. The arms below are from `chapel2-1.json` and `chapel2-2.json`:
+
+| Arm | Stone chapel | `chapel2` |
+| --- | --- | --- |
+| Claps at the east gap (solution) | Exit at tick 556, no hunt | Exit at tick 556, no hunt (closest gap 1.77 m) |
+| Reckless seeds 3, 4, 9, 19 | Time out unhunted | Caught at tick 147 (hunted from tick 126) |
+| Running the route without claps | Blocked forever, never hunted | Caught at tick 315 |
+| Walking the route without claps | Blocked | **Completes** at tick 556 (closest gap 0.74 m) |
+| Sneaking | Completes at tick 1,325 | Blocked |
+| Carried-stone throw | Blocked | Completes |
+| Frozen player | Never heard | Never heard |
+
+So `chapel2` makes danger robust, but it removes the need for the lure. The guard now hears a plain walker and leaves its post to investigate, which opens the corridor. In the stone chapel, that same walk is blocked, which is what makes the east-gap clap the lesson. The shipped draft keeps the stone corridor; its corpus is recorded below. **Owner decision:** robust danger, or a lure the player must use.
+
 ### Danger and fairness corpora
 
 First run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-run.ts --draft=5`, source clean):
@@ -53,7 +71,10 @@ First run from the clean run worktree at commit `1d2ef2a` (`tools/gameplay/bots-
 - **Reckless, 100 seeds: execution failed.** Trials 0–43 were all caught. Most catches came at ticks 147–206 (median 176), but three came late: seed 19 at tick 804, seed 3 at tick 805 and seed 9 at tick 1,465 (about 24 s). Trial 44's child process then exited non-zero with empty stderr, and the runner stopped (`artifacts/gameplay/chapel/chapel-reckless-100.json`, status `execution-failed`, 44 trials in the `.jsonl`). This is not a pass, and the corpus must be rerun.
 - **Frozen, 2 seeds × entry/world: 4/4 never caught** (`chapel-frozen-2.json`). The world challenges produced contact (1,630 and 231 ticks) but no hunt, so they exercised the veto only weakly.
 
-The rerun at the final commit is recorded in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
+**Rerun at `00df01f`** (clean run worktree; the creature then had the bounded return, review fixes and contact slide; draft content unchanged). Reports are in `artifacts/gameplay/final/drafts-00df01f/`:
+
+- **Reckless, 100 seeds: 93 caught, 0 escaped, 7 timed out. This meets the 90/100 criterion, narrowly.** Catches came at ticks 147–264 (median 176). The seven timeouts (seeds 3, 4, 9, 19, 65, 66, 75) are stalemates, not escapes: the runner stays pressed against the guard at the corridor mouth. Its claps ring together in the stone corridor and rarely register as new sounds, so the guard never reaches a hunt. Before the contact slide, some of these were caught late, when a pinned guard happened to hear a clap (seed 4 at tick 804). See the `chapel2` comparison above. `reckless-draft5.json` SHA-256 prefix `928d831efdf5022e`.
+- **Frozen, 2 seeds × entry/world: 4/4 never caught.** No receipts, no player movement. The world challenges produced contact (1,621 and 253 ticks) but no hunt, so they exercise the veto only weakly. `frozen-draft5.json` prefix `b033244d2668f38f`.
 
 ### Still open
 

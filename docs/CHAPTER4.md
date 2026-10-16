@@ -32,7 +32,10 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 - noise at the second entrance localized to that entrance;
 - a lure whose mirror points away from the corridor.
 
-The shipped draft 4 is unchanged. Its only danger evidence is the 10-trial prefix (7 caught, 3 escapes). That cannot show it fails 90/100 (the best case is 97/100), but it does not show it passes either. The 100-trial corpus decides.
+The shipped draft 4 is unchanged, and **the full corpus confirms it fails the danger criterion.** Results at `00df01f` (clean run worktree; reports in `artifacts/gameplay/final/drafts-00df01f/`):
+
+- **Reckless, 100 seeds: 69 caught, 31 escaped.** Every escape is a photo finish at ticks 214–221, as the 0.89 m exit-to-creature distance predicted. Catches came at ticks 213–263. Prefix of `reckless-draft4.json`: `5c217acf10c2f0be`.
+- **Frozen, 2 seeds × entry/world: 4/4 never caught.** The world challenges drove 1,589 hunt ticks and 1,600 contact ticks each, with zero receipts or player movement, so fairness was genuinely exercised. Prefix of `frozen-draft4.json`: `d23a7e5e04aad829`.
 
 
 October 15 listening-policy regression: both ordinary desktop/emulated-touch routes and both independent CPU/GPU comparisons with four complete-world restores pass after the [stable head-turn change](MONSTER_LISTENING.md). The fresh CPU draft solution also repeats exactly in two processes without hunts/captures. The route and geometry are unchanged. These current local checks remain separate from the initial measurements below and do not establish a finished chapter or real-phone acceptance.
