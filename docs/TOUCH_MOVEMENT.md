@@ -73,14 +73,14 @@ The camera is presentation, so the UI owner may restyle or replace it. If so, ke
 
 ## Testing on a real phone
 
-Written October 16, 2026 for the owner's own phone test. It describes the public production deployment, https://standing-wave-eta.vercel.app, which serves `main` at `cdc8945`. The stick and camera code there is identical to this branch's. Vercel preview builds of this branch need a Vercel login. Every point below was checked against `main`'s code and the live site by two independent reviews. Points marked (unverified) are general platform knowledge.
+Written October 16, 2026 for the owner's own phone test. It describes the public production deployment, https://standing-wave-eta.vercel.app, which serves the latest `main`. Since merge `1b0cd70` (October 16) that includes this branch's gameplay through `ff3006c`. The merge did not change the stick or camera code. Vercel preview builds of branches need a Vercel login. Every point below was checked against `main`'s code at `cdc8945` and the live site by two independent reviews. The merge changed chapter 1–3 gameplay (maps, exit reveal, loose stones), not touch, and the exit-arrow point below was updated for it. Points marked (unverified) are general platform knowledge.
 
 **Open the game**
 - Open `https://standing-wave-eta.vercel.app/room.html`. The title page (`/`) leads to chapter 1 through "Enter the monastery".
-- The game keeps an offline copy. If you have opened it before, the first visit may show the old version. If the footer says "An update is saved; close all game tabs and reopen to use it", do that. `/build-info.json` should show commit `cdc8945…`; `"dirty": true` is expected.
+- The game keeps an offline copy. If you have opened it before, the first visit may show the old version. If the footer says "An update is saved; close all game tabs and reopen to use it", do that. `/build-info.json` should then show the newest commit on GitHub's `main` (`1b0cd70` or a later docs-only commit). If it still shows `cdc8945…`, the phone is running the old copy. `"dirty": true` was also seen on the earlier Vercel build; it does not mean the served files differ from the commit.
 - Use headphones. On an iPhone, turn Silent mode off (unverified).
 - Tap **Enter room** first. This starts the sound, and the status reads "Room running. Headphones recommended." Before that tap, the room and the game buttons do nothing. The pitch slider still moves.
-- The room is dark until sound lights it. You will see your pale dot and the exit arrow. Clap to light the walls.
+- The room is dark until sound lights it. You will see your pale dot. In `/room.html` and the drafts the exit arrow is always shown; in chapters 1–3 it appears only while sound reaches the exit, so clap to find it.
 
 **Moving**
 - Put a thumb anywhere on the black play area. A ring about 2 cm across appears under it. Nothing on screen says this yet.
@@ -127,4 +127,4 @@ Written October 16, 2026 for the owner's own phone test. It describes the public
 
 **What to report:** phone model, OS and browser version; the URL and the `build-info.json` commit; portrait or landscape; headphones or speaker; what the thumb did, the knob colour and the exact status text; expected versus actual. A screen recording helps. On Android, turn on Developer options → Show taps first (enable Developer options by tapping Settings → About phone → Build number seven times).
 
-**Production differs from this branch in gameplay, not touch:** on production, chapter 1's exit arrow is always visible (this branch hides it until sound reaches it), and the contact slide and the chapter 2–3 loophole fixes are not there yet.
+**Production and this branch:** since merge `1b0cd70`, production runs this branch's gameplay. Chapters 1–3 hide the exit until sound reaches it, the creature slides around a player leaning on it, and the chapter 2–3 loophole fixes are live. A phone whose `/build-info.json` still shows `cdc8945…` is running the old copy.

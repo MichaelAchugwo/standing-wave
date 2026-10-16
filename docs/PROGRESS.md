@@ -1,8 +1,21 @@
 # Standing Wave progress
 
+## 2026-10-16 — Second gameplay integration (`1b0cd70`)
+
+At the owner's request, `codex/gameplay-dynamics` through `ff3006c` (the 30 commits after `b48cdc1`) is merged into `main` as `1b0cd70` (parents `cdc8945` and `ff3006c`), in a separate checkout. There were two conflicts, both outside game code: `tests/browser/phone-camera.spec.ts` keeps main's readiness waits and adds the branch's layout-box wait, and this file keeps both entries. UI-owned files are unchanged from main. After this merge, no local or remote branch has commits outside `main`. [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md) records the boundary and evidence.
+
+Verification of `1b0cd70` from a clean checkout (`artifacts/gameplay/final/main-merge-1b0cd70/`, git-ignored):
+
+- **Passed:** typecheck, lint, 300/300 unit tests in 61 files, the production build, chapter solution and draft replays (draft hashes unchanged) and the A5 honesty audit.
+- **Chapter 2–3 bots:** reckless 100/100 caught in each chapter; frozen 8/8 never caught.
+- **Browser:** 81 of 84 cases pass across all 30 non-parity spec files, including main's UI/UX and throw-aim specs. One known SwiftShader skip. Two failures: the draft-7 desktop route, where the hunting creature's cry breaks the gallery glass first, and the gallery-checkpoint capture provocation. Both also fail on unmerged `main`: rerun twice each, `cdc8945` failed each test once, while `1b0cd70` failed the desktop route twice and passed the checkpoint test twice (`d7-compare/`). They are older draft-7 problems (GAMEPLAY_HANDOFF.md, priority 5), not merge regressions.
+- **GPU parity:** 16/16.
+
+A read-only review of the merge found no merge defect. It found stale docs (corrected in the next commit) and two older UI classification bugs in `src/ui/room-chrome.ts`, left to the UI owner. Production deploys from `main`. This integrates ongoing development; it is not a complete game or phone/performance acceptance.
+
 ## 2026-10-16 — Gameplay dynamics branch: creature v3, phone movement, chapters 1–3, drafts
 
-Branch `codex/gameplay-dynamics` (base `831db9a`, pushed; main already holds it up to `b48cdc1` through merge `c917a77`, and the later commits await integration) deepens existing content only. **No new chapter was added, and the campaign is not complete.** The full account is in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
+Branch `codex/gameplay-dynamics` (base `831db9a`, pushed; fully merged into main, up to `b48cdc1` through merge `c917a77` and the rest through merge `1b0cd70`) deepens existing content only. **No new chapter was added, and the campaign is not complete.** The full account is in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
 
 - **Creature behaviour v3.** One belief per heard sound episode, listening pauses between strides, active search on foot and slow alert decay ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
   - A bounded, distance-scaled return home.
