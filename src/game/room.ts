@@ -144,6 +144,20 @@ paintSurfaces(materials);
 let solver: WebGlAcoustics | WebGpuAcoustics | undefined, device: GPUDevice | undefined, ticks: AcousticTicks | undefined;
 let active = false, inFlight = false, failure: string | undefined, selected = '', frameId = 0;
 let lifecycleEpoch = 0, opening = false, run = 0, restartMs: number | undefined;
+/** The lifecycle phase is published as body[data-room-phase] so presentation
+ * (src/ui/room-chrome.ts) follows the room's state, never its display text. */
+type RoomPhase = 'briefing' | 'preparing' | 'running' | 'paused' | 'caught' | 'completed' | 'stopped';
+function roomPhase(): RoomPhase {
+  if (opening) return 'preparing';
+  if (failure) return 'stopped';
+  if (respawnPending) return 'caught';
+  if (!document.body.dataset.started) return 'briefing';
+  if (player.snapshot().completed) return 'completed';
+  return active ? 'running' : 'paused';
+}
+function publishPhase() { const phase = roomPhase(); if (document.body.dataset.roomPhase !== phase) document.body.dataset.roomPhase = phase; }
+/** Every status change goes through here, so the published phase never lags it. */
+function setStatus(text: string) { status.textContent = text; publishPhase(); }
 let framePromise: Promise<void> | undefined, entryCheckpoint: RoomCheckpoint | undefined;
 let failureAudio: ReturnType<FieldAudio['snapshot']> | undefined;
 let nextTickAt = 0;
@@ -259,9 +273,14 @@ function draw() {
   context.save(); context.globalAlpha = exitGlyphAlpha(chapterNumber, chapter?.roomData, state.step, rattle.energy); context.fillStyle = '#a4cbb0'; context.font = '24px system-ui'; context.fillText('↗', roomData.exit.x / ACOUSTICS.cellSize * 10, roomData.exit.y / ACOUSTICS.cellSize * 10); context.restore();
   // Each behaviour has its own posture, drawn only where sound lights the creature.
   if (monster) drawCreature(context, monster.snapshot(), 10 / ACOUSTICS.cellSize, MONSTER_BODY.radius);
-  document.querySelector('#inventory')!.textContent = caught ? strings.caughtInventory : state.completed ? strings.exitFound : [state.carrying ? strings.stoneCarried : state.stone?.remaining ? strings.stoneInFlight : state.stone ? strings.stoneOnGround : strings.handsEmpty,
+  const inventory = document.querySelector<HTMLElement>('#inventory')!;
+  inventory.textContent = caught ? strings.caughtInventory : state.completed ? strings.exitFound : [state.carrying ? strings.stoneCarried : state.stone?.remaining ? strings.stoneInFlight : state.stone ? strings.stoneOnGround : strings.handsEmpty,
     ...(state.hiding ? [strings.hiddenNote] : []), ...(state.cloak ? [!state.cloak.used ? strings.cloakReady : state.cloak.remaining || state.cloak.fade ? strings.cloakActive : strings.cloakSpent] : [])].join(' · ');
-  if (handBell && !caught && !state.completed) document.querySelector('#inventory')!.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellCarried;
+  if (handBell && !caught && !state.completed) inventory.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellCarried;
+  // What the player holds, published for presentation so it never parses the text above.
+  const item = caught || state.completed ? 'none' : handBell ? (handBell.placed ? 'none' : 'handbell') : state.carrying ? 'stone'
+    : state.cloak?.used && (state.cloak.remaining || state.cloak.fade) ? 'cloak' : 'none';
+  if (inventory.dataset.item !== item) inventory.dataset.item = item;
   const itemButton = document.querySelector<HTMLButtonElement>('#throw')!;
   if (handBell) { itemButton.textContent = handBell.placed ? strings.handBellPlaced : strings.handBellPlace; itemButton.disabled = !!handBell.placed; }
   const needle = document.querySelector<HTMLElement>('#needle')!;
@@ -275,7 +294,7 @@ function suspend() {
   clearTimeout(respawnTimer);
   audio.pause();
   active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = strings.resumeButton;
-  status.textContent = failure ? (recoverable() ? strings.roomStoppedCheckpoint : strings.roomStopped) : respawnPending ? strings.caughtHeld : strings.roomPaused;
+  setStatus(failure ? (recoverable() ? strings.roomStoppedCheckpoint : strings.roomStopped) : respawnPending ? strings.caughtHeld : strings.roomPaused);
   // A held respawn always keeps a path forward: Resume completes it.
   if (respawnPending && !failure && !opening) pause.disabled = false;
   captions.reset(); drawCaptions();
@@ -288,7 +307,7 @@ function armRespawn() {
   clearTimeout(respawnTimer);
   const plan = respawnPending;
   if (!plan || plan.resumeOnly || opening || failure || document.visibilityState !== 'visible' || !document.hasFocus()) return;
-  status.textContent = strings.caughtStatus; pause.disabled = true;
+  setStatus(strings.caughtStatus); pause.disabled = true;
   respawnTimer = window.setTimeout(() => { if (respawnPending === plan && !opening) void openRoom(plan.origin, plan); }, Math.max(0, plan.dueAt - performance.now()));
 }
 /** After a failure, Resume can reopen the latest active checkpoint: it is
@@ -343,7 +362,7 @@ async function frame() {
     }
     else if (player.snapshot().completed && !opening) {
       saveProgress(true);
-      suspend(); status.textContent = chapterNumber === campaignChapters.at(-1) ? strings.openingEnd : strings.exitFoundStatus; pause.disabled = true;
+      suspend(); setStatus(chapterNumber === campaignChapters.at(-1) ? strings.openingEnd : strings.exitFoundStatus); pause.disabled = true;
       if (chapterNumber !== undefined && campaignChapters.some((n) => n === chapterNumber + 1)) {
         nextHall.href = `./room.html?chapter=${chapterNumber + 1}&backend=${selected === 'WebGL2' ? 'webgl2' : 'webgpu'}`;
         nextHall.textContent = strings.nextChapter; nextHall.hidden = false;
@@ -372,7 +391,7 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>, automatic?: R
   respawnPending = undefined;
   suspend(); const epoch = ++lifecycleEpoch;
   start.disabled = true; selector.disabled = true; pause.disabled = true; restart.disabled = true;
-  status.textContent = strings.roomPreparing; nextHall.hidden = true;
+  setStatus(strings.roomPreparing); nextHall.hidden = true;
   try {
     // Keep activation inside the click handler. An outstanding old tick may
     // finish, but cannot feed audio or change the new run after this barrier.
@@ -420,7 +439,7 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>, automatic?: R
     saveProgress(false);
     document.body.dataset.started = 'true'; pause.disabled = false; restart.disabled = false;
     if (epoch !== lifecycleEpoch || document.visibilityState !== 'visible') { suspend(); return; }
-    active = true; pause.textContent = strings.pauseButton; status.textContent = strings.roomRunning;
+    active = true; pause.textContent = strings.pauseButton; setStatus(strings.roomRunning);
     scheduleTick(true);
   } catch (error) {
     if (automatic) {
@@ -435,7 +454,7 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>, automatic?: R
       stopped(error); await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
       delete document.body.dataset.started; start.disabled = false; selector.disabled = false;
     }
-  } finally { opening = false; if (failure) pause.disabled = !recoverable(); }
+  } finally { opening = false; if (failure) pause.disabled = !recoverable(); publishPhase(); }
 }
 start.addEventListener('click', (event) => { record(event, 'start'); void openRoom(); });
 restart.addEventListener('click', (event) => { record(event, 'restart'); void openRoom(); });
@@ -453,7 +472,7 @@ pause.addEventListener('click', (event) => { record(event, 'pause');
       // suspend that new session or replace its button/error state.
       if (epoch !== lifecycleEpoch) return;
       if (document.visibilityState !== 'visible') { suspend(); return; }
-      ticks!.resume(); release(); active = true; pause.textContent = strings.pauseButton; status.textContent = strings.roomRunning; scheduleTick(true);
+      ticks!.resume(); release(); active = true; pause.textContent = strings.pauseButton; setStatus(strings.roomRunning); scheduleTick(true);
     }).catch((error: unknown) => { if (epoch === lifecycleEpoch) stopped(error); }).finally(() => { if (epoch === lifecycleEpoch && !opening) pause.disabled = false; });
   }
 });
@@ -586,4 +605,4 @@ Object.assign(window, { roomPrototype: { snapshot: () => ({ chapter: chapterNumb
   checkpoint: checkpoints.active ? { id: checkpoints.active.site.id, step: checkpoints.active.step, x: checkpoints.active.value.player.x, y: checkpoints.active.value.player.y, mode: checkpoints.active.value.monster?.state.mode ?? null } : null,
   checkpointPending: checkpointPending ?? null, checkpointFailures: checkpoints.failures.map((entry) => ({ ...entry })), runOrigin, respawnPending: !!respawnPending,
   respawnHold: respawnPending ? (respawnPending.resumeOnly ? 'resume' : 'return') : null, respawnFailure: respawnFailure ?? null, failure, failureAudio, selected, measuredPeak, measuredClassPeaks: measuredClassPeaks.slice(), inputEvents: inputEvents.slice() }), buildInfo: () => buildInfo, replay } });
-draw();
+draw(); publishPhase();

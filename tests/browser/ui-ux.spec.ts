@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import type { CDPSession } from '@playwright/test';
 import { PROGRESS_KEY } from '../../src/game/progress';
+import { strings } from '../../src/ui/strings';
 
 interface GpuDiagnostics {
   browser: string;
@@ -157,6 +158,47 @@ test.describe('UI/UX upgrade: sanctuary presentation, state chrome, and responsi
     await page.keyboard.up('KeyQ');
     await expect(page.locator('#throw')).toHaveAttribute('data-aiming', 'false');
     await expect(page.locator('#inventory')).toHaveAttribute('data-kind', 'empty');
+  });
+
+  test('room-chrome follows the game state for completion, failure and the hand bell', async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const playerX = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { player: { x: number } } } }).roomPrototype.snapshot().player.x);
+
+    // A room without a next hall still completes; it used to show as paused.
+    await page.goto('/room.html?backend=webgl2');
+    await page.locator('#start').click();
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');
+    await page.keyboard.down('d'); await page.keyboard.down('Space');
+    await expect.poll(playerX).toBeGreaterThan(5.9);
+    await page.keyboard.up('d'); await page.keyboard.up('Space'); await page.keyboard.press('e');
+    await expect(page.locator('#status')).toHaveText(strings.exitFoundStatus);
+    await expect(page.locator('#next-hall')).toBeHidden();
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'completed');
+    await expect(page.locator('#inventory')).toHaveAttribute('data-kind', 'empty');
+
+    // A lost graphics context stops the restarted room: the error state, not paused.
+    await page.locator('#restart').click();
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');
+    await page.evaluate(() => {
+      const gl = document.querySelector<HTMLCanvasElement>('#field')!.getContext('webgl2')!;
+      const extension = gl.getExtension('WEBGL_lose_context'); if (!extension) throw new Error('Missing context-loss test extension.'); extension.loseContext();
+    });
+    await expect(page.locator('#status')).toHaveText(strings.roomStopped);
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'error');
+
+    // The carried hand bell is its own item: badge, aiming while held, empty once placed.
+    await page.goto('/room.html?handbell=1&backend=webgl2');
+    await expect(page.locator('#inventory')).toHaveText(strings.handBellCarried);
+    await expect(page.locator('#inventory')).toHaveAttribute('data-kind', 'handbell');
+    await page.locator('#start').click();
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');
+    await page.keyboard.down('KeyQ');
+    await expect(page.locator('#throw')).toHaveAttribute('data-aiming', 'true');
+    await page.keyboard.up('KeyQ');
+    await expect(page.locator('#inventory')).toHaveText(strings.handBellPlaced);
+    await expect(page.locator('#inventory')).toHaveAttribute('data-kind', 'empty');
+    await expect(page.locator('#throw')).toHaveAttribute('data-aiming', 'false');
   });
 
   test('4-row control deck, HUD bar, and settings drawers fit desktop and phone viewports without overlap', async ({ page }) => {

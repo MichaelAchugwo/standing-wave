@@ -1,7 +1,9 @@
 /**
  * Presentation-only UI state observer for room.html.
  * Reflects semantic state attributes onto document.body and HUD controls
- * without modifying gameplay, physics, or strings contracts.
+ * without modifying gameplay, physics, or strings contracts. Room state and
+ * the carried item come from attributes the game publishes (data-room-phase,
+ * data-item), not from parsing player-facing text.
  */
 
 export type RoomVisualState =
@@ -13,54 +15,30 @@ export type RoomVisualState =
   | 'completed'
   | 'error';
 
-function classifyRoomState(
-  started: boolean,
-  statusText: string,
-  nextHallVisible: boolean,
-  pauseLabel: string,
-): RoomVisualState {
-  const text = statusText.trim();
-  if (
-    text.startsWith('Room failed to start:') ||
-    text.includes('graphics device stopped') ||
-    text.includes('Audio could not start')
-  ) {
-    return 'error';
+/**
+ * Maps the room's lifecycle phase, published by src/game/room.ts as
+ * body[data-room-phase], to a visual state. Display text is never parsed, so
+ * wording changes in the string catalog cannot break the HUD.
+ */
+export function classifyRoomState(phase: string | undefined): RoomVisualState {
+  switch (phase) {
+    case 'preparing':
+    case 'running':
+    case 'paused':
+    case 'caught':
+    case 'completed':
+      return phase;
+    case 'stopped':
+      return 'error';
+    default:
+      return 'briefing';
   }
-  if (!started) return 'briefing';
-  if (
-    nextHallVisible ||
-    text.startsWith('Reached the exit') ||
-    text.startsWith('The drowned monastery lies behind you')
-  ) {
-    return 'completed';
-  }
-  if (text.startsWith('Caught.')) {
-    return 'caught';
-  }
-  if (text.startsWith('Paused.') || pauseLabel.trim() === 'Resume') {
-    return 'paused';
-  }
-  if (text.startsWith('Preparing room')) {
-    return 'preparing';
-  }
-  return 'running';
 }
 
-function classifyInventory(inventoryText: string): string {
-  const text = inventoryText.trim().toLowerCase();
-  if (
-    !text ||
-    text.includes('empty') ||
-    text.includes('on the ground') ||
-    text.includes('in flight') ||
-    text.includes('placed')
-  ) {
-    return 'empty';
-  }
-  if (text.includes('hand bell')) return 'handbell';
-  if (text.includes('stone carried')) return 'stone';
-  if (text.includes('cloak')) return 'cloak';
+/** Maps the carried item published by src/game/room.ts as #inventory[data-item]. */
+export function classifyInventory(item: string | undefined): string {
+  if (!item || item === 'none') return 'empty';
+  if (item === 'stone' || item === 'handbell' || item === 'cloak') return item;
   return 'item';
 }
 
@@ -75,26 +53,21 @@ export function initRoomChrome(): void {
   const body = document.body;
   if (!body) return;
 
-  const statusEl = document.getElementById('status');
   const inventoryEl = document.getElementById('inventory');
   const nextHallEl = document.getElementById('next-hall');
   const rattleEl = document.getElementById('rattle');
   const storyEl = document.getElementById('story');
   const diagnosticsEl = document.getElementById('diagnostics');
   const labToggleEl = document.getElementById('lab-toggle');
-  const pauseEl = document.getElementById('pause');
   const throwEl = document.getElementById('throw');
 
   let throwPointerHeld = false;
   let throwKeyHeld = false;
 
   const sync = (): void => {
-    const started = body.dataset.started === 'true';
-    const statusText = statusEl?.textContent ?? '';
     const nextVisible = Boolean(nextHallEl && !nextHallEl.hidden);
-    const pauseLabel = pauseEl?.textContent ?? '';
 
-    const state = classifyRoomState(started, statusText, nextVisible, pauseLabel);
+    const state = classifyRoomState(body.dataset.roomPhase);
     if (body.dataset.roomState !== state) {
       body.dataset.roomState = state;
     }
@@ -135,7 +108,7 @@ export function initRoomChrome(): void {
 
     let invKind = 'empty';
     if (inventoryEl) {
-      invKind = classifyInventory(inventoryEl.textContent ?? '');
+      invKind = classifyInventory(inventoryEl.dataset.item);
       if (inventoryEl.dataset.kind !== invKind) {
         inventoryEl.dataset.kind = invKind;
       }
@@ -195,10 +168,10 @@ export function initRoomChrome(): void {
 
   observer.observe(body, {
     attributes: true,
-    attributeFilter: ['data-started'],
+    attributeFilter: ['data-room-phase'],
   });
 
-  for (const el of [statusEl, inventoryEl, nextHallEl, rattleEl, storyEl, diagnosticsEl, pauseEl]) {
+  for (const el of [inventoryEl, nextHallEl, rattleEl, storyEl, diagnosticsEl]) {
     if (el) {
       observer.observe(el, {
         attributes: true,

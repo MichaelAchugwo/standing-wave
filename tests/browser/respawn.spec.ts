@@ -62,6 +62,11 @@ test('a capture respawn survives blur, hidden-page, key-panel and unfocused-wind
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto('/room.html?encounter=1'); await page.selectOption('#backend', 'webgl2'); await page.locator('#start').click();
   await expect.poll(async () => (await state(page)).active).toBe(true);
+  // Record the HUD's room states, which follow the game's published phase.
+  await page.evaluate(() => {
+    const seen = new Set<string>(); (window as unknown as { roomStates: Set<string> }).roomStates = seen;
+    new MutationObserver(() => seen.add(document.body.dataset.roomState ?? '')).observe(document.body, { attributes: true, attributeFilter: ['data-room-state'] });
+  });
   // Interrupt synchronously on the first caught status, inside the 650 ms beat.
   await page.evaluate(({ caught }) => {
     const target = window as unknown as { interruption?: string | undefined; interrupted?: string };
@@ -112,6 +117,10 @@ test('a capture respawn survives blur, hidden-page, key-panel and unfocused-wind
   await page.evaluate(() => { delete (document as unknown as { hasFocus?: unknown }).hasFocus; window.dispatchEvent(new Event('focus')); });
   const after = await expectRespawned(page, before);
   evidence.push({ kind: 'unfocused', recoveredMs: Date.now() - returned, rebuildMs: after.restartMs });
+  // Every catch showed the caught state and every respawn the preparing state.
+  const roomStates = await page.evaluate(() => [...(window as unknown as { roomStates: Set<string> }).roomStates]);
+  expect(roomStates).toEqual(expect.arrayContaining(['caught', 'preparing', 'running']));
+  await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');
   expect(errors).toEqual([]);
   await testInfo.attach('respawn-interruptions', { body: JSON.stringify({ evidence, audioOutput: testInfo.config.metadata.audioOutput, scope: 'Desktop Chrome / SwiftShader; synthetic blur/visibility/pageshow/orientation events, an overridden document.hasFocus and the key panel during an ordinary capture. Not a phone lifecycle test.' }), contentType: 'application/json' });
 });
