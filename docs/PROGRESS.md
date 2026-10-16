@@ -2,7 +2,7 @@
 
 ## 2026-10-16 — Gameplay dynamics branch: creature v3, phone movement, chapters 1–3, drafts
 
-Branch `codex/gameplay-dynamics` (base `831db9a`, pushed, not merged into main) deepens existing content only. **No new chapter was added, and the campaign is not complete.** The full account is in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
+Branch `codex/gameplay-dynamics` (base `831db9a`, pushed; main already holds it up to `b48cdc1` through merge `c917a77`, and the later commits await integration) deepens existing content only. **No new chapter was added, and the campaign is not complete.** The full account is in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
 
 - **Creature behaviour v3.** One belief per heard sound episode, listening pauses between strides, active search on foot and slow alert decay ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
   - A bounded, distance-scaled return home.
@@ -14,10 +14,10 @@ Branch `codex/gameplay-dynamics` (base `831db9a`, pushed, not merged into main) 
   - Arrival hides its exit until sound reaches it.
   - Behind the bars has a closed short lane and a mostly-sneaked long lane.
   - Fallen stones has a stone decoy and loose stones that can be picked up.
-  - Two adversarial loophole passes closed every route they found except one chapter-3 clap-and-circle, which is recorded as open.
+  - Two adversarial loophole passes closed the routes they found in chapter 2. Chapter 3's stone is still not needed: a single clap draws the creature off its post. That is recorded as open (owner decision).
 - **Drafts.** A guarded echo chapel for chapter 5 (reckless 93/100 caught, no escapes) and checkpoints for drafts 4 and 7.
   - Draft 4 still fails its danger criterion (69/100); six redesign candidates were probed and retained as failures.
-  - Draft 7's desktop browser route fails about 1 run in 3: the creature's cry nearly breaks the glass.
+  - Draft 7's desktop browser route failed in every final full-suite batch: the creature's cry reaches 96.5 % of the glass's break threshold.
 - **Tooling.**
   - The chapter probe has a `run` arm and refuses arms or routes it cannot honour.
   - Runners record the commit and a shared source fingerprint, and re-check them during runs.
@@ -29,7 +29,7 @@ Final verification at `05c4141`, run from a clean worktree:
 - **Draft replays:** unchanged.
 - **Chapter 2–3 corpora:** 100/100 caught in each chapter; frozen 8/8 safe.
 - **GPU parity:** 16/16.
-- **Browser:** 77 of 81 cases passed, with 1 known SwiftShader skip and 3 failures. Two are timing-dependent draft-7 routes (the glass flake, and a capture provocation that passes on rerun); one is a missing ffmpeg binary.
+- **Browser:** 77 of 81 cases passed, with 1 known SwiftShader skip and 3 failures. Two are draft-7 routes: the glass broken by the creature's cry (fails in every full batch), and a capture provocation that passes on rerun; one is a missing ffmpeg binary.
 
 The handoff lists the reports and their hashes. No real-phone, human or 60 fps evidence was produced.
 

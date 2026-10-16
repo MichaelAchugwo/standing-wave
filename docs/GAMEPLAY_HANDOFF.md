@@ -9,9 +9,9 @@ Base: `831db9a` (main, October 15, 2026). Worktree: `D:\standing-wave-gameplay`.
 - **Chapters 1–3, redesigned** (merged from `codex/gameplay-opening`, then hardened by two adversarial loophole passes). See [CAMPAIGN.md](CAMPAIGN.md) and [DECOYS.md](DECOYS.md).
   - **Arrival:** the exit is hidden in the dark until sound reaches it, so the way out must be found by clapping.
   - **Behind the bars:** the short lane past the creature's bed never reaches the exit. The long lane must mostly be sneaked, with documented exceptions.
-  - **Fallen stones:** throw a stone into the hall above the creature to draw it off the corridor, then sneak past its bed. Loose stones can be picked up.
+  - **Fallen stones:** throw a stone into the hall above the creature to draw it off the corridor, then sneak past its bed. Loose stones can be picked up. The stone is not strictly needed: on the shipped map a single clap also draws the creature off its post (priority 1).
   - Intros set the scene without instructions.
-- **Chapter 5 draft (echo chapel).** Start in a safe narthex. Make a sound at the east gap so it leaks into the nave and draws the guard out of its choir corridor, then slip up the quiet west aisle. Running in gets you caught. See [CHAPTER5.md](CHAPTER5.md).
+- **Chapter 5 draft (echo chapel).** Start in a safe narthex. Make a sound at the east gap so it leaks into the nave and draws the guard out of its choir corridor, then slip up the quiet west aisle. Running straight in is blocked by the guard; a runner who also claps is caught in 93 of 100 seeds. See [CHAPTER5.md](CHAPTER5.md).
 - **Checkpoints and recovery.** Captures in drafts 4 and 7 can respawn at a mid-level checkpoint, taken only while the creature is calm. A capture beat interrupted by focus loss, rotation or the key panel no longer leaves the room stuck. Keyboard-only and tapped throws go along your last movement. See [CHECKPOINTS.md](CHECKPOINTS.md).
 - **Hand bell.** It can no longer be placed where it would permanently wall the player off from the exit. The check uses the player's actual body, so a placement that leaves a passable diagonal gap is still allowed.
 - **Fair capture.** A heard runner pinned against a hunting creature is now actually caught; before, they stood untouched micrometres away. A silent player still cannot be caught.
@@ -62,14 +62,14 @@ The DOM and event contracts were preserved. No `index.html`, `room.html`, `main.
 3. **Title page.** Use `listeningRoomUnlocked(progress)` and `replayableChapters(progress)` from `src/game/progress.ts` for the Listening Room link and per-hall replay links. Drafts stay out of Continue.
 4. **Creature drawing.** `src/game/creature-tells.ts` (`creaturePosture`, `drawCreature`) is the single place to restyle creature art. It must stay gated by `state.visibility` so an unlit creature is never shown.
 5. **Exit glyph.** Keep calling `exitGlyphAlpha(chapterNumber, chapter?.roomData, state.step, rattle.energy)` after `rattle.update` in each frame. It applies only to the campaign chapters; drafts keep alpha 1. See CAMPAIGN.md.
-9. **Chapters 1–3 art.**
+6. **Chapters 1–3 art.**
    - **Thickets** (walkable moss) should read as dense growth: chapter 2's bed, short lane, band and alcove sides, and chapter 3's tunnel and corridor end.
    - **Bare stone** should look hard: chapter 2's echoing band end, corridor and gallery, plus the gallery's new jambs; chapter 3's new rock between the hall and the corridor, and its narrow exit passage.
    - **Loose stones** need art, a pickup cue and an inventory line. `room.ts` currently draws them with the thrown stone's dot.
    - The ground-stone drawing loop in `room.ts` came with the opening merge; review it in the presentation pass.
-6. **Status/inventory text.** These are now in `src/ui/strings.ts` (`caughtInventory`, `stoneCarried`, `respawnHeld`, …), so the vocabulary audit covers them.
-7. **Phone camera.** `src/game/phone-camera.ts` scales the stage canvases on narrow touch screens; adopt or replace it in the layout redesign, keeping a readable player scale. See TOUCH_MOVEMENT.md.
-8. **New snapshot fields.** `roomPrototype.snapshot()` adds `checkpoint`, `checkpointPending`, `checkpointFailures`, `runOrigin` and `respawnPending`. Do not build a player-facing cue on `checkpointPending`: it encodes the creature's hidden calm state.
+7. **Status/inventory text.** These are now in `src/ui/strings.ts` (`caughtInventory`, `stoneCarried`, `caughtHeld`, …), so the vocabulary audit covers them.
+8. **Phone camera.** `src/game/phone-camera.ts` scales the stage canvases on narrow touch screens; adopt or replace it in the layout redesign, keeping a readable player scale. See TOUCH_MOVEMENT.md.
+9. **New snapshot fields.** `roomPrototype.snapshot()` adds `checkpoint`, `checkpointPending`, `checkpointFailures`, `runOrigin` and `respawnPending`. Do not build a player-facing cue on `checkpointPending`: it encodes the creature's hidden calm state.
 
 ## Test commands
 
@@ -103,39 +103,41 @@ All at commit `05c4141` from the clean run worktree `D:\sw-runs` (`artifacts/gam
 | Check | Result | Report (SHA-256 prefix) |
 | --- | --- | --- |
 | Typecheck, lint | exit 0, exit 0 | `typecheck.log`, `lint.log` |
-| Unit suite | **300/300 tests, 101/101 files** | `units.json` (`14945d1f1a18362f`) |
+| Unit suite | **300/300 tests in 61 files** (101 vitest suites) | `units.json` (`14945d1f1a18362f`) |
 | G1/G4 shipped solutions (9 levels, two fresh processes each) | **passed**. Final hashes: chapter 1 `22b99112…`, chapter 2 `c9e3e399…`, chapter 3 `dc924454…`; prototypes unchanged | `solutions.json` (`0ce94499cc60739e`) |
 | Draft replays 4/5/7 (twice each) | **passed**, with hashes unchanged since `00df01f` (`f9d92fa3…`, `1688c720…`, `aa1c6bea…`). The draft corpora below therefore still describe these drafts. | `drafts.json` (`2c55164df766bb53`) |
 | A5 honesty audit | **passed**: 0 forbidden imports, 0 privileged inputs, counterfactual and positive control pass, 15 rejected payloads, 7,200 paired ticks | `honesty.json` (`5aa6e99e0992d6cd`) |
 | Reckless corpus, chapters 2–3 (100 seeds each) | **100/100 caught in each**, with no escapes, timeouts or process crashes. Chapter 2 catches at ticks 203–264; chapter 3 all at 144. | `reckless-ch23.json` (`e56cb674453d988d`) |
 | Frozen corpus, chapters 2–3 (2 seeds × entry/world) | **8/8 never caught**, with zero receipts and zero player movement. The world challenges drove 1,678 hunt / 1,695 contact ticks (chapter 2) and 1,677 / 1,725 (chapter 3). | `frozen-ch23.json` (`3bc9fafba4437d36`) |
 | Production build | exit 0 | `build.log` |
-| Browser specs (all 36 spec files except the parity ones; 81 cases) | **77 passed, 1 skipped, 3 failed.** See the notes after this table. | `browser.log` |
-| GPU parity specs (8 files, both backends) | **16/16 passed** | `parity.log` |
+| Browser specs (the 29 non-parity spec files of 36; 81 cases) | **77 passed, 1 skipped, 3 failed.** See the notes after this table. | `browser.log` |
+| GPU parity specs (7 files, 8 cases on both backends) | **16/16 passed** | `parity.log` |
 | Draft corpora (at `00df01f`, `artifacts/gameplay/final/drafts-00df01f/`) | **Draft 5:** reckless 93/100 caught, 0 escaped, 7 stalemates; frozen 4/4 safe. **Draft 4:** reckless 69/100 (31 photo-finish escapes, **fails**); frozen 4/4 safe. | `reckless-draft5.json` (`928d831efdf5022e`), `reckless-draft4.json` (`5c217acf10c2f0be`) |
 
 **The three browser failures.**
-- **Draft 7 desktop route.** The known glass flake: the creature's cry reaches 97 % of the pane threshold (priority 5).
+- **Draft 7 desktop route** (glass broken early). This is not a rare flake. It failed in all three final full-suite batches (`2f04288`, `8de3229`, `05c4141`) and in 1 of 3 isolated runs at `00df01f`. A saved CPU emulation of the route puts the hunting creature's cry at 96.5 % of the pane's break threshold (`artifacts/gameplay/check-slide2/ch7-glass-emulation-*.txt`, identical with and without the contact slide; priority 5).
 - **Draft 7 checkpoint capture provocation** ("no ordinary capture within 120 s"). It passed in the two earlier full batches and in 2/2 reruns (`artifacts/opening4/checkpoint-rerun-*.log`), so it is timing-dependent.
 - **`room-capture`.** Playwright's ffmpeg is not installed (priority 7).
 
 The one skip is the documented Windows SwiftShader WebGPU canvas instance failure in `encounter.spec.ts`.
 
 **Chapters 1–3 routes** (`tools/gameplay/opening-arms.ts`; reports in `artifacts/opening4/`).
-- **Chapter 2:** every short-lane arm is blocked (10 of 10). 5 of 8 non-sneaking long-lane arms pass, as documented. The solution takes 1,424 ticks with no hunt. A static check with the gallery closed finds no route to the exit for any of the 282 creature positions in the hall or bed.
-- **Chapter 3:** the hall bypass, both clap-and-follow routes and the no-throw walk are blocked. The solution takes 548 ticks with no hunt. `mouthClapCircle` still completes (610 ticks; priority 1).
+- **Chapter 2:** every short-lane arm is blocked (10 of 10). 5 of 8 non-sneaking long-lane arms pass, as documented. The solution takes 1,424 ticks with no hunt. A static check (`tools/gameplay/opening-reach.ts`, report `artifacts/opening4/static-ch2-05c4141.json`) closes the gallery and finds no route to the exit for any of the 282 positions the creature fits in the hall or bed.
+- **Chapter 3:** the hall bypass and the plain no-throw walk are blocked. The solution takes 548 ticks with no hunt. **Three no-throw routes complete** on the shipped map (`artifacts/opening4/ch3-arms-audit-1.json`): clap at the spawn and follow (473 ticks), clap in the tunnel mouth and follow (505), and clap in the mouth and circle through the hall (610). In the first two the creature, hearing the clap from behind as in front, climbs into the hall's east part. The static check (`static-ch3-05c4141.json`) finds 7 corridor positions, all west of x 74, from which the player can go round it.
+
+**After the batch.** An independent audit of these docs against the evidence led to one more commit. It changes no game source: docs, `tools/gameplay/opening-arms.ts` (a corrected clap-and-follow wait and a `walkCrossing` arm), a new static-check tool `tools/gameplay/opening-reach.ts`, and `tests/unit/decoy.test.ts`. The corrected arms showed that the clap-and-follow routes are open on the shipped map, so the decoy test no longer asserts them. The decoy and campaign unit tests were re-run and pass (6/6). The batch above was not re-run.
 
 **Earlier batches, kept for comparison:** `final/merged/` (`2f04288`, the merge before the loophole fixes) and `final/merged2/` (`8de3229`).
 
 ## Remaining priorities
 
-1. **Chapter 3: the stone is not strictly required.** One no-throw route is still open (`mouthClapCircle`, 610 ticks). Clap in the tunnel mouth, wait until the creature comes west under the hall's opening, then go round it through the hall. Three layouts that closed it each opened a simpler route: whenever the creature searches into the hall on its own, the corridor opens. The fix belongs to the creature's search behaviour or the chapter concept, not more geometry ([DECOYS.md](DECOYS.md), October 16).
+1. **Chapter 3: the stone is not needed.** On the shipped map, a single clap at the spawn draws the creature off its post. Facing east, it hears the clap from behind as in front, and its nearest point to that belief is the hall's east part, so it climbs into the hall and the corridor opens (473 ticks; a clap in the tunnel mouth works the same way, and a clap-and-circle through the hall also completes). Before the narrowing, the same clap sent it along the corridor past the exit instead. Every layout variant measured left some sound-based route open: whenever the creature goes into the hall on its own, the corridor opens. Making the stone necessary needs a decision about the creature's hearing or search, or a different chapter concept ([DECOYS.md](DECOYS.md), October 16).
 2. **Draft 4 danger (fails).** The 100-seed corpus at `00df01f` catches 69 and lets 31 escape. Every escape is a photo finish, because the exit sits 0.89 m from the creature. Frozen fairness holds (4/4). Six guarded-corridor layouts were probed (`d1`–`d6`, [CHAPTER4.md](CHAPTER4.md)); none is adopted.
    - **d5 nearly worked.** The ordinary route completed and the bot was caught 10/10. But a player running straight through its lower passage escapes, because in that room every passage sound is heard from the west, so a runner's noise draws the guard out.
    - **Next lever:** the creature's facing.
-3. **Draft 5 danger is narrow.** It catches 93/100 with no escapes. The seven misses are stalemates: a clapping runner pressed against the guard in the ringing stone corridor is never heard as new onsets. Lining that corridor with moss (`chapel2`) catches them all, but then a plain walk also completes, so the lure lesson weakens ([CHAPTER5.md](CHAPTER5.md)).
+3. **Draft 5 danger is narrow.** It catches 93/100 with no escapes. The seven misses are stalemates: a clapping runner pressed against the guard in the ringing stone corridor rarely registers as a new onset. Lining that corridor with moss (`chapel2`) caught the four stalemate seeds it was probed on (3, 4, 9 and 19; 65, 66 and 75 were not run). But in `chapel2` a plain walk also completes, so the lure lesson weakens ([CHAPTER5.md](CHAPTER5.md)).
 4. **Chapter 2's long lane.** Sneaking is not strictly needed: 5 of 8 non-sneaking arms pass. They move during the creature's search or just after it lies down, while its own steps and calls mask its hearing, and a run from the spawn now passes in 334 ticks. This is the "move while it moves" tactic. Keep it as a lesson, or change the creature's own-sound masking (owner decision).
-5. **Draft 7.** In the authored solution the creature sleeps through the bell and glass phase, so the puzzle has no pressure. The desktop browser route fails about 1 run in 3: the hunting creature's cry reaches 97 % of the gallery pane's break threshold, so frame timing decides whether the creature breaks the glass itself ([CHAPTER7.md](CHAPTER7.md)). The touch route's old stall is fixed by the contact slide (3/3). Glass breaking and doors latching are silent and should become physical world-class sounds.
+5. **Draft 7.** In the authored solution the creature sleeps through the bell and glass phase, so the puzzle has no pressure. The desktop browser route failed in all three final full-suite batches and in 1 of 3 isolated runs: the hunting creature's cry reaches 96.5 % of the gallery pane's break threshold (saved emulation), so timing decides whether the creature breaks the glass itself ([CHAPTER7.md](CHAPTER7.md)). The touch route's old stall is fixed by the contact slide (3/3). Glass breaking and doors latching are silent and should become physical world-class sounds.
 6. **Real phones.** The Sauce Labs runner needs PowerShell 7 and the encrypted Sauce credential. Neither exists in this session's Windows profile; a search for the other agent's credential store was blocked as credential exploration, and I did not work around it. With the credential's owner, run `npm run room:build` and then `pwsh -NoProfile -File tools/sauce/run-phone.ps1 --workload=room --device=Samsung_Galaxy_S23_FE_free --out=artifacts/room/android-stick.json`, and the same with `iPhone_15_free`. The harness includes a native stick drag.
 7. **Environment.** `tests/browser/room-capture.spec.ts` needs Playwright's ffmpeg (`npx playwright install ffmpeg`). That downloads an executable, so it was left for the owner. Without it the spec fails before any game code runs.
 8. **Items.** Stone impact loudness should follow the landing floor. Add re-striking a placed bell, wearing the cloak later instead of on pickup, and needle feedback that persists after humming.
@@ -144,7 +146,7 @@ The one skip is the documented Windows SwiftShader WebGPU canvas instance failur
 
 ## Decisions that need the owner
 
-- **Chapter 3 lesson.** Should the stone be strictly necessary? If so, the creature's search needs a rule or the chapter a new concept (priority 1). Otherwise, accept the clap-and-circle as a second solution.
+- **Chapter 3 lesson.** Should the stone be necessary? Today a clap does the same job (priority 1). Either give the creature's hearing or search a rule that keeps it at its post for sounds from the player's side, choose a new concept, or accept "any sound draws it off" as the lesson, with the stone as the precise version.
 - **Chapter 2 sneaking.** Is "move while it moves" a lesson, or should the creature's own-sound masking be reduced (priority 4)?
 - **Chapter 5 trade-off.** Choose robust danger (moss-lined corridor) or a lure the player must use (stone corridor, 93/100). Separately, decide whether the chapter should teach "openings carry your voice" or needs a measured reflector to make echoes decisive.
 - **Draft 4 lesson.** Robust guarding so far required losing the deep-hum lesson (d5). Pick the lesson before the next layout pass.
@@ -162,6 +164,6 @@ The one skip is the documented Windows SwiftShader WebGPU canvas instance failur
 
 ## Worktrees and branches
 
-- **Branch.** `codex/gameplay-dynamics` is pushed to `origin`. Nothing was merged into `main`.
+- **Branch and main.** `codex/gameplay-dynamics` is pushed to `origin`. **Main already contains it up to `b48cdc1`**: merge `c917a77` ("Merge current gameplay dynamics improvements") folded it in together with UI/UX `1be99dd`, in main `cdc8945`. Main's `docs/AGENT_INTEGRATION.md` and its own PROGRESS entry record that. The commits from `00df01f` onward still need a follow-up integration. Expect overlap in `tests/browser/phone-camera.spec.ts` (main rewrote the `#start` line next to this branch's layout-box wait) and in `docs/PROGRESS.md`. Nothing was merged into main by this session.
 - **Helper branches** (`codex/gameplay-runtime`, `codex/gameplay-opening`) are merged into this branch.
 - **Helper worktrees.** `D:\sw-runtime`, `D:\sw-opening` and the run worktree `D:\sw-runs` hold no unmerged work, and their git-ignored evidence was copied here under `artifacts/`. They are listed in the closing summary for removal.

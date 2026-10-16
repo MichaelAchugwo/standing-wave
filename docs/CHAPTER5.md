@@ -17,7 +17,7 @@ The previous draft was a sealed 14.7 × 12.2 m stone box. Stone is rigid and los
 Cell coordinates, 0.078125 m per cell. The 256 × 224 field, 32-cell halo, stone perimeter and creature seed are unchanged. Layout code: `tools/gameplay/chapel-fixture.ts` and `chapel-plans.ts` (plan `chapel`).
 
 - **Narthex (safe introduction).** The player starts on a moss floor at (108, 166), behind a stone screen at y 150–155. The screen has two gaps, at x 58–66 and x 104–112. Each gap is 0.70 m wide: wide enough for the player (0.36 m) but not the creature (0.84 m). A unit test proves the creature cannot reach the narthex.
-- **Nave.** A stone hall, y 89–149, with a moss floor along the west aisle (x 34–66) and moss banks along its north face. The banks shorten the ringing, but in the stone chapel the second of two claps one second apart is still masked (alert 1). Only the all-moss control registers it (alert 2; see below).
+- **Nave.** A stone hall, y 89–149, with a moss floor along the west aisle (x 34–66) and moss banks along its north face. The banks shorten the ringing, but in the stone chapel the second of two claps one second apart is still masked (alert 1). Only the moss-perimeter control registers it (alert 2; see below).
 - **Choir corridor.** The creature sleeps inside a 1.09 m corridor (x 64–77, y 34–85); two bodies need 1.20 m. The exit is at its far end (70, 44). While it is home, no route reaches the exit (unit test).
 - **The lesson.** A sound made at the east gap leaks into the nave. The creature's belief lands in the nave toward that gap, so it leaves its corridor to look. The player slips through the west gap, up the quiet moss aisle and into the empty corridor.
 
@@ -29,7 +29,7 @@ The carried stone from chapter 3 is available as an alternative lure. The script
 
 ### Measured contrasts
 
-Each probe arm is a full CPU world: production player, moving creature, all fields and all three classes (`tools/gameplay/chapel-probe.ts`). The geometry is identical across arms (plan `c4`, equal to `chapel` apart from the carried stone). **Measured at `1d2ef2a`, before the creature's return home was bounded (`cd56446`) and before the review fixes.** The reckless and solution arms are rechecked by the corpus and the replays. The no-clap, sneak, moss and stone arms have not been re-measured under the current creature and are design evidence only at that revision.
+Each probe arm is a full CPU world: production player, moving creature, all fields and all three classes (`tools/gameplay/chapel-probe.ts`). The geometry is identical across arms (plan `c4`, identical to `chapel`, which is c4 renamed on export). **Measured at `1d2ef2a`, before the creature's return home was bounded (`cd56446`) and before the review fixes.** The reckless and solution arms are rechecked by the corpus and the replays. The no-clap, sneak, moss and stone arms have not been re-measured under the current creature and are design evidence only at that revision.
 
 | Arm | Outcome | Notes |
 | --- | --- | --- |
@@ -51,6 +51,8 @@ Earlier candidates and their failures are retained under `artifacts/gameplay/cha
 At `00df01f`, the reckless corpus showed a weakness of the stone corridor. Seeds 3, 4, 9 and 19 time out unhunted: the runner is pressed against the guard and claps every second, but in the rigid, lossless corridor the claps ring together and rarely register as new sounds. The guard therefore never reaches its third onset.
 
 Lining the corridor's walls with two cells of moss (`chapel2` in `chapel-plans.ts`, same width and route) fixes that. The arms below are from `chapel2-1.json` and `chapel2-2.json`:
+
+The stone-chapel walk, sneak and throw cells (and its 0.48 m claps gap) are the `c4` probes from the `1d2ef2a` era, before the bounded return, review fixes and contact slide. The `chapel2` cells were measured at `a0d76b2`, a dirty tree with the current creature. The stone chapel's walk, sneak and throw arms have not been re-run with the current creature, so treat that column's arm outcomes as unconfirmed.
 
 | Arm | Stone chapel | `chapel2` |
 | --- | --- | --- |

@@ -9,7 +9,7 @@
 | `00df01f` (contact slide) | 2/3 pass | **3/3 pass** |
 
 - **Touch stall.** The creature hunting the player down the west corridor used to end pinned against them. The slide ends that pin ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
-- **Remaining desktop failure.** The gallery pane breaks before the scripted bell and hum, at steps 7,582–8,270. A CPU emulation of the desktop legs shows the cause: the creature hunts from about tick 510, and its cry drives the pane's running energy to 4.46e-6 against a break threshold of 4.62e-6 (0.00215 RMS held for 84 steps). That is 97 % of the threshold with or without the slide, so frame timing decides whether the creature breaks the glass itself.
+- **Remaining desktop failure.** The gallery pane breaks before the scripted bell and hum, at steps 7,582–8,270. A CPU emulation of the desktop legs shows the cause: the creature hunts from about tick 510, and its cry drives the pane's running energy to 4.46e-6 against a break threshold of 4.62e-6 (0.00215 RMS held for 84 steps). That is 96.5 % of the threshold, identically with and without the slide (`artifacts/gameplay/check-slide2/ch7-glass-emulation-{b48cdc1,slide}.txt`, script `ch7-glass-emulation.mts`), so frame timing decides whether the creature breaks the glass itself. In full-suite browser batches it broke the glass early every time (`2f04288`, `8de3229`, `05c4141`).
 - **Owner decision.** Should a hunting creature be able to break the gallery glass? This is physically consistent, but it is not the authored route. If not, the pane or the corridor needs a margin; the spec's assumption is not the thing to change.
 
 

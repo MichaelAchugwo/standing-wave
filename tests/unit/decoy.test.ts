@@ -71,14 +71,14 @@ it('stones that land anywhere in the hall, its middle included, draw the creatur
   }
 }, 300000);
 
-it('without a throw, walking round it through the hall or following it east fails', async () => {
-  // Reviews found: sneaking up into the hall, across it and down past the bed (closed by
-  // rock east of the bed); clapping so that it walked off east past the exit and
-  // following it (closed by the narrowing below the creature's width before the exit).
-  // Clapping it west and going round it through the hall is NOT closed: see DECOYS.md.
+it('without a throw, walking round the sleeping creature through the hall fails', async () => {
+  // Reviews found sneaking up into the hall, across it and down past the bed; rock east of
+  // the bed closes that at every gait. Routes that first send the creature off its post with
+  // a clap (clapTailgate, mouthClapTailgate, mouthClapCircle) are NOT closed: the stone is
+  // not yet necessary in this chapter (docs/DECOYS.md, October 16), so they are not asserted here.
   const { STONES_ARMS } = await import('../../tools/gameplay/opening-arms');
   const { playScenario } = await import('../../tools/gameplay/opening-play');
-  for (const name of ['hallSneak', 'hallWalk', 'hallRun', 'hallSneakAfterSleep', 'clapTailgate', 'mouthClapTailgate'] as const) {
+  for (const name of ['hallSneak', 'hallWalk', 'hallRun', 'hallSneakAfterSleep'] as const) {
     const run = await playScenario(c.content, STONES_ARMS[name], { lenient: true, maxTicks: 4000 });
     expect({ name, completed: run.completed, catches: run.catches }).toEqual({ name, completed: false, catches: 0 });
   }

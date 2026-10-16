@@ -94,18 +94,22 @@ const hallBypass = (gait: Gait, waitForSleep = false): Step[] => [
   { kind: 'hold', name: 'east to the exit', dir: [1, 0], until: { axis: 'x', past: 106 } },
   { kind: 'interact', name: 'use the exit' },
 ];
-const waitEast: Step = { kind: 'wait', name: 'until it walks off east', until: (world) => cell(world.monster!.state.pose.x) > 80, limit: 900 };
+// Its bed is at x 84: wait until it has really walked off east of it (x > 88), as it does
+// after a clap it hears from behind, before following.
+const waitEast: Step = { kind: 'wait', name: 'until it walks off east', until: (world) => cell(world.monster!.state.pose.x) > 88, limit: 1500 };
 const followEast: Step[] = [
   { kind: 'hold', name: 'follow it east', dir: [1, 0], gait: 'walk', until: { axis: 'x', past: 104 } },
   { kind: 'interact', name: 'use the exit' },
 ];
 const crossing = STONES_ROUTE.findIndex((step) => step.name === 'cross the corridor past its bed');
 const gaitAt = (gait: Gait) => STONES_ROUTE.map((step, i) => i === crossing ? { ...step, gait } : step);
-/** Chapter 3: the recorded solution (a walked crossing), the same inputs with the
- * crossing sneaked or run, and the same route with the throw left out. */
+/** Chapter 3: the recorded solution (it sneaks the crossing since the rock went in east of
+ * the bed), the same inputs with the crossing walked or run, and the same route with the
+ * throw left out. */
 export const STONES_ARMS = {
   solution: [...STONES_ROUTE],
   sneakCrossing: gaitAt('sneak'),
+  walkCrossing: gaitAt('walk'),
   runCrossing: gaitAt('run'),
   // Without a throw it never goes up into the hall, so the wait is a fixed four seconds instead.
   noThrow: STONES_ROUTE.filter((step) => step.kind !== 'throw').map((step) => step.kind === 'wait' ? { kind: 'wait', name: 'wait four seconds', ticks: 240 } as Step : step),

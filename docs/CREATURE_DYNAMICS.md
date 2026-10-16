@@ -22,7 +22,7 @@ A read of the v2 brain and its archived traces found that encounters were shallo
 | Hunt | Unchanged trigger (three separated eligible onsets) and attack tell (294 steps). Moves in 1,008-step legs at 2.6 m/s with the same 462-step listening pause, so it can re-acquire and redirect mid-chase. |
 | Search | Walks to up to three probes: the belief (if more than 0.5 m away), the mirror point (if unresolved), and seeded points 0.8–1.6 m around the belief. At each it holds still for 588 steps and turns once to listen. Ends after the probes or 4,620 steps, then returns home as before. |
 | Alert | Still +1 per separated eligible onset and still reset when search ends. Additionally decays by one after 5,040 steps without an onset. |
-| Return | Walks home as before, but a return that has not reached home after 6,720 steps (8 s), for example blocked by a player in a doorway, ends by elapsed time alone: the creature settles asleep where it is (added after `33f5702`; no touch sense). |
+| Return | Walks home as before. It ends at home (within 0.25 m) or at a deadline set when it turns back: max(6,720 steps, twice the straight walking time home + 3,360 steps). That bounds a return blocked, for example, by a player in a doorway, by elapsed time alone; the creature then settles asleep where it is (no touch sense). The fixed 6,720-step bound came after `33f5702` (`cd56446`); the distance-scaled deadline came at `fad795b`. Restored version 1/2 saves get modeStep + 6,720. |
 
 **Body contact (world side).** When the creature is touching the player and its step pushes into them, it now slides around the player instead.
 - **The fix.** The body travels around the player's centre at the same distance, by the step's tangential length.
@@ -65,7 +65,7 @@ Reports (ignored): `artifacts/gameplay/v3/solutions.json` (SHA-256 `fca4295f…`
 
 ## Limitations
 
-- Seeds still change little in the short chapter 2/3 encounters (identical capture ticks); variety shows in longer encounters (search probes, renewed turn direction).
+- At `33f5702`, seeds changed little in the short chapter 2/3 encounters (identical capture ticks). On the redesigned maps at `05c4141`, chapter 2 reckless captures spread over ticks 203–264 and chapter 3's are still identical (144). Variety shows in longer encounters (search probes, renewed turn direction).
 - The creature can still press against a player who blocks its route; time limits end investigation and search, but there is no touch sense by design.
 - The GPU parity checks for drafts 4, 5 and 7 and the chapter 3 encounter now compare the v3 decision state (`tools/acoustic-lab/brain-decisions.ts`); their browser runs are recorded where they were rerun.
 - Earlier v2 measurements (`MONSTER_LISTENING.md`, `CHAPTER5.md` large-hall comparisons, direction/echo corpora that drive the brain) describe the v2 policy at their recorded revisions; their tools now run v3.
