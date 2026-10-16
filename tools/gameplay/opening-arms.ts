@@ -63,14 +63,16 @@ export const BARS_ARMS = {
   longClapWaitRun: [clap, ...out('sneak'), ...longLane('walk', 'run', true)],
 } satisfies Record<string, readonly Step[]>;
 
-const crossing = STONES_ROUTE.findIndex((step) => step.name === 'sneak across the grate');
-/** Chapter 3: the recorded solution, and the same inputs with the grate crossed at another gait. */
+const crossing = STONES_ROUTE.findIndex((step) => step.name === 'cross the corridor past its bed');
+const gaitAt = (gait: Gait) => STONES_ROUTE.map((step, i) => i === crossing ? { ...step, gait } : step);
+/** Chapter 3: the recorded solution (a walked crossing), the same inputs with the
+ * crossing sneaked or run, and the same route with the throw left out. */
 export const STONES_ARMS = {
   solution: [...STONES_ROUTE],
-  walkGrate: STONES_ROUTE.map((step, i) => i === crossing ? { ...step, gait: 'walk' as Gait } : step),
-  runGrate: STONES_ROUTE.map((step, i) => i === crossing ? { ...step, gait: 'run' as Gait } : step),
-  /** No throw: the same route with the throw left out. */
-  noThrow: STONES_ROUTE.filter((step) => step.kind !== 'throw'),
+  sneakCrossing: gaitAt('sneak'),
+  runCrossing: gaitAt('run'),
+  // Without a throw it never goes up into the hall, so the wait is a fixed four seconds instead.
+  noThrow: STONES_ROUTE.filter((step) => step.kind !== 'throw').map((step) => step.kind === 'wait' ? { kind: 'wait', name: 'wait four seconds', ticks: 240 } as Step : step),
 } satisfies Record<string, readonly Step[]>;
 
 /** One arm's outcome on the complete CPU world. `heldTicks` counts ticks the
@@ -84,11 +86,39 @@ export async function playArm(chapter: 2 | 3, name: string, steps: readonly Step
     maxAlert: Math.max(...r.map((x) => x.alert ?? 0)), playerHeardTicks: heard, finalCreature: run.monster ? { x: +cell(run.monster.state.pose.x).toFixed(1), y: +cell(run.monster.state.pose.y).toFixed(1), mode: run.monster.state.mode } : null };
 }
 
+/** Chapter 3 decoy: from a spot in the low tunnel's mouth (cells), throw the
+ * carried stone at `aim` and then stand still for 15 s. Reports where the stone
+ * landed and how long the creature stayed in the hall, off the corridor (its
+ * centre north of row 45). */
+export async function throwAndWatch(aim: readonly [number, number], from: readonly [number, number] = [62, 55]) {
+  const steps: Step[] = [
+    ...(from[1] === 55 ? [] : [{ kind: 'hold', name: 'to the throwing row', dir: [0, Math.sign(from[1] - 55)], gait: 'sneak', until: { axis: 'y', past: from[1] } } as Step]),
+    { kind: 'hold', name: 'into the tunnel mouth', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: from[0] } },
+    { kind: 'throw', name: 'throw', aim },
+    { kind: 'wait', name: 'watch', ticks: 900 },
+  ];
+  const run = await playScenario(openingChapter(3), steps, { lenient: true, maxTicks: 3000 });
+  const thrown = run.legs.find((leg) => leg.name === 'throw')!.tick, after = run.records.filter((r) => r.tick > thrown), stone = run.player.stone;
+  let longest = 0, current = 0; for (const r of after) { current = r.creature!.y < 45 ? current + 1 : 0; longest = Math.max(longest, current); }
+  const first = after.find((r) => r.creature!.y < 45);
+  return { aim, from, landed: stone ? { x: +cell(stone.x).toFixed(1), y: +cell(stone.y).toFixed(1) } : null, impacts: run.player.impacts,
+    heardBeforeThrow: run.records.filter((r) => r.tick < thrown && r.playerEarRms > r.heardThreshold).length,
+    firstInHall: first ? first.tick - thrown : null, longestInHall: longest, huntEntries: run.huntEntries, catches: run.catches };
+}
+
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('tools/gameplay/opening-arms.ts')) {
   const option = (name: string) => process.argv.slice(2).find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
   const chapter = Number(option('chapter')), out = option('out'), only = option('arms')?.split(',');
-  if (![2, 3].includes(chapter) || !out) throw Error('Usage: opening-arms.ts --chapter=2|3 --out=unused.json [--arms=a,b]');
-  const arms: Record<string, readonly Step[]> = chapter === 2 ? BARS_ARMS : STONES_ARMS, results = [];
-  for (const [name, steps] of Object.entries(arms)) if (!only || only.includes(name)) { const result = await playArm(chapter as 2 | 3, name, steps); results.push(result); console.log(JSON.stringify(result)); }
-  await writeFile(out, JSON.stringify({ chapter, results }, null, 2) + '\n', { flag: 'wx' });
+  if (![2, 3].includes(chapter) || !out || (process.argv.includes('--lure') && chapter !== 3)) throw Error('Usage: opening-arms.ts --chapter=2|3 --out=unused.json [--arms=a,b] | --chapter=3 --lure --out=unused.json');
+  if (process.argv.includes('--lure')) {
+    // A grid of landings across the hall's open interior, from three spots in the tunnel mouth.
+    const grid: [number, number][] = []; for (const y of [30, 35, 40, 46]) for (const x of [72, 78, 84, 90, 96]) grid.push([x, y]);
+    const results = [];
+    for (const from of [[62, 55], [62, 52], [62, 58]] as const) for (const aim of from[1] === 55 ? grid : grid.filter((_, i) => i % 2 === 0)) { const r = await throwAndWatch(aim, from); results.push(r); console.log(JSON.stringify(r)); }
+    await writeFile(out, JSON.stringify({ chapter: 3, lure: results }, null, 2) + '\n', { flag: 'wx' });
+  } else {
+    const arms: Record<string, readonly Step[]> = chapter === 2 ? BARS_ARMS : STONES_ARMS, results = [];
+    for (const [name, steps] of Object.entries(arms)) if (!only || only.includes(name)) { const result = await playArm(chapter as 2 | 3, name, steps); results.push(result); console.log(JSON.stringify(result)); }
+    await writeFile(out, JSON.stringify({ chapter, results }, null, 2) + '\n', { flag: 'wx' });
+  }
 }

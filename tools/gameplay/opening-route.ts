@@ -30,17 +30,16 @@ export const BARS_ROUTE: readonly Step[] = [
   { kind: 'interact', name: 'use the exit' },
 ];
 
-/** Fallen stones: throw the carried stone through the diagonal opening into
- * the bay, wait in the low passage until the creature has gone up into the
- * bay, sneak across the iron grate beneath it, then walk past its empty bed. */
+/** Fallen stones: sneak into the low tunnel's mouth, throw the carried stone
+ * into the middle of the hall above the bed, wait until the creature has gone
+ * up into it, then walk along the corridor past its empty bed to the exit.
+ * The crossing is walked: with the creature searching the hall, a walking
+ * step there is not what decides it (see docs/DECOYS.md); the throw is. */
 export const STONES_ROUTE: readonly Step[] = [
-  { kind: 'wait', name: 'look', ticks: 5 },
-  { kind: 'throw', name: 'throw into the bay', aim: [68, 38] },
-  { kind: 'hold', name: 'into the low passage', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 61 } },
-  { kind: 'hold', name: 'down the passage', dir: [0, 1], until: { axis: 'y', past: 57 } },
-  { kind: 'wait', name: 'until it is up in the bay', until: (world) => cell(creature(world).pose.y) < 46, limit: 900 },
-  { kind: 'hold', name: 'sneak across the grate', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 86 } },
-  { kind: 'hold', name: 'walk past its bed to the exit', dir: [1, 0], gait: 'walk', until: { axis: 'x', past: 106 } },
+  { kind: 'hold', name: 'into the mouth of the low tunnel', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 62 } },
+  { kind: 'throw', name: 'throw into the middle of the hall', aim: [84, 38] },
+  { kind: 'wait', name: 'until it is up in the hall', until: (world) => cell(creature(world).pose.y) < 45, limit: 900 },
+  { kind: 'hold', name: 'cross the corridor past its bed', dir: [1, 0], gait: 'walk', until: { axis: 'x', past: 106 } },
   { kind: 'interact', name: 'use the exit' },
 ];
 

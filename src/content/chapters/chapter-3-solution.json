@@ -1,54 +1,12 @@
 {
   "version": 1,
   "levelId": "chapter-3",
-  "levelHash": "58cd201269686943fb67eca254b54a220e26df1e29e4bf9ee9b2e259cfdef7fd",
+  "levelHash": "6e4eee9043e7d179145c6f1452c45aa7d0593e7e4124023f14941178f08931f9",
   "seed": 1,
-  "durationTicks": 475,
+  "durationTicks": 351,
   "commands": [
     {
       "tick": 0,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 0,
-        "y": 0
-      }
-    },
-    {
-      "tick": 5,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 0,
-        "y": 0
-      }
-    },
-    {
-      "tick": 5,
-      "sequence": 1,
-      "command": {
-        "kind": "throw",
-        "phase": "hold",
-        "aim": {
-          "x": 5.3515625,
-          "y": 3.0078125
-        }
-      }
-    },
-    {
-      "tick": 5,
-      "sequence": 2,
-      "command": {
-        "kind": "throw",
-        "phase": "release",
-        "aim": {
-          "x": 5.3515625,
-          "y": 3.0078125
-        }
-      }
-    },
-    {
-      "tick": 6,
       "sequence": 0,
       "command": {
         "kind": "sneak",
@@ -56,7 +14,7 @@
       }
     },
     {
-      "tick": 6,
+      "tick": 0,
       "sequence": 1,
       "command": {
         "kind": "run",
@@ -64,7 +22,7 @@
       }
     },
     {
-      "tick": 6,
+      "tick": 0,
       "sequence": 2,
       "command": {
         "kind": "move",
@@ -73,16 +31,7 @@
       }
     },
     {
-      "tick": 50,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 0,
-        "y": 1
-      }
-    },
-    {
-      "tick": 65,
+      "tick": 51,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -91,16 +40,40 @@
       }
     },
     {
-      "tick": 242,
+      "tick": 51,
+      "sequence": 1,
+      "command": {
+        "kind": "throw",
+        "phase": "hold",
+        "aim": {
+          "x": 6.6015625,
+          "y": 3.0078125
+        }
+      }
+    },
+    {
+      "tick": 51,
+      "sequence": 2,
+      "command": {
+        "kind": "throw",
+        "phase": "release",
+        "aim": {
+          "x": 6.6015625,
+          "y": 3.0078125
+        }
+      }
+    },
+    {
+      "tick": 52,
       "sequence": 0,
       "command": {
         "kind": "move",
-        "x": 1,
+        "x": 0,
         "y": 0
       }
     },
     {
-      "tick": 422,
+      "tick": 235,
       "sequence": 0,
       "command": {
         "kind": "sneak",
@@ -108,7 +81,7 @@
       }
     },
     {
-      "tick": 422,
+      "tick": 235,
       "sequence": 1,
       "command": {
         "kind": "run",
@@ -116,7 +89,7 @@
       }
     },
     {
-      "tick": 422,
+      "tick": 235,
       "sequence": 2,
       "command": {
         "kind": "move",
@@ -125,7 +98,7 @@
       }
     },
     {
-      "tick": 474,
+      "tick": 350,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -134,7 +107,7 @@
       }
     },
     {
-      "tick": 474,
+      "tick": 350,
       "sequence": 1,
       "command": {
         "kind": "interact"

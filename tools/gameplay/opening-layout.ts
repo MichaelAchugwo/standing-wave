@@ -162,30 +162,31 @@ function behindTheBars() {
  * they meet it.
  * - Starting alcove x 10-59, y 20-62 (moss floor), spawn (55, 55), two loose
  *   stones on its floor at (50, 58) and (46, 52) besides the one carried in.
- * - A diagonal opening (x 60-63, y 33-50) is a throw line into a shallow
- *   moss-floored bay (x 64-80, y 35-48) that opens straight onto the exit
- *   corridor (x 64-117, y 49-62); a short passage (x 60-63, y 51-60, too low
- *   for the creature) leads from the alcove into that corridor.
- * - The creature sleeps across the corridor at (87, 55); the exit is (109, 55).
- * - An iron grate (metal floor) covers the corridor under the bay, x 64-82: a
- *   creature drawn into the bay listens from little more than a metre away,
- *   close enough to hear a step on the grate but not a sneaking one. */
+ * - A low thicket tunnel (x 60-63, y 51-60, too low for the creature) leads
+ *   into the exit corridor (x 64-117, y 50-61), whose first cells (x 64-67)
+ *   are thicket too: a sneaking step at the tunnel mouth stays unheard. The creature sleeps
+ *   across the corridor at (84, 55), facing east; the exit is (109, 55).
+ * - A wide hall (x 64-102, y 22-49; open interior x 69-97, y 27-49 inside a
+ *   five-cell moss lining) opens straight onto the corridor above the bed.
+ *   From the tunnel mouth every part of it is within a throw. Because the
+ *   creature faces along the corridor, a landing anywhere in the hall reaches
+ *   its ears from the side: its belief and every search probe stay in the
+ *   hall, so it stays off the corridor for its whole search. */
 function fallenStones() {
   const grid = new LayoutGrid(128, 96, 8);
   grid.paint(grid.shell, { material: MATERIAL.stone, floor: FLOOR.plain });
   const carve = (area: Rect, floor: number) => grid.paint(area, { material: MATERIAL.air, floor });
+  const moss = (area: Rect) => grid.paint(area, { material: MATERIAL.moss });
   carve(rect(10, 20, 59, 62), FLOOR.moss); // starting alcove
-  carve(rect(64, 35, 80, 62), FLOOR.plain); // shallow side bay above the corridor
-  carve(rect(64, 49, 117, 62), FLOOR.plain); // exit corridor
-  for (let y = 33; y <= 50; y++) {
-    const from = Math.max(60, 63 - Math.floor((y - 33) / 2)), to = Math.min(63, 60 + Math.floor((50 - y) / 2));
-    if (from <= to) carve(rect(from, y, to, y), FLOOR.moss);
-  }
-  carve(rect(60, 51, 63, 60), FLOOR.moss); // narrow passage into the corridor
+  carve(rect(60, 51, 63, 60), FLOOR.moss); // low tunnel into the corridor
+  carve(rect(64, 50, 117, 61), FLOOR.plain); // exit corridor
+  carve(rect(64, 22, 102, 49), FLOOR.moss); // the hall above the bed
   grid.lineCarvedEdges();
-  grid.paint(rect(64, 49, 82, 62), { floor: FLOOR.metal }); // iron grate under the bay
-  grid.paint(rect(64, 35, 80, 48), { floor: FLOOR.moss }); // the bay's soft floor
-  return chapterContent(3, grid, { spawn: { x: 55, y: 55 }, exit: { x: 109, y: 55 }, carriedStone: true, monster: { home: { x: 87, y: 55 }, heading: Math.PI, seed: 3917 },
+  moss(rect(64, 22, 102, 26)); moss(rect(64, 22, 68, 49)); moss(rect(98, 22, 102, 49)); // the hall's lining
+  moss(rect(64, 59, 117, 61)); moss(rect(103, 50, 117, 52)); moss(rect(115, 50, 117, 61)); // the corridor's
+  // The tunnel and the corridor's west end are thicket: steps there die in the moss, so the throw is made unheard.
+  grid.paint(rect(60, 51, 67, 60), { material: MATERIAL.moss, floor: FLOOR.moss });
+  return chapterContent(3, grid, { spawn: { x: 55, y: 55 }, exit: { x: 109, y: 55 }, carriedStone: true, monster: { home: { x: 84, y: 55 }, heading: 0, seed: 3917 },
     groundStones: [{ x: 50, y: 58 }, { x: 46, y: 52 }] });
 }
 

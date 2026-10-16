@@ -99,6 +99,7 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await expect(page.locator('#next-hall')).toBeVisible();
   await activate('#next-hall'); await expect(page.locator('h1')).toHaveText(strings.chapter3Title);
   await activate('#start'); await expect.poll(async () => (await state()).active).toBe(true);
+  await walkLegs(STONES.toMouth);
   // The drag uses the actual visible Throw control and its documented gesture;
   // it never sets the stone, monster belief, completion or source state.
   const throwing = (await state()).player, button = (await page.locator('#throw').boundingBox())!;
@@ -107,14 +108,11 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 3, x: origin.x + (STONES.aim.x - throwing.x) * 35, y: origin.y + (STONES.aim.y - throwing.y) * 35 }] });
   await release();
   await expect.poll(async () => (await state()).player.impacts).toBe(1);
-  // Toward the bay through the diagonal opening: it stops on the opening's lip
-  // or in the bay, never short in the alcove or down in the corridor.
+  // Into the hall above the bed: north of the corridor's top row, east of its west wall.
   const landed = (await state()).player.stone!;
-  expect(landed.x).toBeGreaterThan(4.68); expect(landed.y).toBeLessThan(3.75);
-  await walkLegs(STONES.toPassage);
-  // Wait in the low passage until it has gone up into the bay, off the corridor.
-  await expect.poll(async () => (await state()).monster!.state.pose.y, { timeout: 30000, intervals: [20] }).toBeLessThan(STONES.bay);
-  expect(throwing.y - (await state()).monster!.state.pose.y).toBeGreaterThan(0.6);
+  expect(landed.x).toBeGreaterThan(5.0); expect(landed.y).toBeLessThan(3.9);
+  // Wait in the tunnel mouth until it has gone up into the hall, off the corridor.
+  await expect.poll(async () => (await state()).monster!.state.pose.y, { timeout: 30000, intervals: [20] }).toBeLessThan(STONES.hall);
   await page.screenshot({ path: `docs/shots/chapter-3-decoy-${phone ? 'portrait' : 'desktop'}.png` });
   await walkLegs(STONES.toExit);
   const atStonesExit = (await state()).player;

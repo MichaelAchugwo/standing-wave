@@ -9,7 +9,7 @@ import { hashJson } from '../../src/core/hash';
  * in a fresh world with the creature asleep at home, and stops once it stirs;
  * the ratio is the loudest player-attributed tick at its ears over its hearing
  * threshold at that moment (above 1 is heard). Chapter 3 replays its ordinary
- * route with the grate crossing sneaked, as recorded, and walked instead.
+ * route with the corridor crossing walked, as recorded, sneaked and run.
  * Usage: opening-contrast.ts [--out=unused-report.json] */
 const lanes: { chapter: 2; name: string; start: [number, number]; dir: [number, number]; axis: 'x' | 'y'; past: number; gaits: Gait[] }[] = [
   { chapter: 2, name: 'thicket band past the short lane foot (y 64)', start: [18, 64], dir: [1, 0], axis: 'x', past: 86, gaits: ['sneak', 'walk', 'run'] },
@@ -26,12 +26,12 @@ for (const lane of lanes) for (const gait of lane.gaits) {
   results.push({ chapter: lane.chapter, lane: lane.name, gait, heard: run.records.some((r) => r.mode !== 'sleep'), ...audibility(run.records) });
   console.log(JSON.stringify(results.at(-1)));
 }
-const crossing = (gait: Gait) => STONES_ROUTE.map((step) => step.kind === 'hold' && step.name === 'sneak across the grate' ? { ...step, gait } : step) as Step[];
-for (const gait of ['sneak', 'walk'] as Gait[]) {
+const crossing = (gait: Gait) => STONES_ROUTE.map((step) => step.kind === 'hold' && step.name === 'cross the corridor past its bed' ? { ...step, gait } : step) as Step[];
+for (const gait of ['sneak', 'walk', 'run'] as Gait[]) {
   const run = await playScenario(openingChapter(3), crossing(gait), { lenient: true });
-  const start = run.legs.find((leg) => leg.name === 'sneak across the grate')!.tick, end = run.legs.find((leg) => leg.name === 'walk past its bed to the exit')?.tick ?? run.records.length;
-  const heard = run.records.filter((r) => r.tick >= start && r.tick < end && r.playerEarRms > r.heardThreshold);
-  results.push({ chapter: 3, lane: 'iron grate under the bay, creature up in the bay', gait, heard: heard.length > 0, heardTicks: heard.map((r) => r.tick),
+  const start = run.legs.find((leg) => leg.name === 'cross the corridor past its bed')!.tick;
+  const heard = run.records.filter((r) => r.tick >= start && r.playerEarRms > r.heardThreshold);
+  results.push({ chapter: 3, lane: 'corridor past the bed, creature up in the hall', gait, heard: heard.length > 0, heardTicks: heard.map((r) => r.tick),
     maxAlert: Math.max(...run.records.map((r) => r.alert ?? 0)), huntEntries: run.huntEntries, catches: run.catches, completed: run.completed });
   console.log(JSON.stringify(results.at(-1)));
 }
