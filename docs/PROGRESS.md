@@ -1,5 +1,23 @@
 # Standing Wave progress
 
+## 2026-10-16 — The room HUD follows the game's own state (branch `codex/hud-state`)
+
+The HUD (`src/ui/room-chrome.ts`) used to guess the room's state by matching English status texts that the game never shows. So completing chapter 3, a draft or a prototype room, and every failure, showed as paused; the preparing state never appeared; and the hand bell never got its badge or aiming highlight. Now `src/game/room.ts` publishes its lifecycle phase as `body[data-room-phase]` on every status change, and the carried item as `#inventory[data-item]`. `room-chrome.ts` maps these to its existing `data-room-state` and `data-kind` values and no longer reads any display text.
+
+A read-only review of the change found no regression. It did surface three older lifecycle bugs that the HUD now made visible, and all three are fixed:
+
+- A finished room lost its completion message on a blur, hidden page or rotation.
+- A Resume interrupted the same way left Resume disabled for good.
+- A failed open sent the player back to the briefing, but the message still named the hidden Resume and Restart buttons. It now names Enter room (new string `roomStoppedBriefing`).
+
+Verification on `7b4cc0e` (Windows, SwiftShader Chrome, fake audio):
+
+- **Passed:** typecheck, lint, and 303/303 unit tests, including the new mapping tests and the player-text audit.
+- **Browser:** all 30 non-parity spec files, 83 of 85 cases passed, with the known SwiftShader skip. The one failure is the known draft-7 desktop glass route (GAMEPLAY_HANDOFF.md, priority 5).
+- **New coverage:** the new UI test covers completion without a next hall, all three lifecycle fixes, a graphics failure and the hand bell. The respawn test now checks that real catches show the caught, preparing and running states.
+
+Logs are git-ignored, in the gameplay worktree under `artifacts/gameplay/final/hud-browser-{e7f6e5c,7b4cc0e}.log`. No simulation, creature or chapter content changed.
+
 ## 2026-10-16 — Second gameplay integration (`1b0cd70`)
 
 At the owner's request, `codex/gameplay-dynamics` through `ff3006c` (the 30 commits after `b48cdc1`) is merged into `main` as `1b0cd70` (parents `cdc8945` and `ff3006c`), in a separate checkout. There were two conflicts, both outside game code: `tests/browser/phone-camera.spec.ts` keeps main's readiness waits and adds the branch's layout-box wait, and this file keeps both entries. UI-owned files are unchanged from main. After this merge, no local or remote branch has commits outside `main`. [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md) records the boundary and evidence.
