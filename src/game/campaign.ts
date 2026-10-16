@@ -17,7 +17,7 @@ const authored = [chapter1, chapter2, chapter3];
 
 /** Campaign and replay share the same explicit cell maps and validated actors. */
 export function parseChapter(value: unknown) {
-  const optional = ['worldSources', 'glass', 'doors', 'doorFeedback', 'rattle', 'handBell'].filter((key) => value !== null && typeof value === 'object' && Object.hasOwn(value, key));
+  const optional = ['worldSources', 'glass', 'doors', 'doorFeedback', 'rattle', 'handBell', 'groundStones'].filter((key) => value !== null && typeof value === 'object' && Object.hasOwn(value, key));
   const data = objectAt(value, 'chapter', ['level', 'halo', 'floors', 'carriedStone', 'monster', ...optional]);
   const level = parseLevel(data.level), { width, height } = level.map;
   if (typeof level.chapter !== 'number' || level.map.cellSizeMeters !== ACOUSTICS.cellSize || width > 704 || height > 576) throw new Error('Invalid campaign grid.');
@@ -42,6 +42,17 @@ export function parseChapter(value: unknown) {
   const carriedStone = booleanAt(data.carriedStone, 'chapter.carriedStone');
   const handBell = optional.includes('handBell') ? booleanAt(data.handBell, 'chapter.handBell') : false;
   if (handBell && carriedStone) throw Error('A chapter cannot start with two carried throw items.');
+  // Loose stones lie on open floor where the player can stand; the ordinary
+  // interact picks one up when empty-handed. They are authored content.
+  const stoneCells = new Set<number>();
+  const groundStones = optional.includes('groundStones') ? arrayAt(data.groundStones, 'chapter.groundStones').map((entry, index) => {
+    const point = objectAt(entry, `chapter.groundStones[${index}]`, ['x', 'y']);
+    const x = integerAt(point.x, 'groundStone.x', halo, width - halo - 1), y = integerAt(point.y, 'groundStone.y', halo, height - halo - 1), at = center({ x, y });
+    if (stoneCells.has(y * width + x) || !map.walkable[y * width + x] || materials[y * width + x] === 1 || !circleFits(map, at.x, at.y, PLAYER.radius)) throw Error('Ground stones need distinct open floor cells with player clearance.');
+    stoneCells.add(y * width + x);
+    return at;
+  }) : [];
+  if (optional.includes('groundStones') && (!groundStones.length || groundStones.length > 4 || handBell)) throw Error('A chapter may place one to four ground stones, and none beside a hand bell.');
   const glass = new GlassMechanisms(optional.includes('glass') ? data.glass : [], map, halo).snapshot().definitions;
   const doors = new SoundDoors(optional.includes('doors') ? data.doors : [], map, halo).snapshot().definitions;
   if (3 + (monster ? 2 : 0) + glass.length + doors.length > 16) throw Error('Chapter exceeds the sensor budget.');
@@ -68,7 +79,12 @@ export function parseChapter(value: unknown) {
     { x: (p.x + 0.12) / ACOUSTICS.cellSize, y: p.y / ACOUSTICS.cellSize }, roomData.rattle,
   ];
   const ambient = new AmbientSources(optional.includes('worldSources') ? data.worldSources : [], { width, height, halo, materials });
-  return { content: value, level, roomData, width, height, halo, materials, floors, map, monster, carriedStone, handBell, glass, doors, doorFeedback, sensors, ambient };
+  return { content: value, level, roomData, width, height, halo, materials, floors, map, monster, carriedStone, handBell, groundStones, glass, doors, doorFeedback, sensors, ambient };
+}
+
+/** The player's item room for a parsed chapter, shared by the page and every CPU runner. */
+export function chapterPlayerRoom(chapter: ReturnType<typeof parseChapter>) {
+  return { carriedStone: chapter.carriedStone, exit: chapter.roomData.exit, ...(chapter.handBell ? { handBell: true } : {}), ...(chapter.groundStones.length ? { groundStones: chapter.groundStones } : {}) };
 }
 
 export function loadChapter(number: number) {

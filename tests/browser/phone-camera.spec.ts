@@ -45,6 +45,8 @@ test.describe('coarse pointer with a mouse or trackpad', () => {
     // Opening hides the briefing and moves the stage; camera setup alone is not readiness.
     await expect.poll(async () => (await now()).active).toBe(true);
     await expect.poll(async () => (await now()).camera.active).toBe(true);
+    // Under host load the field can lack a layout box for a moment after start; wait for it.
+    await expect.poll(async () => await page.locator('#field').boundingBox()).not.toBeNull();
     const p = (await now()).player, box = (await page.locator('#field').boundingBox())!;
     // Aim 1.5 m to the player's left, in the open narthex (its east side is wall), through the zoomed field box.
     const target = { x: p.x - 1.5, y: p.y };

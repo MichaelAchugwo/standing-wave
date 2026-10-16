@@ -1,5 +1,38 @@
 # Standing Wave progress
 
+## 2026-10-16 — Gameplay dynamics branch: creature v3, phone movement, chapters 1–3, drafts
+
+Branch `codex/gameplay-dynamics` (base `831db9a`, pushed; main already holds it up to `b48cdc1` through merge `c917a77`, and the later commits await integration) deepens existing content only. **No new chapter was added, and the campaign is not complete.** The full account is in [GAMEPLAY_HANDOFF.md](GAMEPLAY_HANDOFF.md).
+
+- **Creature behaviour v3.** One belief per heard sound episode, listening pauses between strides, active search on foot and slow alert decay ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
+  - A bounded, distance-scaled return home.
+  - A 1 mm capture contact tolerance.
+  - A world-side contact slide, so a player can no longer pin the creature.
+  - Hearing, thresholds and the information boundary are unchanged, and the A5 honesty audit passes.
+- **Phone movement.** A floating analog stick with gait tiers, press-acting Clap and Interact, doorway assist and a zoomed follow camera on narrow touch screens ([TOUCH_MOVEMENT.md](TOUCH_MOVEMENT.md)). This is Chrome emulation only; no real phone has run it.
+- **Chapters 1–3, redesigned** (merged from the opening branch).
+  - Arrival hides its exit until sound reaches it.
+  - Behind the bars has a closed short lane and a mostly-sneaked long lane.
+  - Fallen stones has a stone decoy and loose stones that can be picked up.
+  - Two adversarial loophole passes closed the routes they found in chapter 2. Chapter 3's stone is still not needed: a single clap draws the creature off its post. That is recorded as open (owner decision).
+- **Drafts.** A guarded echo chapel for chapter 5 (reckless 93/100 caught, no escapes) and checkpoints for drafts 4 and 7.
+  - Draft 4 still fails its danger criterion (69/100); six redesign candidates were probed and retained as failures.
+  - Draft 7's desktop browser route failed in every final full-suite batch: the creature's cry reaches 96.5 % of the glass's break threshold.
+- **Tooling.**
+  - The chapter probe has a `run` arm and refuses arms or routes it cannot honour.
+  - Runners record the commit and a shared source fingerprint, and re-check them during runs.
+  - A silent bot-process crash is retried once and recorded.
+
+Final verification at `05c4141`, run from a clean worktree:
+
+- **Passed:** typecheck, lint, 300/300 units, G1/G4 and the A5 honesty audit.
+- **Draft replays:** unchanged.
+- **Chapter 2–3 corpora:** 100/100 caught in each chapter; frozen 8/8 safe.
+- **GPU parity:** 16/16.
+- **Browser:** 77 of 81 cases passed, with 1 known SwiftShader skip and 3 failures. Two are draft-7 routes: the glass broken by the creature's cry (fails in every full batch), and a capture provocation that passes on rerun; one was a missing ffmpeg binary. The owner allowed the download afterwards, and that spec now passes (1/1 at `4ea40d4`).
+
+The handoff lists the reports and their hashes. No real-phone, human or 60 fps evidence was produced.
+
 ## 2026-10-15 — Concurrent UI/gameplay integration
 
 At the user's request, the committed UI/UX snapshot `1be99dd` and pushed gameplay snapshot `b48cdc1` are combined in a separate integration checkout. Both merges are conflict-free. Typecheck, lint, all 274 units, production build/provenance and player-text audit pass; all 14 focused browser cases have passing results across the initial run and targeted recheck. Two test assumptions were corrected (opening readiness and an authored wall landing); no runtime change was needed. [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md) records exact commit boundaries and combined evidence. Active agent worktrees and uncommitted edits remain untouched. This is integration of ongoing development, not completion of the game or its phone/performance acceptance.

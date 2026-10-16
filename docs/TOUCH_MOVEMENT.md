@@ -70,3 +70,61 @@ Evidence:
 - The inspected capture is `docs/shots/phone-camera-chapel-20261015.png` (ignored).
 
 The camera is presentation, so the UI owner may restyle or replace it. If so, keep the player on screen at a readable scale on phones.
+
+## Testing on a real phone
+
+Written October 16, 2026 for the owner's own phone test. It describes the public production deployment, https://standing-wave-eta.vercel.app, which serves `main` at `cdc8945`. The stick and camera code there is identical to this branch's. Vercel preview builds of this branch need a Vercel login. Every point below was checked against `main`'s code and the live site by two independent reviews. Points marked (unverified) are general platform knowledge.
+
+**Open the game**
+- Open `https://standing-wave-eta.vercel.app/room.html`. The title page (`/`) leads to chapter 1 through "Enter the monastery".
+- The game keeps an offline copy. If you have opened it before, the first visit may show the old version. If the footer says "An update is saved; close all game tabs and reopen to use it", do that. `/build-info.json` should show commit `cdc8945…`; `"dirty": true` is expected.
+- Use headphones. On an iPhone, turn Silent mode off (unverified).
+- Tap **Enter room** first. This starts the sound, and the status reads "Room running. Headphones recommended." Before that tap, the room and the game buttons do nothing. The pitch slider still moves.
+- The room is dark until sound lights it. You will see your pale dot and the exit arrow. Clap to light the walls.
+
+**Moving**
+- Put a thumb anywhere on the black play area. A ring about 2 cm across appears under it. Nothing on screen says this yet.
+- Push distance sets the gait:
+  - A tiny push does nothing.
+  - A light push inside the dashed inner ring sneaks. The knob turns green, and steps are about a fifth as loud as walking.
+  - Past the dashed ring you walk, and the knob is pale.
+  - Drag about a third of the ring's radius beyond the outer ring to run. The knob stops at the rim, so keep dragging; the ring and knob turn orange.
+- Each gait has one fixed speed. Once you walk or run, easing back slightly does not drop the gait.
+- Steer around the spot where the thumb landed. The finger may leave the play area.
+- Android buzzes briefly when the gait changes between sneak, walk and run. iPhones do not (unverified).
+- Use other fingers for Clap, Hum, Throw, Pick up and the held Sneak and Run buttons. Sneak always wins. A held Run only matters with a walk-sized push, because a light push is itself a sneak.
+- Chapters 1–3 and the plain room show the whole room. Drafts 4, 5 and 7 zoom in (about 1.2–1.8×) and follow you.
+- **To stop, lift the thumb.** Pause, switching apps, opening "Keyboard controls", and rotating the phone (in browsers with the screen-orientation API) pause the room. After **Resume**, touch again.
+- **If you are caught.** In chapters 2–3 and the drafts, a creature that hears you can catch you. The status shows "Caught. Starting again…", and you restart at the entrance or a checkpoint. The stick drops the touch that was down, so lift your thumb and touch again. If the status says "Caught. Resume to start again.", tap Resume.
+
+**Other phone controls**
+- **Arrows:** the older buttons. They are ignored while the stick is in use.
+- **Sneak, Run, Hum:** hold.
+- **Clap:** tap; it fires on touch-down. Tapping the play area does not clap on touch.
+- **Pick up / hide / use:** tap to leave by the exit, put on the cloak, pick up a stone or hide in moss or water.
+- **Deep / sharp:** a slider for Hum only. In short landscape screens it has no label. A deep and a sharp hum currently sound alike (known: GAMEPLAY_HANDOFF.md, priority 9).
+- **Throw:**
+  - Hold, drag on the button to aim, then release.
+  - A quick tap throws 2.5 m along your last movement. Before you have moved in this run, it throws 2 m to the right. The longest throw is 3.5 m.
+  - You carry one stone: after a throw, walk onto it and tap Pick up. Chapter 1 and draft 4 have no stone.
+  - In hand-bell rooms (`?handbell=1`, draft 7) the button reads "Place bell", and the bell is set down at most 0.9 m away.
+- **Pause/Resume and Restart:** top right.
+
+**Where to test**
+- `/room.html`: no creature. Learn the three gaits, and clap and throw while moving.
+- `/room.html?chapter=2`: a listening creature. Compare sneaking, walking and running near it. Entering a chapter room saves it as the title page's Continue point.
+- `/room.html?chapter=3`: throw the stone while moving.
+- `/room.html?draft=5` ("5 · The echo hall — draft"): camera zoom and follow.
+
+**What only a real phone can answer**
+- Can you find and hold each gait? Is the ring a comfortable size, and are the thresholds too close or too far apart?
+- Is it comfortable in portrait and in landscape, and do the play area and buttons fit without scrolling?
+- Does the player ever keep moving after lifting the thumb, rotating, switching apps or Resume?
+- Does a double tap or long press zoom the page, select text or show a magnifier?
+- Does an edge swipe trigger "back" while you move?
+- Does one tap on Clap or Pick up ever count twice?
+- Does the sound start, and does it return after Resume? Does Android buzz? Does rotation pause on your phone?
+
+**What to report:** phone model, OS and browser version; the URL and the `build-info.json` commit; portrait or landscape; headphones or speaker; what the thumb did, the knob colour and the exact status text; expected versus actual. A screen recording helps. On Android, turn on Developer options → Show taps first (enable Developer options by tapping Settings → About phone → Build number seven times).
+
+**Production differs from this branch in gameplay, not touch:** on production, chapter 1's exit arrow is always visible (this branch hides it until sound reaches it), and the contact slide and the chapter 2–3 loophole fixes are not there yet.

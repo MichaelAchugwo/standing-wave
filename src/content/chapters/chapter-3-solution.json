@@ -1,37 +1,29 @@
 {
   "version": 1,
   "levelId": "chapter-3",
-  "levelHash": "d94a460ef00df0288233781a3f6c5f6381492126907356a13e83922436332f34",
+  "levelHash": "f3f695f2b4c0a80c06ef4d2799d349cfee7271dafee10a4924ec08cd133cf555",
   "seed": 1,
-  "durationTicks": 337,
+  "durationTicks": 548,
   "commands": [
     {
-      "tick": 5,
+      "tick": 0,
       "sequence": 0,
       "command": {
-        "kind": "throw",
-        "phase": "hold",
-        "aim": {
-          "x": 5.5,
-          "y": 2
-        }
+        "kind": "sneak",
+        "held": true
       }
     },
     {
-      "tick": 5,
+      "tick": 0,
       "sequence": 1,
       "command": {
-        "kind": "throw",
-        "phase": "release",
-        "aim": {
-          "x": 5.5,
-          "y": 2
-        }
+        "kind": "run",
+        "held": false
       }
     },
     {
-      "tick": 203,
-      "sequence": 0,
+      "tick": 0,
+      "sequence": 2,
       "command": {
         "kind": "move",
         "x": 1,
@@ -39,15 +31,7 @@
       }
     },
     {
-      "tick": 203,
-      "sequence": 1,
-      "command": {
-        "kind": "sneak",
-        "held": false
-      }
-    },
-    {
-      "tick": 336,
+      "tick": 51,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -56,7 +40,58 @@
       }
     },
     {
-      "tick": 336,
+      "tick": 51,
+      "sequence": 1,
+      "command": {
+        "kind": "throw",
+        "phase": "hold",
+        "aim": {
+          "x": 6.6015625,
+          "y": 3.0078125
+        }
+      }
+    },
+    {
+      "tick": 51,
+      "sequence": 2,
+      "command": {
+        "kind": "throw",
+        "phase": "release",
+        "aim": {
+          "x": 6.6015625,
+          "y": 3.0078125
+        }
+      }
+    },
+    {
+      "tick": 52,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 230,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 547,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 547,
       "sequence": 1,
       "command": {
         "kind": "interact"

@@ -6,7 +6,7 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 
 **Measured.**
 - First prefix: 1 of 3 reckless trials caught, frozen 6 of 6 uncaught (`artifacts/gameplay/draft4-prefix-3.json`).
-- Two escapes were heard runners pinned against an attacking creature 20–80 µm short of exact contact. The capture contact tolerance is now 1 mm ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
+- Two escapes were heard runners pinned against an attacking creature. The gap closed asymptotically but stayed outside the old 1e-9 m contact test: about 0.004–30 µm in the sampled traces. The capture contact tolerance is now 1 mm ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
 - After that fix, 7 of 10 reckless trials are caught (`draft4-contact-prefix-10.json`). The remaining escapes are photo finishes at about tick 220: the exit sits 0.89 m from the sleeping creature, so a runner can reach it as the attack tell ends. So draft 4 has not shown it meets the 90/100 danger criterion; three escapes in ten make that doubtful.
 
 **First redesign candidate (`d1`, failed, retained).** `tools/gameplay/draft4-plans.ts`, probed with `chapel-probe.ts --family=draft4` (`artifacts/gameplay/draft4/d1-1.json`). It moves the exit behind the creature in a 1.09 m corridor and adds a 0.23 m sound-only duct from the filter passage to the room's far corner.
@@ -14,9 +14,9 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 - The hum, clap and quiet routes all stay blocked:
   - Sneaking footsteps carry along the narrow passages and wake the creature from about 9 m.
   - The 6 Hz hum through the duct is not heard at all.
-  - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return in behaviour v3: at least 8 s, scaled to twice the walk home.
+  - The returning creature pressed against the player in the doorway indefinitely. That deadlock led to the bounded return in behaviour v3: at least 8 s, or twice the straight walking time home plus 4 s if longer.
 
-**Second probe series (`d2`–`d5`, October 15, current creature).** All are in `tools/gameplay/draft4-plans.ts` and keep d1's guarded exit: the creature sleeps in a 1.09 m corridor, and while it is home no player route reaches the exit (checked statically for each plan). Reports: `artifacts/gameplay/draft4/d{2,3,4,5}-*.json`.
+**Second probe series (`d2`–`d5`, October 15; creature as of `588fec9`, before the arrival-latch fix `b48cdc1` and the contact slide `00df01f`; outcomes that depend on pinning were not re-measured).** All are in `tools/gameplay/draft4-plans.ts` and keep d1's guarded exit: the creature sleeps in a 1.09 m corridor, and while it is home no player route reaches the exit (checked statically for each plan). Reports: `artifacts/gameplay/draft4/d{2,3,4,5}-*.json`.
 
 | Plan | Change | Result |
 | --- | --- | --- |
@@ -32,7 +32,10 @@ Draft 4 had no reckless or frozen evidence; it is now admitted to the bot runner
 - noise at the second entrance localized to that entrance;
 - a lure whose mirror points away from the corridor.
 
-The shipped draft 4 is unchanged. Its only danger evidence is the 10-trial prefix (7 caught, 3 escapes). That cannot show it fails 90/100 (the best case is 97/100), but it does not show it passes either. The 100-trial corpus decides.
+The shipped draft 4 is unchanged, and **the full corpus confirms it fails the danger criterion.** Results at `00df01f` (clean run worktree; reports in `artifacts/gameplay/final/drafts-00df01f/`):
+
+- **Reckless, 100 seeds: 69 caught, 31 escaped.** Every escape is a photo finish at ticks 214–221, as the 0.89 m exit-to-creature distance predicted. Catches came at ticks 213–263. Prefix of `reckless-draft4.json`: `5c217acf10c2f0be`.
+- **Frozen, 2 seeds × entry/world: 4/4 never caught.** The world challenges drove 1,589 hunt ticks and 1,600 contact ticks each, with zero receipts or player movement, so fairness was genuinely exercised. Prefix of `frozen-draft4.json`: `d23a7e5e04aad829`.
 
 
 October 15 listening-policy regression: both ordinary desktop/emulated-touch routes and both independent CPU/GPU comparisons with four complete-world restores pass after the [stable head-turn change](MONSTER_LISTENING.md). The fresh CPU draft solution also repeats exactly in two processes without hunts/captures. The route and geometry are unchanged. These current local checks remain separate from the initial measurements below and do not establish a finished chapter or real-phone acceptance.
@@ -62,14 +65,14 @@ All arms use the production player, freely moving creature and complete CPU fiel
 
 No stationary arm hunts or captures. The first deep-route script failed to finish because it demanded walking to the exact exit center while the creature stood nearby, even though the player had entered the normal interaction radius. That failed report is preserved. Centering the movement waypoints and interacting inside the existing exit radius produces completed deep and no-hum routes with zero hunts/captures. The no-hum route first listens at tick 260; both routes produce approximately 0.7991 m maximum creature displacement and end asleep. No runtime collision or exit rule changed to obtain the result.
 
-The independent saved-ear audit reproduces all 9,280 moving-pose hearing observations, self-sound eligibility, final hearing states and recorded outcome summaries across the initial and corrected reports. It validates content/replay binding but does not independently repropagate fields or replay pathfinding/collision. Two subsequent fresh production replays of the generated draft match exactly: completed, zero hunt entries/captures, 22,400 physical steps and 112,000 total sensor samples. Their complete-world final hash is `9adcd503d259663e79e8c352bcbf4a93e0b08f1e8e077ac7cec06b444c665f47`. That hash, like the other reports in this section, was recorded at commit `e4c0641` against the pre-checkpoint content (`1ce219ef…c943`). It does not reproduce at the current branch head, for two reasons. The final hash covers the complete creature state, and the creature changed after `e4c0641` (`665634b`, `33f5702`). The final hash also covers the authored content, and the October 15 `passage-end` checkpoint changed that. Fresh `listening-room.ts --draft=4` replays on October 15 use this branch's simulation code, which is unchanged from `33f5702`:
+The independent saved-ear audit reproduces all 9,280 moving-pose hearing observations, self-sound eligibility, final hearing states and recorded outcome summaries across the initial and corrected reports. It validates content/replay binding but does not independently repropagate fields or replay pathfinding/collision. Two subsequent fresh production replays of the generated draft match exactly: completed, zero hunt entries/captures, 22,400 physical steps and 112,000 total sensor samples. Their complete-world final hash is `9adcd503d259663e79e8c352bcbf4a93e0b08f1e8e077ac7cec06b444c665f47`. That hash, like the other reports in this section, was recorded at commit `e4c0641` against the pre-checkpoint content (`1ce219ef…c943`). It does not reproduce at the current branch head, for two reasons. The final hash covers the complete creature state, and the creature changed after `e4c0641` (`665634b`, `33f5702`). The final hash also covers the authored content, and the October 15 `passage-end` checkpoint changed that. Fresh `listening-room.ts --draft=4` replays on October 15, at the runtime merge, used the simulation code of that time. It has changed since (`cd56446`, `fad795b`, `7c35c32`, `b48cdc1`, `00df01f`). The current draft-4 final hash is `f9d92fa3…` (unchanged since `fad795b`; reconfirmed at `05c4141` in `artifacts/gameplay/final/merged3/drafts.json`). The table below gives the hashes recorded then:
 
 | Content | Final hash |
 | --- | --- |
 | Pre-checkpoint, as at `33f5702` | `069f6ad429451ee50ce687176c2ec83646be34a2a8dadf8d6162944cae21ef5d` |
 | Current checkpoint content (`be8fcbf4…7d60`) | `dfd0f8d53ca1921a481843e56be01fdd27bd7ca36b7fd558093a32f2e7315ffc` |
 
-Both complete with zero hunt entries and captures, 22,400 physical steps, 112,000 sensor samples and 1,757/1,757 commands consumed (`artifacts/gameplay/fixer-{base-,}draft4-replay-20261015.json`).
+Both complete with zero hunt entries and captures, 22,400 physical steps, 112,000 sensor samples and 1,757/1,757 commands consumed (`artifacts/runtime-worktree/gameplay/fixer-{base-,}draft4-replay-20261015.json`, copied from the runtime worktree).
 
 Draft content hash: `1ce219efc2223faefd5c08990665c71acc3282de2485f80e598a65669478c943` before the October 15 mid-level checkpoint `passage-end` at cell (100, 40) was added; it is now `be8fcbf4d4d7c16012ef868e068da611c0343bdf26a8761a47d8120a2e647d60` with unchanged solution commands ([CHECKPOINTS.md](CHECKPOINTS.md)). The original failed `chapter-4-draft.json` remains unchanged. The new content and bound solution are `chapter-4-filter-draft.json` and `chapter-4-filter-draft-solution.json`.
 

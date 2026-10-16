@@ -1,5 +1,18 @@
 # Bell chamber and gallery: campaign draft
 
+**Browser route reliability (October 15, `codex/gameplay-dynamics`).** `tests/browser/chapter7-draft.spec.ts` was run three times per build, each from a fresh build. Earlier runs had served a stale `dist/`.
+
+| Build | Desktop | Touch |
+| --- | --- | --- |
+| `b48cdc1` (before the contact slide) | 2/3 pass | **0/3**: stalls at x ≈ 1.2 m holding right |
+| First contact-slide version (rejected) | 1/3 pass | 0/3, same stall |
+| `00df01f` (contact slide) | 2/3 pass | **3/3 pass** |
+
+- **Touch stall.** The creature hunting the player down the west corridor used to end pinned against them. The slide ends that pin ([CREATURE_DYNAMICS.md](CREATURE_DYNAMICS.md)).
+- **Remaining desktop failure.** The gallery pane breaks before the scripted bell and hum, at steps 7,582–8,270. A CPU emulation of the desktop legs shows the cause: the creature hunts from about tick 510, and its cry drives the pane's running energy to 4.46e-6 against a break threshold of 4.62e-6 (0.00215 RMS held for 84 steps). That is 96.5 % of the threshold, identically with and without the slide (`artifacts/gameplay/check-slide2/ch7-glass-emulation-{b48cdc1,slide}.txt`, script `ch7-glass-emulation.mts`), so frame timing decides whether the creature breaks the glass itself. In full-suite browser batches it broke the glass early every time (`2f04288`, `8de3229`, `05c4141`).
+- **Owner decision.** Should a hunting creature be able to break the gallery glass? This is physically consistent, but it is not the authored route. If not, the pane or the corridor needs a margin; the spec's assumption is not the thing to change.
+
+
 October 15 listening-policy regression: after the [stable head-turn change](MONSTER_LISTENING.md), ordinary desktop/emulated-touch routes still open the door and gallery, exit and restart. Both independent CPU/GPU comparisons and all four restores per backend pass under the existing numerical criteria, with exact creature/door/glass decisions and body positions. Tiny field/filter differences remain explicitly recorded. Paired CPU draft replays also match without hunts/captures. This fresh local evidence does not establish a finished chapter or physical-phone acceptance.
 
 Chapter 7 is playable as a development draft at `room.html?draft=7`. It now connects the enclosed passive cavity and pressure-operated door to a glass gallery, with the carried hand bell and ordinary listening creature sharing the full physical field. This is an authored chapter draft, not a completed chapter or campaign unlock. Chapters 1–3 remain the progression sequence; entering, completing or restarting the draft does not change Continue.

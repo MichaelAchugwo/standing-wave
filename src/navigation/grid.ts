@@ -13,6 +13,11 @@ export class GridRoutes {
     const source = parseMaterialMap(map);
     this.map = { ...source, walkable: source.walkable.map((open, i) => open && circleFits(source, (i % source.width + 0.5) * source.cellSizeMeters, (Math.floor(i / source.width) + 0.5) * source.cellSizeMeters, radius)) };
   }
+  /** Whether a route may begin at this point: its cell is open for the body. */
+  routable(point: { x: number; y: number }) {
+    const { width, height, cellSizeMeters: size, materials, walkable } = this.map, x = Math.floor(point.x / size), y = Math.floor(point.y / size);
+    return x >= 0 && y >= 0 && x < width && y < height && walkable[y * width + x]! && materials[y * width + x] !== 1;
+  }
   next(value: RouteRequest): RouteReply {
     const request = dataObject(value, 'routeRequest', ['id', 'from', 'to']);
     const point = (value: unknown) => { const p = dataObject(value, 'point', ['x', 'y']); return { x: numberAt(p.x, 'x'), y: numberAt(p.y, 'y') }; };

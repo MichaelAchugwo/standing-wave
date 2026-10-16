@@ -8,7 +8,7 @@ import { AcousticTicks, type TickBackend } from '../../src/acoustics/tick';
 import { toneBurst } from '../../src/acoustics/sources';
 
 it('world sound can drive hunt/contact without capture, while identical player-origin waves permit it', async () => {
-  const c = loadChapter(3), spawn = { x: 6.3671875, y: 4.7265625 }, pulse = toneBurst(30, 0.12, 0.12);
+  const c = loadChapter(3), spawn = { x: 6.0546875, y: 4.609375 }, pulse = toneBurst(30, 0.12, 0.12);
   const worlds = [0, 2].map((component) => {
     const player = new PlayerSimulation(c.map, spawn, c.floors);
     const monster = new MonsterBody(c.map, { ...c.monster!, seed: 3876525046 }, c.floors);

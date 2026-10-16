@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { strings } from '../../src/ui/strings';
+import { keyboardControls, touchControls, walkArrival } from './arrival-route';
 
 for (const nested of [false, true]) test.describe(nested ? 'nested touch offline' : 'root desktop offline', () => {
   if (nested) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -22,15 +23,11 @@ for (const nested of [false, true]) test.describe(nested ? 'nested touch offline
     await expect(page.locator('#offline-note')).toHaveAttribute('data-offline', 'ready');
     const activate = async (selector: string) => { if (nested) await page.locator(selector).tap(); else await page.locator(selector).click(); };
     await activate('#begin'); await activate('#start');
-    const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { active: boolean; player: { x: number; completed: boolean }; failure?: string } } }).roomPrototype.snapshot());
+    const state = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { active: boolean; player: { x: number; y: number; completed: boolean }; failure?: string } } }).roomPrototype.snapshot());
     await expect.poll(async () => (await state()).active).toBe(true);
     await activate('#clap');
-    if (nested) {
-      await page.locator('[data-held="right"]').scrollIntoViewIfNeeded(); const b = (await page.locator('[data-held="right"]').boundingBox())!;
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
-    } else await page.keyboard.down('d');
-    await expect.poll(async () => (await state()).player.x, { intervals: [20] }).toBeGreaterThan(6.05);
-    if (nested) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await page.keyboard.up('d');
+    const position = async () => (await state()).player;
+    await walkArrival(nested ? touchControls(page, cdp, position) : keyboardControls(page, position));
     await activate('#interact'); await expect(page.locator('#next-hall')).toBeVisible(); expect((await state()).player.completed).toBe(true);
     await activate('#home'); await expect(page.locator('#continue')).toHaveAttribute('href', './room.html?chapter=2&backend=webgl2');
     await page.screenshot({ path: `docs/shots/offline-${nested ? 'touch' : 'desktop'}-20261014.png`, fullPage: true });
