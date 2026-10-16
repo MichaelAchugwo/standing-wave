@@ -1,6 +1,51 @@
 # Fallen stones and physical actor contact
 
+## October 15 (fix) — a hall above the bed; the decoy is the lesson, sneaking is not
+
+Two review findings against part 2 held up on the CPU:
+
+- **The lure depended on clipping the opening's lip.** The shipped aim (68, 38) never reached the bay; it stopped on the diagonal opening's lower lip. Throws that really landed in the bay, or were aimed at its middle, mostly left the creature in the corridor. The part 2 text below cites "`route3` traces" for this; no such output existed under `artifacts/opening2/`, and `route3.ts` built a different candidate. That citation was wrong.
+- **The crossing did not need sneaking.** After the throw, walking or running across the grate finished faster than the recorded sneak with no hunt. The old `decoy.test.ts` walking case stopped after 70 ticks and only checked that the alert rose, never whether the walker got through. The claims below that chapter 3 "combines the decoy with sneaking" and that a walk is "one heard sound short of a hunt" are withdrawn.
+
+**New layout** (`fallenStones()` in `tools/gameplay/opening-layout.ts`; inclusive cells):
+
+| Space | Cells | Notes |
+| --- | --- | --- |
+| Starting alcove, spawn (55, 55) | x 10–59, y 20–62 | moss floor; loose stones at (50, 58) and (46, 52), as before |
+| Low tunnel (too low for the creature) | x 60–63, y 51–60 | thicket, as are the corridor's first cells x 64–67 |
+| Exit corridor | x 64–117, y 50–61 | plain floor, moss along its far end and south wall |
+| Bed, creature facing east | (84, 55) | its body fills the corridor |
+| Hall above the bed | x 64–102, y 22–49 | moss floor, five-cell moss lining; open interior x 69–97, y 27–49 |
+| Exit | (109, 55) | |
+
+There is no diagonal opening, bay or grate any more. The throw is made from the tunnel mouth, from which every part of the hall is within the 3.5 m throw.
+
+**Why it holds now.** The creature faces along the corridor, so its ears sit north and south of its head. A landing anywhere in the hall therefore arrives from the side: its bearing is unambiguous, and its belief, the mirror probe and the seeded probes all fall inside the hall. It searches there and leaves the corridor open for the whole search. Facing north (as in the previous fixer's candidate `c3c`), the front/back mirror pointed back into the corridor and the creature came down mid-search. The thicket tunnel matters too. With an air tunnel, a sneaking approach along the tunnel's top or bottom edge was heard (rows 52 and 58), and the throws that followed mostly failed. A narrower thicket tunnel (rows 52–58, corridor end left open) sent the creature east or west along the corridor after throws from rows 53.5 and 56.5 even though nothing was heard before them; that was not traced further and the variant was dropped.
+
+**Lure tolerance** (`node --import tsx tools/gameplay/opening-arms.ts --chapter=3 --lure --out=…`; report `artifacts/opening3/ch3-lure-20261015.json`, SHA-256 `d50fa0e3…7a8f`):
+
+- 40 throws: a 5 × 4 grid over the hall's open interior (x 72–96, y 30–46) from the middle of the tunnel mouth (62, 55), and every other grid point from its two ends (62, 52) and (62, 58). None was heard before the throw and none caused a hunt.
+- 39 throws landed on their aim. Each drew the creature off the corridor (centre north of row 45) within 2.3–5.8 s and kept it there for 3.9–8.4 s at a stretch.
+- The 40th, (72, 30) from (62, 52), clipped the corner above the tunnel mouth at (63, 50.5). It still drew the creature up, but only after 8.7 s and for 2.4 s.
+
+**Arms on the final map** (`opening-arms.ts --chapter=3`; report `artifacts/opening3/ch3-arms-20261015.json`, SHA-256 `5bca287b…3d99`):
+
+| Arm | Outcome |
+| --- | --- |
+| Solution: sneak into the tunnel mouth, throw at the hall's middle (84, 38), wait until it is up in the hall, **walk** past the bed | completes, 351 ticks, no hunt, closest 0.92 m |
+| The same with the crossing sneaked | completes, 553 ticks, no hunt |
+| The same with the crossing run | completes, 297 ticks, no hunt |
+| The same without the throw | never passes the bed: the walker is heard pressing into the sleeping body, hunted and caught (130 capture ticks) |
+
+So the chapter teaches the decoy: without a stone the corridor is shut, with one landing anywhere in the hall it opens for 4–8 s. **Sneaking is not required here**, and the recorded solution walks. Making a walk across fail did not work in any candidate: the creature is deaf while it walks up into the hall, and while it searches, its own footsteps and calls raise its noise floor above an ordinary step. Five candidates that tried (an iron grate under the hall or along the whole corridor, and a version entered from the corridor's far end so the walk ran head-on toward the hall) are recorded in `artifacts/opening3/ch3-failed-candidates-20261015.txt` with their builders under `artifacts/opening3/experiments/`.
+
+**Solution and tests.** `chapter-3-solution.json`: 351 ticks, levelHash `6e4eee90…31f9`, final hash `f1bdbd70…b615`, identical in two fresh processes. `tests/unit/decoy.test.ts` replays it with and without its throw (`{ completed: false, impacts: 0, hunts: 0, inHall: false }` and `{ completed: true, impacts: 1, hunts: 0, inHall: true }`). It also throws at the hall's middle and its four inner corners from the tunnel mouth, plus the middle from both ends of the mouth. Each throw must land within a cell of its aim, be unheard beforehand, put the creature in the hall within 7 s and keep it there at least 3.5 s. `tests/unit/fair-contact.test.ts` moved its fixed position to (6.05, 4.61) m, legal corridor floor beside the new bed; its assertions are unchanged.
+
+What this does not cover: no human, first-time-player or real-phone check; no GPU parity run of the new encounter; no 100-seed corpora.
+
 ## October 15 (part 2) — loose stones, a shallow bay and an iron grate
+
+Superseded for chapter 3's map, solution and claims by the section above; the loose-stone rules below still apply.
 
 **Loose stones.** A chapter may author `groundStones`: one to four `{x, y}` cells. `parseChapter` requires each to be distinct, open floor (walkable, not stone, inside the halo) and a place the player can stand, and rejects them beside a hand bell.
 

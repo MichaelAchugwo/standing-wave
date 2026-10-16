@@ -1,5 +1,16 @@
 # Reckless and silent-player diagnostics
 
+October 15 opening fix (commits `31d6acb` and `dc7d313`, after merging `codex/gameplay-dynamics` at `a0d76b2`): chapters 2 and 3 have new maps again ([CAMPAIGN.md](CAMPAIGN.md), [DECOYS.md](DECOYS.md)), so the part 2 corpora and prefixes below describe superseded geometry. `BOT_PROTOCOL`, the bot driver, the seed corpus (`1267f6b9…5dfa`), hearing, physics and capture rules are unchanged. Only sanity prefixes were run, from a clean tree at `dc7d313` (source fingerprint `6efe6dca8678d4d9c4bd28ccc2cf55e78e44cbbd5516cd55a4d8c0e6305c35a9`, `dirty: false`). **The 100-seed reckless and frozen corpora are pending (owner).**
+
+| Prefix | Result | Ignored report SHA-256 |
+| --- | --- | --- |
+| `--trials=3 --modes=reckless` | chapter 2: 3/3 caught (ticks 264, 264, 202); chapter 3: 3/3 caught (tick 144); no crashes | `artifacts/gameplay/opening3-bots-reckless-prefix-20261015.json` `41e09cfb6c38e110776f0628c0cac522795106fe74bf7ac85afdbff57e182429` |
+| `--trials=1 --modes=frozen-entry,frozen-world` | four 30 s timeouts; zero captures, receipts, player displacement and player-attributed ear pressure; the world challenges spent 1,678 hunt / 1,691 contact ticks (chapter 2, start (4.10, 2.38) m in the creature's bed) and 1,677 / 1,725 (chapter 3, start (6.21, 3.87) m in the hall) | `artifacts/gameplay/opening3-bots-frozen-prefix-20261015.json` `f30551cb96b52c8eca0c6e073904d5d92d6fe6c26345ccabe6e99a9ccd7fbcdb` |
+
+**Why the bots are caught now.** In chapter 2 the shortest static route is the short lane, which ends at the creature's bed; the bot runs into the body and its claps every second raise the alert to a hunt. In chapter 3 the route runs from the tunnel mouth straight along the corridor into the sleeping body; the claps do the same.
+
+**Every route, not only the bot's.** The merged `run` probe arm asks whether a player who runs a route without clapping gets through. The chapter 2 and 3 arms in `tools/gameplay/opening-arms.ts` answer that for these maps (tables in CAMPAIGN.md and DECOYS.md). Chapter 2's short lane stops every gait. Its long lane, run from the spawn without a clap, holds the runner against the creature for 10 s before it slips past as the creature goes back to bed; that is a delay, not a block. Chapter 3, run without a throw, is caught at the bed; with a throw, any gait gets through while the creature searches the hall. Neither result is a 100-seed statistic.
+
 October 15 opening part 2 (commits `2fe8994`–`f4d7df5`): chapters 2 and 3 have new maps (see [CAMPAIGN.md](CAMPAIGN.md) and [DECOYS.md](DECOYS.md)), so every earlier chapter 2–3 corpus describes superseded geometry. `BOT_PROTOCOL`, the bot driver, the seed corpus (`1267f6b9…5dfa`), hearing, physics and capture rules are unchanged. Only the sanity prefixes were run, from a clean tree at `f4d7df5` with source fingerprint `2b2ff468146d83e37c42dc0398655720772aa9569da764af8582b365115deb31`. **The 100-seed reckless and frozen corpora are pending (owner).**
 
 | Prefix | Result | Ignored report SHA-256 |

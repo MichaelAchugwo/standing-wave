@@ -1,6 +1,98 @@
 # Authored opening halls
 
+## October 15 (fix) — chapter 2's short lane closed, chapter 3's lure made robust
+
+This follows a review of part 2 (below) and a merge of `codex/gameplay-dynamics` (the arrival-latch fix, the contact slide and the `run` probe arm). Part 2's chapter 2 and 3 maps, solutions and claims are superseded here; Arrival is unchanged.
+
+**What a player can do now.**
+
+- **1 · Arrival**: unchanged. The exit glyph's sound reveal now applies only to the campaign chapters; drafts keep an always-visible exit (see the exit reveal paragraph further down).
+- **2 · Behind the bars**: clap at the bars and the creature climbs out of its moss bed into the exit hall behind them, searches it and lies down again. Two ways lead on from the overgrown way out:
+  - the **short lane**, an overgrown passage straight up from the band, ends in the creature's bed. Its body fills the bed, and awake it is only ever in the bed or the hall, so the lane never reaches the exit at any pace;
+  - the **long lane**: a thicket band (quiet at a walk), then about 9 m of echoing band end, corridor and gallery leading into the hall. Walking there is heard, sneaking is not; heard, the creature climbs into the hall and blocks the gallery.
+- **3 · Fallen stones**: sneak into the mouth of a low thicket tunnel, throw a stone anywhere into the hall above the sleeping creature, and cross the corridor past its empty bed while it searches the hall. Without a stone the corridor stays shut. Details in [DECOYS.md](DECOYS.md).
+
+**Behind the bars layout** (`behindTheBars()` in `tools/gameplay/opening-layout.ts`; inclusive cells):
+
+| Space | Cells | Material / floor |
+| --- | --- | --- |
+| Barred alcove, spawn (30, 36) | x 9–43, y 9–49 | air, plain floor; thicket on its north, west and south sides (y 40–49) |
+| Overgrown way out (0.78 m) | x 13–22, y 50–54 | thicket |
+| Bars, onto the exit hall only | x 44–45, y 9–20 | two-cell rods, two-cell air gaps; stone below y 20 |
+| Exit hall, exit (48, 15) | x 46–59, y 9–20 | moss floor, thicket y 9–10 |
+| Creature's bed, home (52, 38), facing west | x 46–58, y 21–43 | thicket |
+| Short lane | x 46–55, y 44–52, foot x 46–51, y 53–54 | thicket, too narrow for the creature |
+| Thicket band | x 9–89, y 55–72 | thicket |
+| Echoing band end | x 90–105, y 55–72 | air, moss floor |
+| Echoing east corridor | x 106–118, y 21–72 | air, moss floor |
+| Echoing gallery | x 60–118, y 11–20 | air, moss floor, too low for the creature |
+
+About 1.3 m of moss lies between the creature's ears and the hall, so the hall's sneaking steps stay under its hearing even when it lies down up to 0.25 m short of its bed (in the solution it settles at (52, 34.9)). A first version with the bed ending at row 40 heard the solution's sneak at the gallery mouth (1.04 of threshold) for exactly that reason, and was deepened.
+
+**What the creature hears on each stretch** (`tools/gameplay/opening-contrast.ts`, fresh creature asleep at home, stopping once it stirs; ratio = loudest player-attributed tick at its ears over its threshold, heard above 1; report `artifacts/opening3/opening3-contrast-20261015.json`, SHA-256 `e1b8d5c3…0d75`):
+
+| Stretch | Sneak | Walk | Run |
+| --- | ---: | ---: | ---: |
+| Open alcove floor | 0.13 | 0.65 | – |
+| Moss along the alcove's south side | 0.02 | 0.03 | – |
+| Thicket band past the short lane's foot | 0.11 | 0.49 | 1.03 (heard by the foot) |
+| Echoing band end | 0.14 | 0.78 | 0.93 |
+| Echoing east corridor | 0.28 | 1.02 (heard) | – |
+| Gallery into the hall | 0.42 | 1.46 (heard 5 m from the exit) | – |
+
+**Arms on the final map** (ordinary held inputs, `node --import tsx tools/gameplay/opening-arms.ts --chapter=2 --out=…`; report `artifacts/opening3/ch2-arms-20261015.json`, SHA-256 `b2925be4…71ad`). "Held" counts ticks spent within 2 cm of contact with the creature.
+
+| Arm | Outcome |
+| --- | --- |
+| Solution: clap, sneak out, walk the thicket band, wait for sleep, sneak the echoing part | completes, 1482 ticks, no hunt, closest 1.52 m |
+| Short lane walked or run from the spawn, no clap | never past the bed: held 1768 / 1783 ticks, never in the hall |
+| Short lane after a quiet approach, walked, run or sneaked | held 1709–1784 ticks, never in the hall |
+| Clap, wait at the short lane's foot until it sleeps, walk up | held 1760 ticks, never in the hall |
+| Long lane walked from the spawn, no clap | stopped in the gallery, held 1665 ticks |
+| Long lane walked after a quiet approach | stopped in the gallery, held 1666 ticks |
+| Long lane run after a clap | stopped in the gallery, held 1729 ticks |
+| Long lane run from the spawn, no clap | held 620 ticks (10 s), then gets past as it goes back to bed; 961 ticks |
+| Long lane run after a quiet approach | held 423 ticks (7 s), then gets past; 1054 ticks |
+| Long lane walked after a clap, without waiting | completes unheard, 646 ticks |
+| The solution's clap and wait, then walking or running the echoing part | completes unheard, 847 / 680 ticks |
+
+No arm was hunted or caught. The short lane is closed for every gait and approach tried, which is what the review asked: walking and running it without a clap fail. The long lane needs sneaking only while the creature is asleep and undisturbed. Three arms get through without sneaking, and they share one cause: the creature is deaf to an ordinary step while it walks, and its own calls and footsteps raise its noise floor for several seconds after it wakes and after it lies down. A walker or runner who goes during a search, or just after it lies down, is not heard. That is creature behaviour in `src/monster/**`, outside this work. The finding that sneaking is never required is therefore only partly fixed in chapter 2.
+
+**Candidates tried** (builders and battery outputs under `artifacts/opening3/experiments/`, summary `artifacts/opening3/ch2-candidates-20261015.txt`):
+
+- The shipped room narrowed to the lane, body across it: the short lane was closed, but the long lane could be walked in 7 s with no consequence.
+- A plugged den under the exit hall with a 13 m echoing approach: the short lane was closed, but walkers were heard too early (by the band) or not at all.
+- A chamber at the end of a head-on gallery: an alcove footstep drew the creature into the gallery and the short lane opened behind it.
+- A nook north of the gallery: an east-facing creature heard alcove sounds as coming from the gallery. Facing north fixed that, but a noise in the alcove drew it west, and runners passed. A grate strip meant to catch walkers was loud enough to catch sneakers (1.19).
+- Moving the band six rows down moved the walker's first detection deep into the gallery, and walkers passed again.
+
+**Solutions** (`tools/gameplay/opening-route.ts --chapter=2|3 --out=…`; re-recording reproduces both committed logs):
+
+- **Behind the bars**, 1482 ticks (24.7 s). Clap at the bars; sneak down into the moss, west and down the way out; walk east along the thicket band to x 86; wait until it sleeps; sneak east to x 112, up the echoing corridor and west along the gallery; use the exit. Heard only the clap (ticks 7–13). levelHash `6c6b1c56…d517`, final hash `92bbf7d7…d4af`.
+- **Fallen stones**, 351 ticks (5.85 s). Sneak into the tunnel mouth, throw at (84, 38), wait until the creature's centre is north of row 45, walk to x 106, use the exit. levelHash `6e4eee90…31f9`, final hash `f1bdbd70…b615`.
+
+Both replay with completed true, zero hunts and zero catches, with identical final hashes in two fresh processes (`tools/gameplay/listening-room.ts --chapter=2|3`).
+
+**Evidence** (from `D:/sw-opening`):
+
+- **Paired regression.** `tools/gameplay/run.ts` passes G1 and G4 for all nine shipped levels; Arrival `22b99112…4b5a` and the six prototype rooms keep their final hashes (report `artifacts/gameplay/opening3-paired-solutions-20261015.json`, SHA-256 `f3628225…3150`, fixture `a187a4b4…c4fb`).
+- **Bot prefixes**, clean tree at `dc7d313`: reckless 3/3 caught in each chapter, frozen 4/4 with zero captures ([BOT_TESTING.md](BOT_TESTING.md)).
+- **Unit tests**: `tests/unit/bars-lanes.test.ts` (new) replays the chapter 2 solution and plays six of the arms above; `tests/unit/decoy.test.ts` covers chapter 3 (see DECOYS.md).
+- **After the merge**, before any layout change, the part 2 solutions still completed with no hunt, though with new final hashes (`9dc9fe26…` and `2f7b0f54…`), because the creature's search and arrival changed.
+
+**UI integration needs** (replacing part 2's list):
+
+- Thickets (moss material with a moss floor) now carry chapter 2: the creature's bed, the short lane, the band and the alcove's edges. They need to read as dense growth, distinct from moss lining and open floor; the bed should show something sleeps there even before a clap lights it.
+- The echoing band end, corridor and gallery are open air on a moss floor; their walls should look hard and bare, so they read as places that carry sound.
+- Chapter 3's hall is the throw target. Its mouth over the corridor should catch light so a player sees where a stone can land. The low tunnel is thicket and should look like a crawlway.
+- No grate art is needed for chapters 2 and 3 any more; neither map has a metal floor.
+- Loose stones, the inventory line and the exit glyph hook are as described below.
+
+**Not done**: no human, first-time-player or real-phone check; no GPU parity rerun of the new chapter 3 encounter; no 100-seed corpora (the owner runs those).
+
 ## October 15 (part 2) — a lane choice behind the bars, loose stones and a sneak under the bay
+
+Superseded for chapters 2 and 3 by the section above: the lane choice, the grate lane, the niche, the bay, the grate and their measurements describe maps that no longer ship. The loose-stone rules and the Arrival material stand.
 
 **What a player can do in the opening halls now.**
 
