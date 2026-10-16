@@ -92,6 +92,7 @@ node --import tsx tools/gameplay/opening-layout-cli.ts --chapter=2      # genera
 node --import tsx tools/gameplay/opening-arms.ts --chapter=2|3 --out=<unused>   # every alternative route, incl. loophole arms
 node --import tsx tools/gameplay/opening-arms.ts --chapter=3 --lure --out=<unused>
 node --import tsx tools/gameplay/opening-route.ts --chapter=2|3 --out=<unused>  # re-record a solution after a map change
+node --import tsx tools/gameplay/opening-reach.ts --chapter=2|3 [--min-creature-y=52] --out=<unused>  # static: can the creature's body block every route?
 ```
 
 Bot runs refuse to continue if `src/` or `tools/gameplay/` changes mid-run. Run corpora from a separate clean worktree (this work used `D:\sw-runs`).
