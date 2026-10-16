@@ -53,7 +53,8 @@ let glass = glassDefinitions.length ? new GlassMechanisms(glassDefinitions, map,
 const doorDefinitions = 'doors' in world ? world.doors : [];
 let doors = doorDefinitions.length ? new SoundDoors(doorDefinitions, map, halo) : undefined;
 const solver = new CpuAcoustics({ width, height, halo, components: 3, debug: false }, materials);
-const room = { carriedStone: chapter?.carriedStone ?? (!machine && !handBell), exit: roomData.exit, ...(handBell ? { handBell: true } : {}), ...(machine ? { cloak: machineRoomData.cloak } : cloak ? { cloak: cloakRoomData.cloak } : {}) };
+const room = { carriedStone: chapter?.carriedStone ?? (!machine && !handBell), exit: roomData.exit, ...(handBell ? { handBell: true } : {}), ...(machine ? { cloak: machineRoomData.cloak } : cloak ? { cloak: cloakRoomData.cloak } : {}),
+  ...(chapter?.groundStones.length ? { groundStones: chapter.groundStones } : {}) };
 let handBellState: HandBellState | undefined = handBell ? freshHandBell() : undefined;
 let player = new PlayerSimulation(map, roomData.spawn, floors, room);
 const definition = chapter?.monster ?? (machine ? machineRoomData.monster : encounter ? encounterData.monster : undefined);

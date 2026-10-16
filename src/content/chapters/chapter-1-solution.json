@@ -1,9 +1,9 @@
 {
   "version": 1,
   "levelId": "chapter-1",
-  "levelHash": "d169497a29f176374d3581c80fee8caffd2c724f8979b8c04f9e26267e1a11ca",
+  "levelHash": "e920ee5677c0665fee78f69f964efd978dfb360999c5065e277c71973e0a7a16",
   "seed": 1,
-  "durationTicks": 159,
+  "durationTicks": 513,
   "commands": [
     {
       "tick": 0,
@@ -13,8 +13,17 @@
       }
     },
     {
-      "tick": 0,
-      "sequence": 1,
+      "tick": 30,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": -1
+      }
+    },
+    {
+      "tick": 118,
+      "sequence": 0,
       "command": {
         "kind": "move",
         "x": 1,
@@ -22,7 +31,41 @@
       }
     },
     {
-      "tick": 158,
+      "tick": 245,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "tick": 354,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 408,
+      "sequence": 0,
+      "command": {
+        "kind": "clap"
+      }
+    },
+    {
+      "tick": 420,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": -1
+      }
+    },
+    {
+      "tick": 512,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -31,7 +74,7 @@
       }
     },
     {
-      "tick": 158,
+      "tick": 512,
       "sequence": 1,
       "command": {
         "kind": "interact"

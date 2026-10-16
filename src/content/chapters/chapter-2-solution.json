@@ -1,99 +1,12 @@
 {
   "version": 1,
   "levelId": "chapter-2",
-  "levelHash": "634e386f14c7b5d5b642ab7df84b524df1a0b53b63a393a9748c628c9f69ee99",
+  "levelHash": "a32b3365101e4814896993b7f0381e5b901f0571d3b4e04d509b72d82075a03b",
   "seed": 1,
-  "durationTicks": 977,
+  "durationTicks": 1482,
   "commands": [
     {
       "tick": 0,
-      "sequence": 0,
-      "command": {
-        "kind": "clap"
-      }
-    },
-    {
-      "tick": 0,
-      "sequence": 1,
-      "command": {
-        "kind": "sneak",
-        "held": true
-      }
-    },
-    {
-      "tick": 80,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 0,
-        "y": 1
-      }
-    },
-    {
-      "tick": 310,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 0,
-        "y": 0.7692307692513859
-      }
-    },
-    {
-      "tick": 311,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 1,
-        "y": -3.2794280112004624e-13
-      }
-    },
-    {
-      "tick": 570,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 0.6153846154078315,
-        "y": -3.2794280112004624e-13
-      }
-    },
-    {
-      "tick": 571,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 4.919142016800693e-13,
-        "y": -1
-      }
-    },
-    {
-      "tick": 917,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": 4.919142016800693e-13,
-        "y": -0.15384615387749642
-      }
-    },
-    {
-      "tick": 918,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": -1,
-        "y": -1.2297855042001733e-13
-      }
-    },
-    {
-      "tick": 975,
-      "sequence": 0,
-      "command": {
-        "kind": "move",
-        "x": -0.6923076923123097,
-        "y": -1.2297855042001733e-13
-      }
-    },
-    {
-      "tick": 976,
       "sequence": 0,
       "command": {
         "kind": "move",
@@ -102,7 +15,143 @@
       }
     },
     {
-      "tick": 976,
+      "tick": 0,
+      "sequence": 1,
+      "command": {
+        "kind": "clap"
+      }
+    },
+    {
+      "tick": 1,
+      "sequence": 0,
+      "command": {
+        "kind": "sneak",
+        "held": true
+      }
+    },
+    {
+      "tick": 1,
+      "sequence": 1,
+      "command": {
+        "kind": "run",
+        "held": false
+      }
+    },
+    {
+      "tick": 1,
+      "sequence": 2,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "tick": 74,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": -1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 161,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "tick": 290,
+      "sequence": 0,
+      "command": {
+        "kind": "sneak",
+        "held": false
+      }
+    },
+    {
+      "tick": 290,
+      "sequence": 1,
+      "command": {
+        "kind": "run",
+        "held": false
+      }
+    },
+    {
+      "tick": 290,
+      "sequence": 2,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 468,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 486,
+      "sequence": 0,
+      "command": {
+        "kind": "sneak",
+        "held": true
+      }
+    },
+    {
+      "tick": 486,
+      "sequence": 1,
+      "command": {
+        "kind": "run",
+        "held": false
+      }
+    },
+    {
+      "tick": 486,
+      "sequence": 2,
+      "command": {
+        "kind": "move",
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 672,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": -1
+      }
+    },
+    {
+      "tick": 1022,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": -1,
+        "y": 0
+      }
+    },
+    {
+      "tick": 1481,
+      "sequence": 0,
+      "command": {
+        "kind": "move",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "tick": 1481,
       "sequence": 1,
       "command": {
         "kind": "interact"

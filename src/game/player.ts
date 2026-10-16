@@ -30,9 +30,16 @@ export interface PlayerState {
   hiding: boolean; carrying: boolean; throwHeld: boolean; impacts: number; completed: boolean;
   stone: { x: number; y: number; vx: number; vy: number; remaining: number } | null;
   cloak?: CloakState;
+  /** Stones lying on the floor, in metres. Present only in rooms that author
+   * ground stones, so every other room's state and hashes are unchanged. */
+  groundStones?: { x: number; y: number }[];
 }
-const copy = (state: PlayerState): PlayerState => ({ ...state, ...(state.cloak ? { cloak: { ...state.cloak } } : {}), stone: state.stone ? { ...state.stone } : null, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
-export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number }; cloak?: { x: number; y: number }; handBell?: boolean }
+const copy = (state: PlayerState): PlayerState => ({ ...state, ...(state.cloak ? { cloak: { ...state.cloak } } : {}), ...(state.groundStones ? { groundStones: state.groundStones.map((p) => ({ ...p })) } : {}), stone: state.stone ? { ...state.stone } : null, pulses: state.pulses.map((pulse) => ({ ...pulse })) });
+/** `groundStones` are authored stone positions in metres that the player can
+ * pick up with the ordinary interact when empty-handed. */
+export interface PlayerRoom { carriedStone?: boolean; exit?: { x: number; y: number; radius: number }; cloak?: { x: number; y: number }; handBell?: boolean; groundStones?: readonly { x: number; y: number }[] }
+/** Reach for picking up a stone from the floor, thrown or authored. */
+export const STONE_REACH = 0.6;
 export interface PlayerWorldTick {
   beforeSubstep: (player: { x: number; y: number }) => { sources: readonly SourceIncrement[]; sensors: readonly SensorPoint[]; solid: CircleBody };
   completed: (samples: SensorBlock, player: Readonly<PlayerState>) => void;
@@ -58,13 +65,29 @@ export class PlayerSimulation {
       if (!this.fits(numberAt(point.x, 'cloak.x'), numberAt(point.y, 'cloak.y'))) throw new Error('Cloak is outside reachable floor geometry.');
       this.state.cloak = freshCloak();
     }
+    if (room.groundStones) {
+      if (room.handBell) throw new Error('A hand-bell room cannot also hold ground stones.');
+      this.state.groundStones = arrayAt(room.groundStones, 'room.groundStones').map((value, index) => {
+        const point = objectAt(value, `room.groundStones[${index}]`, ['x', 'y']), x = numberAt(point.x, 'groundStone.x'), y = numberAt(point.y, 'groundStone.y');
+        if (!this.onFloor(x, y)) throw new Error('Ground stone is outside playable geometry.');
+        return { x, y };
+      });
+      if (!this.state.groundStones.length) throw new Error('A ground-stone room needs at least one stone.');
+    }
+  }
+  /** Stones authored on the floor plus the one carried in; throws and pickups only move them. */
+  private stoneCount() { return (this.room.groundStones?.length ?? 0) + (this.room.carriedStone ? 1 : 0); }
+  private onFloor(x: number, y: number) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= this.map.width * ACOUSTICS.cellSize || y >= this.map.height * ACOUSTICS.cellSize) return false;
+    const cell = this.cell(x, y);
+    return this.map.walkable[cell] === true && this.map.materials[cell] !== 1;
   }
   snapshot() { return copy(this.state); }
   get inFlight() { return this.pending; }
   /** Restore the complete physical player state, including active sources and
    * item flight. UI cancellation is a separate ordinary command after restore. */
   static restore(value: unknown, map: MaterialMap, floors: Uint8Array, room: PlayerRoom = {}) {
-    const s = objectAt(value, 'player', ['step', 'x', 'y', 'moveX', 'moveY', 'sneak', 'run', 'hum', 'pitch', 'phase', 'humGain', 'distance', 'pulses', 'hiding', 'carrying', 'throwHeld', 'impacts', 'completed', 'stone', ...(room.cloak ? ['cloak'] : [])]);
+    const s = objectAt(value, 'player', ['step', 'x', 'y', 'moveX', 'moveY', 'sneak', 'run', 'hum', 'pitch', 'phase', 'humGain', 'distance', 'pulses', 'hiding', 'carrying', 'throwHeld', 'impacts', 'completed', 'stone', ...(room.cloak ? ['cloak'] : []), ...(room.groundStones ? ['groundStones'] : [])]);
     const scalar = (key: string, min = -Infinity, max = Infinity) => numberAt(s[key], `player.${key}`, min, max);
     const flag = (key: string) => booleanAt(s[key], `player.${key}`);
     const movement = parseCommand({ kind: 'move', x: s.moveX, y: s.moveY });
@@ -90,10 +113,20 @@ export class PlayerSimulation {
       const cell = player.cell(x, y);
       if (x >= map.width * ACOUSTICS.cellSize || y >= map.height * ACOUSTICS.cellSize || !map.walkable[cell] || map.materials[cell] === 1) throw new Error('Checkpoint item outside playable geometry.');
       state.stone = { x, y, vx: numberAt(stone.vx, 'stone.vx', -6, 6), vy: numberAt(stone.vy, 'stone.vy', -6, 6), remaining: numberAt(stone.remaining, 'stone.remaining', 0, 3.5 / 6) };
-      if (Math.hypot(state.stone.vx, state.stone.vy) > 6 + 1e-12 || state.carrying) throw new Error('Invalid checkpoint item state.');
+      // Only a room with ground stones lets a second stone reach the hand while one is out.
+      if (Math.hypot(state.stone.vx, state.stone.vy) > 6 + 1e-12 || (state.carrying && !room.groundStones)) throw new Error('Invalid checkpoint item state.');
     }
     if (state.throwHeld && !state.carrying) throw new Error('Cannot restore a held throw without an item.');
     if (room.cloak) state.cloak = restoreCloak(s.cloak);
+    if (room.groundStones) {
+      state.groundStones = arrayAt(s.groundStones, 'player.groundStones').map((value, index) => {
+        const point = objectAt(value, `player.groundStones[${index}]`, ['x', 'y']), x = numberAt(point.x, 'groundStone.x'), y = numberAt(point.y, 'groundStone.y');
+        if (!player.onFloor(x, y)) throw new Error('Checkpoint ground stone outside playable geometry.');
+        return { x, y };
+      });
+      // Pickups and throws move stones between floor, hand and flight; none appear or vanish.
+      if (state.groundStones.length + Number(state.carrying) + Number(state.stone !== null) !== player.stoneCount()) throw new Error('Checkpoint stones differ from the room.');
+    }
     player.state = state;
     return player;
   }
@@ -148,9 +181,13 @@ export class PlayerSimulation {
           if (command.phase === 'hold') next.throwHeld = next.carrying;
           else if (command.phase === 'cancel') next.throwHeld = false;
           else {
-            if (next.throwHeld && next.carrying) {
+            // One stone flies at a time; a landed stone stays on the floor to be picked up again.
+            if (next.throwHeld && next.carrying && !(next.stone && next.stone.remaining > 0)) {
               const dx = command.aim.x - next.x, dy = command.aim.y - next.y, length = Math.hypot(dx, dy);
-              if (length > 0.05) { next.stone = { x: next.x, y: next.y, vx: dx / length * 6, vy: dy / length * 6, remaining: Math.min(length, 3.5) / 6 }; next.carrying = false; }
+              if (length > 0.05) {
+                if (next.stone && next.groundStones) next.groundStones.push({ x: next.stone.x, y: next.stone.y });
+                next.stone = { x: next.x, y: next.y, vx: dx / length * 6, vy: dy / length * 6, remaining: Math.min(length, 3.5) / 6 }; next.carrying = false;
+              }
             }
             next.throwHeld = false;
           }
@@ -162,7 +199,12 @@ export class PlayerSimulation {
           else if (next.cloak && !next.cloak.used && this.room.cloak && Math.hypot(next.x - this.room.cloak.x, next.y - this.room.cloak.y) <= CLOAK.reach) {
             next.cloak.used = true; next.cloak.remaining = CLOAK.durationSteps;
           }
-          else if (!next.carrying && next.stone?.remaining === 0 && Math.hypot(next.x - next.stone.x, next.y - next.stone.y) < 0.6) { next.carrying = true; next.stone = null; }
+          else if (!next.carrying && next.stone?.remaining === 0 && Math.hypot(next.x - next.stone.x, next.y - next.stone.y) < STONE_REACH) { next.carrying = true; next.stone = null; }
+          else if (!next.carrying && next.groundStones?.some((p) => Math.hypot(next.x - p.x, next.y - p.y) < STONE_REACH)) {
+            const distance = (p: { x: number; y: number }) => Math.hypot(next.x - p.x, next.y - p.y);
+            const nearest = next.groundStones.reduce((best, p, index) => distance(p) < distance(next.groundStones![best]!) ? index : best, 0);
+            next.groundStones.splice(nearest, 1); next.carrying = true;
+          }
           else if ([3, 4, 5].includes(this.floors[this.cell(next.x, next.y)]!)) next.hiding = !next.hiding;
           break;
         }

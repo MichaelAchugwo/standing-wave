@@ -1,5 +1,77 @@
 # Fallen stones and physical actor contact
 
+## October 15 (fix) — a hall above the bed; the decoy is the lesson, sneaking is not
+
+Two review findings against part 2 held up on the CPU:
+
+- **The lure depended on clipping the opening's lip.** The shipped aim (68, 38) never reached the bay; it stopped on the diagonal opening's lower lip. Throws that really landed in the bay, or were aimed at its middle, mostly left the creature in the corridor. The part 2 text below cites "`route3` traces" for this; no such output existed under `artifacts/opening2/`, and `route3.ts` built a different candidate. That citation was wrong.
+- **The crossing did not need sneaking.** After the throw, walking or running across the grate finished faster than the recorded sneak with no hunt. The old `decoy.test.ts` walking case stopped after 70 ticks and only checked that the alert rose, never whether the walker got through. The claims below that chapter 3 "combines the decoy with sneaking" and that a walk is "one heard sound short of a hunt" are withdrawn.
+
+**New layout** (`fallenStones()` in `tools/gameplay/opening-layout.ts`; inclusive cells):
+
+| Space | Cells | Notes |
+| --- | --- | --- |
+| Starting alcove, spawn (55, 55) | x 10–59, y 20–62 | moss floor; loose stones at (50, 58) and (46, 52), as before |
+| Low tunnel (too low for the creature) | x 60–63, y 51–60 | thicket, as are the corridor's first cells x 64–72 |
+| Exit corridor | x 64–117, y 50–61 | plain floor, moss along its far end and south wall |
+| Bed, creature facing east | (84, 55) | its body fills the corridor |
+| Hall above the bed | x 64–102, y 22–49 | moss floor, five-cell moss lining; open interior x 69–97, y 27–49 |
+| Exit | (109, 55) | |
+
+There is no diagonal opening, bay or grate any more. The throw is made from the tunnel mouth, from which every part of the hall is within the 3.5 m throw.
+
+**Why it holds now.** The creature faces along the corridor, so its ears sit north and south of its head. A landing anywhere in the hall therefore arrives from the side: its bearing is unambiguous, and its belief, the mirror probe and the seeded probes all fall inside the hall. It searches there and leaves the corridor open for the whole search. Facing north (as in the previous fixer's candidate `c3c`), the front/back mirror pointed back into the corridor and the creature came down mid-search. The thicket tunnel matters too. With an air tunnel, a sneaking approach along the tunnel's top or bottom edge was heard (rows 52 and 58), and the throws that followed mostly failed. A narrower thicket tunnel (rows 52–58, corridor end left open) sent the creature east or west along the corridor after throws from rows 53.5 and 56.5 even though nothing was heard before them; that was not traced further and the variant was dropped.
+
+**The throw must be preceded by silence.** A sound the creature hears in the 12 ticks before the stone lands opens the same sound episode, and the stone does not override its bearing. The first browser run found this on desktop: the player stopped 5 cm further east (x 62.6) before throwing, one sneaking step there was heard, and the creature searched east down the corridor. On the CPU, throws from x 62.63, 63 and 63.4 failed the same way while throws from x 61–62.3 worked (`artifacts/opening3/experiments/fix2/desk2.mts`). The corridor's thicket was then extended from x 67 to x 72. Throws from anywhere between the tunnel mouth and x 68 are now unheard beforehand and all lure. On a fresh build of the extended map the campaign browser spec passes on desktop and emulated phone, throwing from x 62.5 and 62.4 (`artifacts/gameplay/opening3-browser-c-20261015.json`; an 18:01 pass recorded during the fix served the older build and does not count, see CAMPAIGN.md).
+
+**Lure tolerance** (`node --import tsx tools/gameplay/opening-arms.ts --chapter=3 --lure --out=…`; report `artifacts/opening3/ch3-lure-b-20261015.json`, SHA-256 `f2c43692…bdb6`; the first report, `ch3-lure-20261015.json`, is the 40-throw grid on the x 67 map):
+
+- 49 throws: a 5 × 4 grid over the hall's open interior (x 72–96, y 30–46) from the middle of the tunnel mouth (62, 55); every other grid point from its two ends (62, 52) and (62, 58); and the middle and two opposite corners from x 63.4, 66 and 68. None was heard before the throw and none caused a hunt.
+- 48 throws landed on their aim. Each drew the creature off the corridor (centre north of row 45) within 2.3–5.8 s and kept it there for 3.9–8.4 s at a stretch.
+- The 49th, (72, 30) from (62, 52), clipped the corner above the tunnel mouth at (63, 50.5). It still drew the creature up, but only after 8.7 s and for 2.4 s.
+
+**Arms on the final map** (`opening-arms.ts --chapter=3`; reports `artifacts/opening3/ch3-arms-20261015.json` and, on the final map, `ch3-arms-b-20261015.json`, identical outcomes, SHA-256 `5bca287b…3d99` for both):
+
+| Arm | Outcome |
+| --- | --- |
+| Solution: sneak into the tunnel mouth, throw at the hall's middle (84, 38), wait until it is up in the hall, **walk** past the bed | completes, 351 ticks, no hunt, closest 0.92 m |
+| The same with the crossing sneaked | completes, 553 ticks, no hunt |
+| The same with the crossing run | completes, 297 ticks, no hunt |
+| The same without the throw | never passes the bed: the walker is heard pressing into the sleeping body, hunted and caught (130 capture ticks) |
+
+So the chapter teaches the decoy: without a stone the corridor is shut, with one landing anywhere in the hall it opens for 4–8 s. **Sneaking is not required here**, and the recorded solution walks. Making a walk across fail did not work in any candidate: the creature is deaf while it walks up into the hall, and while it searches, its own footsteps and calls raise its noise floor above an ordinary step. Five candidates that tried (an iron grate under the hall or along the whole corridor, and a version entered from the corridor's far end so the walk ran head-on toward the hall) are recorded in `artifacts/opening3/ch3-failed-candidates-20261015.txt` with their builders under `artifacts/opening3/experiments/`.
+
+**Solution and tests.** `chapter-3-solution.json`: 351 ticks, levelHash `3468e53d…cc34`, final hash `87f708de…74aa`, identical in two fresh processes. `tests/unit/decoy.test.ts` replays it with and without its throw (`{ completed: false, impacts: 0, hunts: 0, inHall: false }` and `{ completed: true, impacts: 1, hunts: 0, inHall: true }`). It also throws at the hall's middle and its four inner corners from the tunnel mouth, plus the middle from both ends of the mouth and from x 66 inside the thicket. Each throw must land within a cell of its aim, be unheard beforehand, put the creature in the hall within 7 s and keep it there at least 3.5 s. `tests/unit/fair-contact.test.ts` moved its fixed position to (6.05, 4.61) m, legal corridor floor beside the new bed; its assertions are unchanged.
+
+What this does not cover: no human, first-time-player or real-phone check; no GPU parity run of the new encounter; no 100-seed corpora.
+
+## October 15 (part 2) — loose stones, a shallow bay and an iron grate
+
+Superseded for chapter 3's map, solution and claims by the section above; the loose-stone rules below still apply.
+
+**Loose stones.** A chapter may author `groundStones`: one to four `{x, y}` cells. `parseChapter` requires each to be distinct, open floor (walkable, not stone, inside the halo) and a place the player can stand, and rejects them beside a hand bell.
+
+- **Pickup.** The ordinary interact picks up the nearest loose stone within 0.6 m (`STONE_REACH`, the same reach as the thrown stone) when the hands are empty. Priority is exit, cloak, the thrown stone, then loose stones, then hiding.
+- **Throwing again.** If a landed stone is still on the floor when another is thrown, it becomes a loose stone, so nothing vanishes. Only one stone flies at a time: a release while one is in the air keeps the stone in hand and launches nothing.
+- **State.** The floor stones are optional player state (`PlayerState.groundStones`, metres), present only in rooms that author them, like the cloak. Every other room's player state, final hashes and checkpoints are unchanged; the paired regression reproduces all seven other levels' final hashes.
+- **Restore.** `PlayerSimulation.restore` requires the key exactly when the room authors stones and checks every stone is on playable floor. It also checks that floor stones + held + thrown equals authored + carried in. In a room without floor stones the old rule (nothing in hand while a stone is out) still applies.
+- **Checkpoints.** The checkpoint version did not change. The level hash binds the authored stones, and restore rejects a player state whose stones do not match the room (`tests/unit/ground-stones.test.ts`).
+- **Callers.** The page, `listening-room.ts`, `trace-solution.ts` and the new tools pass the stones through `chapterPlayerRoom`. `tools/gameplay/bot-trial.ts` and `tools/acoustic-lab/encounter.ts` still build their player without them. Neither interacts away from the exit, so their behaviour is the same, but their player state omits the loose stones.
+
+**Chapter 3 now combines the decoy with sneaking.** The deep side hall became a shallow, moss-floored bay (x 64–80, y 35–48) that opens straight onto the corridor. An iron grate (metal floor, x 64–82) runs under it. The alcove, diagonal opening, low passage and creature-blocked corridor are unchanged. Loose stones lie at (50, 58) and (46, 52) in the alcove. Full layout table: [CAMPAIGN.md](CAMPAIGN.md).
+
+- **The solution** throws at (68, 38). The stone stops on the opening's lip at about (62.5, 45.2), and the creature walks up into the bay to (67, 40). The player sneaks into the low passage and waits until the creature's centre is north of y 46 (tick 242), sneaks across the grate to x 86 and walks to the exit: 475 ticks, no hunt, alert never above the landing's 1, closest approach 0.65 m.
+- **Walking versus sneaking** (measured with the same log, only the grate leg changed; `tests/unit/decoy.test.ts` and `artifacts/gameplay/opening2-contrast-20261015.json`). The recorded sneak is never heard. Walking that leg is heard at ticks 266–269 and 288 and raises the alert to 2, one heard sound short of a hunt.
+- **Why the grate.** On a plain floor the first candidate walked past unheard: the creature's own footsteps had just raised its noise floor. The moss floor in the bay keeps its own steps quieter, and the grate doubles the player's.
+- **Counterfactual.** The same log without the throw stays blocked at the creature's body with no hunt, no capture and no move into the bay. The test asserts exactly the earlier outcomes, `{ completed: false, impacts: 0, hunts: 0, sideRoom: false }` and `{ completed: true, impacts: 1, hunts: 0, sideRoom: true }`. It also keeps the 0.6 m separation floor and the no-capture check on every tick. Its timeout rose from 60 to 120 s for the longer log.
+- **Fairness.** `tests/unit/fair-contact.test.ts` passes unchanged: its fixed position (6.367, 4.727) m is still legal corridor floor beside the creature's bed, now on the grate.
+- **Two throws.** A wasted first throw onto the alcove floor, then the loose stone at (50, 58) and a second throw, also finishes (1,114 ticks, two impacts, no hunt; `artifacts/opening2/twothrow.txt`). Nine aims within a cell of (68, 38) all bring the creature into the bay (`aimsweep-1.txt`). The aim matters, though. Throws that land in the bay's top-left corner, or into its middle from (50, 50), left the creature in the corridor or sent it east, because it misjudges the bearing.
+- **Chapter 2's carried stone** lands in a bare niche when thrown flat through the bars, but does not lure the creature off the grate lane; see CAMPAIGN.md.
+
+Rejected chapter 3 candidates and their traces are listed in CAMPAIGN.md and kept under `artifacts/opening2/`. This is CPU evidence; no GPU parity run of the new encounter, no human or first-time-player check, and no real phone.
+
+October 15 presentation follow-up (before part 2): chapter 3's introduction no longer describes the throw; it is an atmosphere-only line, and the safe alcove, the carried stone and the diagonal opening carry the lesson. The exit glyph now appears only when sound reaches the exit cell (see [CAMPAIGN.md](CAMPAIGN.md)). The map, creature, solution and hashes below are unchanged; `tools/gameplay/opening-layout.ts` reproduces the map exactly.
+
 October 15 follow-up: the [stable listening sequence](MONSTER_LISTENING.md) requires 48 additional waiting ticks in the chapter-three solution before the unchanged crossing. The 337-tick replay exits without hunts/captures; the no-throw counterfactual stays blocked. The physical level, throw, source strengths and movement speed are unchanged. Historical timings and hashes below belong to their recorded revisions.
 
 Development after `ee3857c`, 2026-10-14. Chapter 3, **Fallen stones**, follows Behind the bars through the ordinary exit link. It is an authored decoy draft, not completed M5/campaign acceptance. Physics, hearing thresholds and the three-class acoustic field are unchanged.

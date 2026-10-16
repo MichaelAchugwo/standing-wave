@@ -9,7 +9,7 @@ import { GlassMechanisms } from '../../src/world/glass';
 import { SoundDoors } from '../../src/world/sound-doors';
 import { advanceRoomTick } from '../../src/world/room-tick';
 import { parseReplay } from '../../src/core/replay';
-import { loadChapter } from '../../src/game/campaign';
+import { chapterPlayerRoom, loadChapter } from '../../src/game/campaign';
 import { loadChapterDraft } from '../../src/game/chapter-drafts';
 import { freshHandBell } from '../../src/game/hand-bell';
 
@@ -24,7 +24,7 @@ const { width, height, halo, materials, floors, map, ambient, roomData } = chapt
 let glass = chapter.glass.length ? new GlassMechanisms(chapter.glass, map, halo) : undefined;
 let doors = chapter.doors.length ? new SoundDoors(chapter.doors, map, halo) : undefined;
 const solver = new CpuAcoustics({ width, height, halo, components: 3, debug: false }, materials);
-const room = { carriedStone: chapter.carriedStone, exit: roomData.exit, ...(chapter.handBell ? { handBell: true } : {}) };
+const room = chapterPlayerRoom(chapter);
 let bell = chapter.handBell ? freshHandBell() : undefined, player = new PlayerSimulation(map, roomData.spawn, floors, room);
 let monster = chapter.monster ? new MonsterBody(map, chapter.monster, floors) : undefined;
 const sensors = [...chapter.sensors(player.snapshot()), ...(monster?.ears() ?? []), ...(glass?.sensors ?? []), ...(doors?.sensors ?? [])];
@@ -39,6 +39,7 @@ for (let tick = 0; tick < replay.durationTicks; tick++) {
   const p = player.snapshot(), m = monster?.snapshot(), b = m?.listener.brain, mode = m?.state.mode ?? '-';
   if (tick % every === 0 || mode !== lastMode || inputs.length || result.caught || p.completed) {
     console.log(JSON.stringify({ tick, input: inputs.map((i) => i.kind + ('phase' in i ? ':' + i.phase : '')).join(',') || undefined, player: [c(p.x), c(p.y)], stone: p.stone ? [c(p.stone.x), c(p.stone.y)] : undefined,
+      groundStones: p.groundStones?.map((s) => [c(s.x), c(s.y)]),
       creature: m ? [c(m.state.pose.x), c(m.state.pose.y)] : undefined, mode, alert: b?.alert, memory: b?.memory ? [c(b.memory.x), c(b.memory.y)] : null,
       probes: b?.search ? b.search.probes.map((q) => [c(q.x), c(q.y)]) : undefined, caught: result.caught || undefined, completed: p.completed || undefined }));
   }
