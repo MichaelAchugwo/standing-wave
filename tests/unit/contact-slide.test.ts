@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { loadChapter } from '../../src/game/campaign';
+import { parseChapter } from '../../src/game/campaign';
+import { chapterContent, FLOOR, LayoutGrid, MATERIAL, rect } from '../../tools/gameplay/opening-layout';
 import { loadChapterDraft } from '../../src/game/chapter-drafts';
 import { PLAYER, PlayerSimulation } from '../../src/game/player';
 import { AcousticTicks } from '../../src/acoustics/tick';
@@ -8,6 +9,24 @@ import { circleAxis } from '../../src/world/collision';
 import { CONTACT_TOLERANCE, MonsterBody, MONSTER_BODY } from '../../src/world/encounter';
 
 const cs = 5 / 64, reach = PLAYER.radius + MONSTER_BODY.radius, chapel = loadChapterDraft(5);
+
+/** Chapter 3 as it stood when this regression was found (codex/gameplay-dynamics a0d76b2): a deep
+ * side hall (x 64-78) turning into the exit corridor. The shipped chapter 3 has
+ * since been redrawn, so the turn whose cut-off inner corner caught the sliding
+ * body is rebuilt here from that revision's layout. */
+function sideHallChapter() {
+  const grid = new LayoutGrid(128, 96, 8);
+  grid.paint(grid.shell, { material: MATERIAL.stone, floor: FLOOR.plain });
+  const carve = (x0: number, y0: number, x1: number, y1: number, floor: number) => grid.paint(rect(x0, y0, x1, y1), { material: MATERIAL.air, floor });
+  carve(10, 20, 59, 62, FLOOR.moss); carve(64, 15, 78, 62, FLOOR.plain); carve(64, 49, 117, 62, FLOOR.plain);
+  for (let y = 33; y <= 50; y++) {
+    const from = Math.max(60, 63 - Math.floor((y - 33) / 2)), to = Math.min(63, 60 + Math.floor((50 - y) / 2));
+    if (from <= to) carve(from, y, to, y, FLOOR.moss);
+  }
+  carve(60, 51, 63, 60, FLOOR.moss);
+  grid.lineCarvedEdges();
+  return parseChapter(chapterContent(3, grid, { spawn: { x: 55, y: 55 }, exit: { x: 109, y: 55 }, carriedStone: true, monster: { home: { x: 87, y: 55 }, heading: Math.PI, seed: 3917 } }));
+}
 
 /** A chapel creature restored at a pose with a fixed velocity, ready to step. */
 function body(pose: { x: number; y: number }, velocity: { x: number; y: number }) {
@@ -73,7 +92,7 @@ it('keeps a creature pressing into a still player at an angle in contact at ever
 it('never slides off its own route grid while hunting into a still player beside a wall', async () => {
   // Chapter 3: an earlier slide carried the body into the cut-off inner corner of
   // a turn, where routes cannot begin, and the next route request ended the run.
-  const c = loadChapter(3), P = { x: 6.2424, y: 4.7050 }, block = (t: number) => ({ firstStep: t * 14 + 1, count: 14, sensorCount: 5, pressure: new Float32Array(70), attribution: { components: 3 as const, pressure: new Float32Array(210) } });
+  const c = sideHallChapter(), P = { x: 6.2424, y: 4.7050 }, block = (t: number) => ({ firstStep: t * 14 + 1, count: 14, sensorCount: 5, pressure: new Float32Array(70), attribution: { components: 3 as const, pressure: new Float32Array(210) } });
   const warm = new MonsterBody(c.map, c.monster!, c.floors);
   for (let t = 0; t < 2; t++) { const p = warm.prepare(); for (let k = 0; k < 14; k++) p.step({ x: 0.5, y: 0.5 }); p.finish(block(t)); }
   const s0 = warm.snapshot(), brain = { ...s0.listener.brain, mode: 'hunt', modeStep: 28, lastHeard: 28, alert: 3, alertStep: 28, legStep: 28, memory: { x: P.x, y: P.y, uncertainty: 0.2, heardStep: 28 } };
