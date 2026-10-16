@@ -9,7 +9,7 @@ const m = (cell: number) => (cell + 0.5) * 0.078125;
 export interface Leg { direction: Direction; axis: 'x' | 'y'; past: number; sneak: boolean }
 
 export const BARS = Object.freeze({
-  exit: { x: m(48), y: m(15), radius: 0.45 },
+  exit: { x: m(49), y: m(11), radius: 0.45 },
   /** Through the alcove's moss and the overgrown way out, then walking the thicket band. */
   toCorridor: [
     { direction: 'down', axis: 'y', past: m(46), sneak: true },
@@ -35,8 +35,9 @@ export const STONES = Object.freeze({
   aim: { x: m(84), y: m(38) },
   /** The creature counts as up in the hall, off the corridor, once its centre is north of this. */
   hall: m(45),
-  /** Walk along the corridor past its empty bed to the exit. */
+  /** Sneak along the corridor past its empty bed to the exit: the hall opens onto the
+   * corridor right above this crossing, and a walking step there is heard. */
   toExit: [
-    { direction: 'right', axis: 'x', past: m(106), sneak: false },
+    { direction: 'right', axis: 'x', past: m(106), sneak: true },
   ] as readonly Leg[],
 });

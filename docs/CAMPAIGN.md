@@ -1,5 +1,22 @@
 # Authored opening halls
 
+**Review fixes after the merge into `codex/gameplay-dynamics` (October 16).** An adversarial review of the merged chapters found two loopholes, each reproduced in a fresh process, and both are now closed:
+
+- **Chapter 2: the short lane reached the old exit right after a clap** (447 ticks; reviewer replay `ch2-short-walk-replay.json`). The exit at (48, 15) had a 0.45 m reach that extended into the top of the creature's bed, which is empty while the creature searches the hall.
+  - **Fix:** the exit moves to (49, 11), at the top of the hall. The hall is only 0.94 m tall and the creature 0.84 m, so whenever the creature is in the hall, a player coming up from the bed is held below it.
+  - **Evidence:** 16 runs clapping and then going straight up the short lane, walking and running at eight lane offsets, never came within 9.6 cells of any row-11 exit candidate (reach 5.76 cells). The old exit was reached at 5.54 cells.
+  - **New arms:** `shortClapWalk`, `shortClapRun` and `shortClapWalkMiddle` in `tools/gameplay/opening-arms.ts`, tested in `bars-lanes.test.ts`, are all blocked.
+- **Chapter 3: the chapter could be finished with no throw** (797 ticks; reviewer replay `ch3-hall-sneak-replay.json`). The player sneaked up into the hall, across it above the bed, and down its east lining past the sleeping body.
+  - **Fix:** rock now separates the hall from the corridor from just east of the bed's centre (x 82–102, y 47–49), with moss-lined faces. The hall opens onto the corridor only above and west of the bed.
+  - **Evidence:** a static check finds no player route to the exit with the creature anywhere within 0.25 m of its home. The arms `hallSneak`, `hallWalk`, `hallRun` and `hallSneakAfterSleep` are all blocked at the rock (tested in `decoy.test.ts`).
+  - **Side effects:** a throw aimed at the hall's low south-east part now strikes the rock and drops just above the bed. With the opening now right over the crossing, a walked crossing is heard and starts a hunt (the walker still gets out first). The recorded solution therefore sneaks the crossing: 548 ticks, no hunt. A run still gets through unhunted (292 ticks).
+- **Smaller fixes.**
+  - The corridor's top row at x 64–72 is now thicket too, closing the sneaking step a review found audible there.
+  - `bars-lanes.test.ts` now counts an arm as blocked only when a held leg runs out its whole 30 s cap (or the player is caught). Its old 10 s cut-off would have passed a hold that the creature later gives up.
+  - The hand-bell browser spec asserts that the bell is solid, not that it blocks: the doorway assist steers round a free-standing bell met near its edge.
+
+Final arms: `artifacts/opening4/ch2-arms-final.json` and `ch3-arms-final.json`. The lure grid with the rock is `ch3-lure-wall-1.json`: 47 of 49 throws lure, with no hunts or catches. One throw struck the rock and drew the creature up only briefly; one steep throw from the tunnel's top row clipped the tunnel ceiling and never reached the hall. New level hashes: chapter 2 `8f00c652…3b43`, chapter 3 `49f67959…cc76`. The opening branch's evidence was copied from `D:/sw-opening/artifacts` into this worktree's ignored `artifacts/` before cleanup.
+
 ## October 15 (fix) — chapter 2's short lane closed, chapter 3's lure made robust
 
 This follows a review of part 2 (below) and a merge of `codex/gameplay-dynamics` (the arrival-latch fix, the contact slide and the `run` probe arm; merged again at `741040c`, which brought only docs and a chapel-plan tool). Part 2's chapter 2 and 3 maps, solutions and claims are superseded here; Arrival is unchanged.
@@ -8,9 +25,9 @@ This follows a review of part 2 (below) and a merge of `codex/gameplay-dynamics`
 
 - **1 · Arrival**: unchanged. The exit glyph's sound reveal now applies only to the campaign chapters; drafts keep an always-visible exit (see the exit reveal paragraph further down).
 - **2 · Behind the bars**: clap at the bars and the creature climbs out of its moss bed into the exit hall behind them, searches it and lies down again. Two ways lead on from the overgrown way out:
-  - the **short lane**, an overgrown passage straight up from the band, ends in the creature's bed. Its body fills the bed, and awake it is only ever in the bed or the hall, so the lane never reaches the exit at any pace;
+  - the **short lane**, an overgrown passage straight up from the band, ends in the creature's bed. Its body fills the bed, and awake it is only ever in the bed or the hall, so the lane never reaches the exit at any pace (since the review fix, which moved the exit to (49, 11) so that its reach no longer extends into the bed);
   - the **long lane**: a thicket band (quiet at a walk), then about 9 m of echoing band end, corridor and gallery leading into the hall. Walking there is heard by a creature that has slept undisturbed for a while, sneaking is not; heard, the creature climbs into the hall and blocks the gallery. Walking it during the search after a clap or just after the creature lies down, or running it, can still get through (arms below).
-- **3 · Fallen stones**: sneak into the mouth of a low thicket tunnel, throw a stone anywhere into the hall above the sleeping creature, and cross the corridor past its empty bed while it searches the hall. Without a stone the corridor stays shut. Details in [DECOYS.md](DECOYS.md).
+- **3 · Fallen stones**: sneak into the mouth of a low thicket tunnel, throw a stone anywhere into the hall above the sleeping creature, and cross the corridor past its empty bed while it searches the hall. Without a stone the corridor stays shut. Since the review fix, rock between the hall and the corridor east of the bed also closes the way round through the hall. Details in [DECOYS.md](DECOYS.md).
 
 **Behind the bars layout** (`behindTheBars()` in `tools/gameplay/opening-layout.ts`; inclusive cells):
 
@@ -19,7 +36,7 @@ This follows a review of part 2 (below) and a merge of `codex/gameplay-dynamics`
 | Barred alcove, spawn (30, 36) | x 9–43, y 9–49 | air, plain floor; bare north wall; thicket on its west and south sides (y 40–49) |
 | Overgrown way out (0.78 m) | x 13–22, y 50–54 | thicket |
 | Bars, onto the exit hall only | x 44–45, y 9–20 | two-cell rods, two-cell air gaps; stone below y 20 |
-| Exit hall, exit (48, 15) | x 46–59, y 9–20 | moss floor, thicket y 9–10 |
+| Exit hall, exit (49, 11) (was (48, 15) before the review fix) | x 46–59, y 9–20 | moss floor, thicket y 9–10 |
 | Creature's bed, home (52, 38), facing west | x 46–58, y 21–43 | thicket |
 | Short lane | x 46–55, y 44–52, foot x 46–51, y 53–54 | thicket, too narrow for the creature |
 | Thicket band | x 9–89, y 55–72 | thicket |
@@ -70,14 +87,14 @@ No arm was hunted or caught. The short lane is closed for every gait and approac
 **Solutions** (`tools/gameplay/opening-route.ts --chapter=2|3 --out=…`; re-recording reproduces both committed logs):
 
 - **Behind the bars**, 1482 ticks (24.7 s). Clap at the bars; sneak down into the moss, west and down the way out; walk east along the thicket band to x 86; wait until it sleeps; sneak east to x 112, up the echoing corridor and west along the gallery; use the exit. Heard only the clap (ticks 7–13). levelHash `a32b3365…a03b`, final hash `f3528172…b773` (the same inputs as before the north wall was bared, when they ended at `92bbf7d7…d4af`).
-- **Fallen stones**, 351 ticks (5.85 s). Sneak into the tunnel mouth, throw at (84, 38), wait until the creature's centre is north of row 45, walk to x 106, use the exit. levelHash `3468e53d…cc34`, final hash `87f708de…74aa`.
+- **Fallen stones**, 548 ticks (9.13 s) since the review fix: sneak into the tunnel mouth, throw at (84, 38), wait until the creature's centre is north of row 45, **sneak** to x 106, use the exit (levelHash `49f67959…cc76`). Before the fix it walked the crossing: 351 ticks, levelHash `3468e53d…cc34`.
 
 Both replay with completed true, zero hunts and zero catches, with identical final hashes in two fresh processes (`tools/gameplay/listening-room.ts --chapter=2|3`).
 
 **Evidence** (from `D:/sw-opening`):
 
 - **Paired regression.** `node --import tsx tools/gameplay/run.ts --out=…` passes G1 and G4 for all nine shipped levels (each solution replayed in two fresh processes, no hash mismatch); Arrival `22b99112…4b5a` and the six prototype rooms keep their final hashes, chapter 2 ends at `f3528172…b773` and chapter 3 at `87f708de…74aa`. Final report, after the merge at `741040c`: `artifacts/gameplay/opening3-paired-solutions-c-20261015.json`, SHA-256 `878f457e…8fde`, fixture `bbcc96ba…70c7`. Earlier reports: `opening3-paired-solutions-20261015.json` (`9b76f9d`) and `-b-` (`9f5ae98`, `8d27d044…40a9`).
-- **Bot prefixes**, at `dc7d313`, `9f5ae98` and `741040c` (clean tree): reckless 3/3 caught in each chapter, frozen 4/4 with zero captures ([BOT_TESTING.md](BOT_TESTING.md)).
+- **Bot prefixes**, at `dc7d313` and `741040c` (clean tree) and `9f5ae98` (marked dirty: only docs were uncommitted, and the source fingerprint equals the committed tree's): reckless 3/3 caught in each chapter, frozen 4/4 with zero captures ([BOT_TESTING.md](BOT_TESTING.md)).
 - **Unit tests**: 298 tests in 61 files pass at `741040c` (`artifacts/gameplay/opening3-unit-full-c-20261015.log`); `tsc --noEmit` and `eslint .` are clean. `tests/unit/bars-lanes.test.ts` (new) replays the chapter 2 solution and plays six of the arms above; `tests/unit/decoy.test.ts` covers chapter 3 (see DECOYS.md).
 - **Browser**, fresh `npm run build` at `741040c` (docs uncommitted), `SW_BROWSER_PORT=4193 SW_AUDIO_OUTPUT=fake npx playwright test` with the campaign, captions, settings, offline, offline-update, progress and audio-flow specs: 22 passed, none skipped, flaky or failed, 4.9 min (`artifacts/gameplay/opening3-browser-c-20261015.json`, SHA-256 `555a8c7c…0e8d`). The campaign spec completes chapters 1–3 on desktop and emulated phone; its chapter 3 throws were made from x 62.5 (desktop) and 62.4 (phone) cells and landed at (84.0, 38.0). Both caption cases now see a creature caption after the clap.
 - **After the merge**, before any layout change, the part 2 solutions still completed with no hunt, though with new final hashes (`9dc9fe26…` and `2f7b0f54…`), because the creature's search and arrival changed.

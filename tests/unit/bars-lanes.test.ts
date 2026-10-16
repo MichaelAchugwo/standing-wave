@@ -12,20 +12,20 @@ import { playScenario, type Step } from '../../tools/gameplay/opening-play';
 import { BARS_ARMS } from '../../tools/gameplay/opening-arms';
 
 const c = loadChapter(2);
-/** Ten seconds pressed against the creature without getting past it. */
-const HELD = 600;
-
-/** Play ordinary held inputs on the complete CPU world until the exit is used
- * or the player has spent HELD ticks within contact distance of the creature. */
+/** Play ordinary held inputs on the complete CPU world until the exit is used,
+ * the player is caught, or a held leg runs out its own time cap without reaching
+ * its landmark. A blocked arm must end that way: an early cut-off after some
+ * seconds pressed against the creature would pass a hold it later gives up (in
+ * some arms it went back to bed after 7-10 s and the player then got through). */
 async function arm(steps: readonly Step[]) {
   let held = 0;
-  const run = await playScenario(c.content, steps, { lenient: true, maxTicks: 4000, stop: (world) => {
+  const run = await playScenario(c.content, steps, { lenient: true, maxTicks: 6000, stop: (world) => {
     const pose = world.monster!.state.pose;
     if (Math.hypot(world.player.x - pose.x, world.player.y - pose.y) < 0.62) held++;
-    return world.player.completed || held >= HELD;
+    return world.player.completed;
   } });
   // Northmost point reached east of the bars (the alcove itself lies further north).
-  return { completed: run.completed, catches: run.catches, held, northmost: Math.min(...run.records.filter((r) => r.player.x > 44).map((r) => r.player.y)) };
+  return { completed: run.completed, catches: run.catches, held, blockedLeg: run.failed ?? null, northmost: Math.min(...run.records.filter((r) => r.player.x > 44).map((r) => r.player.y)) };
 }
 
 describe('behind the bars: the short lane is closed; walking the long lane past a settled creature is stopped', () => {
@@ -53,27 +53,36 @@ describe('behind the bars: the short lane is closed; walking the long lane past 
     for (const name of ['shortWalk', 'shortRun'] as const) {
       const run = await arm(BARS_ARMS[name]);
       expect({ name, completed: run.completed }).toEqual({ name, completed: false });
-      expect(run.catches > 0 || run.held >= HELD).toBe(true);
+      expect(run.catches > 0 || run.blockedLeg !== null).toBe(true);
       // The body in its bed, or in the hall above it, keeps the player out of the hall (y 20 and less).
       expect(run.northmost).toBeGreaterThan(21);
     }
-  }, 240000);
+  }, 900000);
+
+  it('clapping and going straight up the short lane while it is in the hall never reaches the exit', async () => {
+    // A review found this reached the old exit (48, 15): its reach extended into the top of the bed.
+    for (const name of ['shortClapWalk', 'shortClapRun', 'shortClapWalkMiddle'] as const) {
+      const run = await arm(BARS_ARMS[name]);
+      expect({ name, completed: run.completed }).toEqual({ name, completed: false });
+      expect(run.catches > 0 || run.blockedLeg !== null).toBe(true);
+    }
+  }, 900000);
 
   it('a quiet approach, or a clap and a wait until it sleeps, does not open the short lane', async () => {
     for (const name of ['shortQuietThenRun', 'shortClapWaitWalk'] as const) {
       const run = await arm(BARS_ARMS[name]);
       expect({ name, completed: run.completed }).toEqual({ name, completed: false });
-      expect(run.catches > 0 || run.held >= HELD).toBe(true);
+      expect(run.catches > 0 || run.blockedLeg !== null).toBe(true);
       expect(run.northmost).toBeGreaterThan(21);
     }
-  }, 240000);
+  }, 900000);
 
   it('walking the long lane from the spawn, or running it after a clap, is stopped in the gallery', async () => {
     for (const name of ['longWalk', 'longClapRun'] as const) {
       const run = await arm(BARS_ARMS[name]);
       expect({ name, completed: run.completed }).toEqual({ name, completed: false });
       // The gallery is too low for the creature; it holds the hall the player has to cross.
-      expect(run.catches > 0 || run.held >= HELD).toBe(true);
+      expect(run.catches > 0 || run.blockedLeg !== null).toBe(true);
     }
-  }, 240000);
+  }, 900000);
 });

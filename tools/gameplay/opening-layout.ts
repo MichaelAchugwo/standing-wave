@@ -159,7 +159,7 @@ function behindTheBars() {
   thicket(rect(9, 55, 89, 72)); // thicket band
   open(rect(90, 55, 105, 72), FLOOR.moss); // the band's echoing east end
   open(rect(106, 21, 118, 72), FLOOR.moss); // echoing east corridor
-  return chapterContent(2, grid, { spawn: { x: 30, y: 36 }, exit: { x: 48, y: 15 }, carriedStone: true, monster: { home: { x: 52, y: 38 }, heading: Math.PI, seed: 3917 } });
+  return chapterContent(2, grid, { spawn: { x: 30, y: 36 }, exit: { x: 49, y: 11 }, carriedStone: true, monster: { home: { x: 52, y: 38 }, heading: Math.PI, seed: 3917 } });
 }
 
 /** 3 · Fallen stones: halls carved from solid rock and lined with moss where
@@ -189,9 +189,15 @@ function fallenStones() {
   carve(rect(64, 22, 102, 49), FLOOR.moss); // the hall above the bed
   grid.lineCarvedEdges();
   moss(rect(64, 22, 102, 26)); moss(rect(64, 22, 68, 49)); moss(rect(98, 22, 102, 49)); // the hall's lining
+  // Rock between the hall and the corridor from just east of the bed's centre, lined
+  // like every other face: the hall opens onto the corridor only above and west of
+  // the bed, so a player in the hall can come down only on the creature's west side.
+  grid.paint(rect(82, 47, 102, 49), { material: MATERIAL.stone });
+  grid.lineCarvedEdges();
   moss(rect(64, 59, 117, 61)); moss(rect(103, 50, 117, 52)); moss(rect(115, 50, 117, 61)); // the corridor's
   // The tunnel and the corridor's west end are thicket: steps there die in the moss, so the throw is made unheard.
   grid.paint(rect(60, 51, 72, 60), { material: MATERIAL.moss, floor: FLOOR.moss });
+  grid.paint(rect(64, 50, 72, 50), { material: MATERIAL.moss, floor: FLOOR.moss }); // and the corridor's top row there
   return chapterContent(3, grid, { spawn: { x: 55, y: 55 }, exit: { x: 109, y: 55 }, carriedStone: true, monster: { home: { x: 84, y: 55 }, heading: 0, seed: 3917 },
     groundStones: [{ x: 50, y: 58 }, { x: 46, y: 52 }] });
 }

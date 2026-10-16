@@ -41,7 +41,12 @@ for (const phone of [false, true]) test.describe(phone ? 'touch hand bell' : 'de
     if (phone) await touch('[data-held="right"]'); else await page.keyboard.down('d');
     await expect.poll(async () => (await state()).player.step).toBeGreaterThan(startStep + 420);
     if (phone) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await page.keyboard.up('d');
-    expect((await state()).player.x).toBeLessThan((placed.x - 5) * (5 / 64));
+    // The placed bell is solid. Walking into it either stops the player west of it or,
+    // when the push meets it near an edge, the doorway assist (which steers round any
+    // static obstacle within 0.24 m, never through one) slides the player round it.
+    // Either way the player's body ends clear of the bell's cells (rows y-2..y+1).
+    const end = (await state()).player, size = 5 / 64, top = (placed.y - 2) * size, bottom = (placed.y + 2) * size;
+    expect(end.x < (placed.x - 5) * size || end.y + 0.18 <= top + 1e-9 || end.y - 0.18 >= bottom - 1e-9).toBe(true);
     await activate('#pause'); await expect.poll(async () => (await state()).inFlight).toBe(false);
     const paused = await state(); await page.waitForTimeout(200); expect((await state()).player.step).toBe(paused.player.step); expect((await state()).bell).toEqual(paused.bell);
     if (phone) expect(paused.inputEvents.some((e) => e.action === 'throw-release' && e.trusted && e.pointerType === 'touch')).toBe(true);

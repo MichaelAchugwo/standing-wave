@@ -32,14 +32,17 @@ export const BARS_ROUTE: readonly Step[] = [
 
 /** Fallen stones: sneak into the low tunnel's mouth, throw the carried stone
  * into the middle of the hall above the bed, wait until the creature has gone
- * up into it, then walk along the corridor past its empty bed to the exit.
- * The crossing is walked: with the creature searching the hall, a walking
- * step there is not what decides it (see docs/DECOYS.md); the throw is. */
+ * up into it, then sneak along the corridor past its empty bed to the exit.
+ * Since the rock between the hall and the corridor east of the bed, the hall
+ * opens onto the corridor only above and west of the bed, right over the
+ * crossing: a walked crossing is heard there and starts a hunt (it still gets
+ * out first), so the quiet solution sneaks. A run is quick enough to pass
+ * unhunted; see docs/DECOYS.md. */
 export const STONES_ROUTE: readonly Step[] = [
   { kind: 'hold', name: 'into the mouth of the low tunnel', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 62 } },
   { kind: 'throw', name: 'throw into the middle of the hall', aim: [84, 38] },
   { kind: 'wait', name: 'until it is up in the hall', until: (world) => cell(creature(world).pose.y) < 45, limit: 900 },
-  { kind: 'hold', name: 'cross the corridor past its bed', dir: [1, 0], gait: 'walk', until: { axis: 'x', past: 106 } },
+  { kind: 'hold', name: 'cross the corridor past its bed', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 106 } },
   { kind: 'interact', name: 'use the exit' },
 ];
 

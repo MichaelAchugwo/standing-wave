@@ -27,6 +27,15 @@ const shortLane = (gait: Gait, wait = false): Step[] => [
   { kind: 'hold', name: 'to the exit', dir: [-1, 0], until: { axis: 'x', past: 48.5 } },
   { kind: 'interact', name: 'use the exit' },
 ];
+/** Clap, then straight round and up the short lane while the creature is up in the
+ * exit hall, hugging the bars side of the lane (a review found this reached the old
+ * exit at (48, 15), whose reach extended into the top of the bed). */
+const shortAfterClap = (gait: Gait, x: number): Step[] => [
+  clap, ...out(gait),
+  { kind: 'hold', name: 'east to the foot of the short lane', dir: [1, 0], until: { axis: 'x', past: x } },
+  { kind: 'hold', name: 'up the short lane, the bed and the hall', dir: [0, -1], gait, until: { axis: 'y', past: 11 } },
+  { kind: 'interact', name: 'use the exit' },
+];
 /** The long lane: the thicket band, then its echoing end, corridor and gallery. */
 const longLane = (band: Gait, echo: Gait, wait = false): Step[] => [
   { kind: 'hold', name: 'down the band', dir: [0, 1], gait: band, until: { axis: 'y', past: 64 } },
@@ -48,6 +57,10 @@ export const BARS_ARMS = {
   shortQuietThenWalk: [...out('sneak'), ...shortLane('walk')],
   shortQuietThenRun: [...out('sneak'), ...shortLane('run')],
   shortQuietThenSneak: [...out('sneak'), ...shortLane('sneak')],
+  /** Clap, then straight up the short lane while it is still in the hall. */
+  shortClapWalk: shortAfterClap('walk', 47.9),
+  shortClapRun: shortAfterClap('run', 47.9),
+  shortClapWalkMiddle: shortAfterClap('walk', 50.5),
   /** Clap, wait at the foot of the short lane until it sleeps again, then walk up. */
   shortClapWaitWalk: [clap, ...out('sneak'), ...shortLane('walk', true)],
   /** The long lane at one gait from the spawn, with and without the clap. */
@@ -63,6 +76,15 @@ export const BARS_ARMS = {
   longClapWaitRun: [clap, ...out('sneak'), ...longLane('walk', 'run', true)],
 } satisfies Record<string, readonly Step[]>;
 
+const hallBypass = (gait: Gait, waitForSleep = false): Step[] => [
+  { kind: 'hold', name: 'east into the corridor thicket', dir: [1, 0], gait: 'sneak', until: { axis: 'x', past: 66 } },
+  { kind: 'hold', name: 'north into the hall', dir: [0, -1], gait, until: { axis: 'y', past: 30 } },
+  ...(waitForSleep ? [waitSleep] : []),
+  { kind: 'hold', name: 'east across the hall', dir: [1, 0], until: { axis: 'x', past: 100 } },
+  { kind: 'hold', name: 'south toward the corridor east of the bed', dir: [0, 1], until: { axis: 'y', past: 54 } },
+  { kind: 'hold', name: 'east to the exit', dir: [1, 0], until: { axis: 'x', past: 106 } },
+  { kind: 'interact', name: 'use the exit' },
+];
 const crossing = STONES_ROUTE.findIndex((step) => step.name === 'cross the corridor past its bed');
 const gaitAt = (gait: Gait) => STONES_ROUTE.map((step, i) => i === crossing ? { ...step, gait } : step);
 /** Chapter 3: the recorded solution (a walked crossing), the same inputs with the
@@ -73,6 +95,13 @@ export const STONES_ARMS = {
   runCrossing: gaitAt('run'),
   // Without a throw it never goes up into the hall, so the wait is a fixed four seconds instead.
   noThrow: STONES_ROUTE.filter((step) => step.kind !== 'throw').map((step) => step.kind === 'wait' ? { kind: 'wait', name: 'wait four seconds', ticks: 240 } as Step : step),
+  /** No throw: up into the hall at its west end, across it above the bed and down
+   * past the bed's east side (a review found this finished the chapter before the
+   * rock between the hall and the corridor east of the bed). */
+  hallSneak: hallBypass('sneak'),
+  hallWalk: hallBypass('walk'),
+  hallRun: hallBypass('run'),
+  hallSneakAfterSleep: hallBypass('sneak', true),
 } satisfies Record<string, readonly Step[]>;
 
 /** One arm's outcome on the complete CPU world. `heldTicks` counts ticks the

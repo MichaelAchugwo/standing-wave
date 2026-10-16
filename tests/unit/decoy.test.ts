@@ -49,13 +49,15 @@ it('a physical stone opens the corridor while the same inputs without its throw 
 }, 120000);
 
 it('stones that land anywhere in the hall, its middle included, draw the creature off the corridor for a crossing', async () => {
-  // Landings across the hall's open interior (x 69-97, y 27-49), aimed and landed
-  // there, not clipped on an edge: the four inner corners and the middle, thrown
-  // from the middle of the tunnel mouth, plus the middle from its two ends and
-  // from further in, inside the thicket at the corridor's west end.
+  // Landings across the hall's open interior (x 69-97, y 27-46), aimed and landed
+  // there, not clipped on an edge: its corners and the middle, thrown from the
+  // middle of the tunnel mouth, plus the middle from its two ends and from further
+  // in, inside the thicket at the corridor's west end. (The hall's south-east part
+  // now has rock below it, so the low corner there is (96, 40); a throw aimed lower
+  // there strikes the rock and drops just above the bed.)
   const throws: { aim: [number, number]; from: [number, number] }[] = [
     { aim: [84, 38], from: [62, 55] }, { aim: [72, 30], from: [62, 55] }, { aim: [96, 30], from: [62, 55] },
-    { aim: [72, 46], from: [62, 55] }, { aim: [96, 46], from: [62, 55] }, { aim: [84, 38], from: [62, 52] }, { aim: [84, 38], from: [62, 58] },
+    { aim: [72, 46], from: [62, 55] }, { aim: [96, 40], from: [62, 55] }, { aim: [84, 38], from: [62, 52] }, { aim: [84, 38], from: [62, 58] },
     { aim: [84, 38], from: [66, 55] },
   ];
   for (const { aim, from } of throws) {
@@ -68,3 +70,15 @@ it('stones that land anywhere in the hall, its middle included, draw the creatur
     expect(r.longestInHall).toBeGreaterThanOrEqual(210);
   }
 }, 300000);
+
+it('without a throw there is no way round the sleeping creature through the hall', async () => {
+  // A review found that sneaking up into the hall, across it above the bed and down
+  // its east side finished the chapter. Rock between the hall and the corridor east
+  // of the bed closes that, at any gait and after waiting for it to sleep.
+  const { STONES_ARMS } = await import('../../tools/gameplay/opening-arms');
+  const { playScenario } = await import('../../tools/gameplay/opening-play');
+  for (const name of ['hallSneak', 'hallWalk', 'hallRun', 'hallSneakAfterSleep'] as const) {
+    const run = await playScenario(c.content, STONES_ARMS[name], { lenient: true, maxTicks: 3000 });
+    expect({ name, completed: run.completed, catches: run.catches }).toEqual({ name, completed: false, catches: 0 });
+  }
+}, 900000);
