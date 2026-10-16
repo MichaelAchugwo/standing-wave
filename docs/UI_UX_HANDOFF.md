@@ -26,7 +26,7 @@ All edits respect the strict ownership boundary (`src/game/room.ts` and `src/ui/
 | `src/main.ts` | Title screen DOM | Added procedural architectural sub-layers (`.echo-rings`, `.vault-ribs`, `.bell-silhouette`) inside `.architecture[aria-hidden="true"]` and structured `.entry` into `.readiness-card` (`#check`, `#status`, `#help`) + `.entry-links` (`#continue`, `#begin`) while keeping every visible string sourced from `src/ui/strings.ts` and keeping `#check` first in focus order. |
 | `src/ui/style.css` | Title screen styles | Redesigned title screen hierarchy: primary brass/gold CTA styling for `#continue` (or `#begin` when no save exists via `#continue[hidden] + #begin`), secondary stone styling for `#begin` when `#continue` is visible, live status dot on `#status` driven by `html[data-state]`, sanctuary bell & concentric echo rings in `.architecture`, and pure-`rem` mobile typography that passes exact `2x` root font scaling without horizontal overflow at `390×844` and `844×390`. |
 | `room.html` | Game screen HTML | Grouped existing elements into semantic containers (`.room-shell`, `.room-briefing`, `.hud-bar`, `.hud-readout`, `.hud-telemetry`, `.play-area`, `.room-drawers`, `.comfort-grid`, `.room-footer`) and loaded `/src/ui/room-chrome.ts`. Preserved all existing IDs, classes, `data-held` attributes, `role` attributes, and the exact 13 `.controls button, #pitch` controls and `details:not([id])` selector contract. |
-| `src/ui/room-chrome.ts` | Presentation observer | New presentation-only module using `MutationObserver` to reflect semantic state attributes onto `document.body` (`data-room-state`, `data-has-story`, `data-rattle-active`, `data-next-visible`, `data-lab-open`), `#inventory` (`data-kind`), `#throw` (`data-aiming`), and `#lab-toggle` (`aria-expanded`). |
+| `src/ui/room-chrome.ts` | Presentation observer | New presentation-only module using `MutationObserver` to reflect semantic state attributes (from the game's published `data-room-phase` and `data-item` since October 16) onto `document.body` (`data-room-state`, `data-has-story`, `data-rattle-active`, `data-next-visible`, `data-lab-open`), `#inventory` (`data-kind`), `#throw` (`data-aiming`), and `#lab-toggle` (`aria-expanded`). |
 | `src/game/room.css` | Game screen styles | Implemented the Sanctuary Briefing Card (pre-start), compact state-aware HUD bar (active play), Unified 4-Row Ergonomic Control Deck (desktop, portrait phone, and short landscape phone), structured accordion drawers (`Controls`, `#keybindings`, `#comfort`), and quiet footer with de-emphasized `#lab-toggle`. |
 | `tests/browser/ui-ux.spec.ts` | Browser UI/UX tests | Added automated Playwright tests verifying title CTA hierarchy, `room-chrome.ts` semantic state transitions, inventory/aiming badges, dev-tool toggle state, and 13-control geometry/non-overlap across `1280×800`, `390×844`, `390×695`, `844×390`, `755×298`, and `640×280`. |
 | `docs/shots/ui-ux-before/*` | Baseline screenshots | 10 baseline screenshots captured prior to UI changes across desktop, phone portrait, phone landscape, short landscape, and settings views. |
@@ -44,20 +44,20 @@ All edits respect the strict ownership boundary (`src/game/room.ts` and `src/ui/
 - **Accessible Names & Banned Vocabulary**: Pseudo-elements (`::before`, `::after`) use `content: ''` exclusively so accessible names (`Hum`, `Pause`, `Resume`, `Clap`, etc.) remain exact matches, and zero banned technical terms (`wave`, `frequency`, `Hz`, `resonance`, `diffraction`, `interference`, `band gap`, `decibel`) appear anywhere in player-facing text or attributes.
 
 ### 3.2 New Presentation Attributes (`src/ui/room-chrome.ts`)
-- `document.body.dataset.roomState`:
-  - `"briefing"` — Before entering the room (`!body.dataset.started` and no startup error).
-  - `"preparing"` — While `#status` begins with `"Preparing room"`.
-  - `"running"` — Active simulation in progress.
-  - `"paused"` — When paused (`#status` is `"Paused."` or `#pause` label is `"Resume"`).
-  - `"caught"` — When `#status` begins with `"Caught."` (highlights `.hud-bar` in crimson-amber and `#restart` as primary recovery CTA).
-  - `"completed"` — When `#next-hall` is visible or `#status` announces hall/campaign completion (highlights `.hud-bar` in emerald-gold and `#next-hall` as primary CTA).
-  - `"error"` — When `#status` reports `"Room failed to start:"`, `"graphics device stopped"`, or `"Audio could not start"`.
+- `document.body.dataset.roomState`, mapped from the lifecycle phase that `src/game/room.ts` publishes as `body[data-room-phase]` (since October 16, branch `codex/hud-state`; before that it was guessed from `#status` and `#pause` text, which left completed rooms and failures showing as paused):
+  - `"briefing"` — before entering the room, or when no phase has been published yet.
+  - `"preparing"` — while the room opens (Start, Restart, a capture respawn, or Resume after a failure).
+  - `"running"` — active play.
+  - `"paused"` — suspended by Pause, the key panel, blur, a hidden page or rotation.
+  - `"caught"` — a capture's respawn is pending, including a respawn held for Resume (highlights `.hud-bar` in crimson-amber and `#restart` as primary recovery CTA).
+  - `"completed"` — the player reached the exit, in any chapter, draft or prototype room (highlights `.hud-bar` in emerald-gold; `#next-hall` appears only when a next campaign hall exists).
+  - `"error"` — the room stopped after a failure (phase `stopped`), including a failed Start.
 - `document.body.dataset.hasStory`: `"true"` when `#story` has chapter inscription copy, `"false"` otherwise.
 - `document.body.dataset.rattleActive`: `"true"` when `#rattle` is visible, `"false"` otherwise.
 - `document.body.dataset.nextVisible`: `"true"` when `#next-hall` is visible, `"false"` otherwise.
 - `document.body.dataset.labOpen`: `"true"` when `#diagnostics` is visible, `"false"` otherwise (also syncs `aria-expanded` on `#lab-toggle`).
-- `#inventory[data-kind]`: `"stone"` | `"handbell"` | `"cloak"` | `"empty"` | `"item"`.
-- `#throw[data-aiming]`: `"true"` while `#status` begins with `"Aiming throw"`, `"false"` otherwise.
+- `#inventory[data-kind]`: mapped from the carried item `src/game/room.ts` publishes as `#inventory[data-item]` (`stone`, `handbell`, `cloak` while worn, `none`): `"stone"` | `"handbell"` | `"cloak"` | `"empty"` (for `none`, also while caught or after the exit) | `"item"` (an unknown published item).
+- `#throw[data-aiming]`: `"true"` while the room is running, a stone or the hand bell is carried, and the Throw button or a bound throw key is held; `"false"` otherwise.
 
 ---
 
@@ -85,7 +85,7 @@ All edits respect the strict ownership boundary (`src/game/room.ts` and `src/ui/
 
 ## 5. Integration Requests & Proposed Shared-File Changes
 
-Because `src/game/room.ts` and `src/ui/strings.ts` are owned by the gameplay agent, `src/ui/room-chrome.ts` currently derives `body[data-room-state]`, `#inventory[data-kind]`, and `#throw[data-aiming]` by observing DOM mutations on `#status`, `#inventory`, `#next-hall`, and `#pause`.
+Because `src/game/room.ts` and `src/ui/strings.ts` are owned by the gameplay agent, `src/ui/room-chrome.ts` originally derived `body[data-room-state]` and `#inventory[data-kind]` from DOM mutations on `#status`, `#inventory`, `#next-hall` and `#pause`. Request 1 below is now done in this form: `room.ts` publishes `body[data-room-phase]` and `#inventory[data-item]`, and `room-chrome.ts` maps them to its visual attributes, which it still owns. `#throw[data-aiming]` stays in `room-chrome.ts`.
 
 When merging `codex/ui-ux-upgrade` with the gameplay branch, the following optional shared-file enhancements are recommended:
 

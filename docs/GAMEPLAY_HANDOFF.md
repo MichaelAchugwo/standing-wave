@@ -67,7 +67,7 @@ The DOM and event contracts were preserved. No `index.html`, `room.html`, `main.
    - **Bare stone** should look hard: chapter 2's echoing band end, corridor and gallery, plus the gallery's new jambs; chapter 3's new rock between the hall and the corridor, and its narrow exit passage.
    - **Loose stones** need art, a pickup cue and an inventory line. `room.ts` currently draws them with the thrown stone's dot.
    - The ground-stone drawing loop in `room.ts` came with the opening merge; review it in the presentation pass.
-7. **Status/inventory text.** These are now in `src/ui/strings.ts` (`caughtInventory`, `stoneCarried`, `caughtHeld`, …), so the vocabulary audit covers them.
+7. **Status/inventory text.** These are now in `src/ui/strings.ts` (`caughtInventory`, `stoneCarried`, `caughtHeld`, …), so the vocabulary audit covers them. Presentation must not parse them: `room.ts` publishes the room's phase as `body[data-room-phase]` and the carried item as `#inventory[data-item]`, which `src/ui/room-chrome.ts` maps to its HUD states.
 8. **Phone camera.** `src/game/phone-camera.ts` scales the stage canvases on narrow touch screens; adopt or replace it in the layout redesign, keeping a readable player scale. See TOUCH_MOVEMENT.md.
 9. **New snapshot fields.** `roomPrototype.snapshot()` adds `checkpoint`, `checkpointPending`, `checkpointFailures`, `runOrigin` and `respawnPending`. Do not build a player-facing cue on `checkpointPending`: it encodes the creature's hidden calm state.
 

@@ -117,7 +117,7 @@ test('a capture respawn survives blur, hidden-page, key-panel and unfocused-wind
   await page.evaluate(() => { delete (document as unknown as { hasFocus?: unknown }).hasFocus; window.dispatchEvent(new Event('focus')); });
   const after = await expectRespawned(page, before);
   evidence.push({ kind: 'unfocused', recoveredMs: Date.now() - returned, rebuildMs: after.restartMs });
-  // Every catch showed the caught state and every respawn the preparing state.
+  // The catches and respawns showed the caught, preparing and running states.
   const roomStates = await page.evaluate(() => [...(window as unknown as { roomStates: Set<string> }).roomStates]);
   expect(roomStates).toEqual(expect.arrayContaining(['caught', 'preparing', 'running']));
   await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');

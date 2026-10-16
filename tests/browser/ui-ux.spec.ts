@@ -165,10 +165,24 @@ test.describe('UI/UX upgrade: sanctuary presentation, state chrome, and responsi
     await page.setViewportSize({ width: 1280, height: 800 });
     const playerX = () => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { player: { x: number } } } }).roomPrototype.snapshot().player.x);
 
-    // A room without a next hall still completes; it used to show as paused.
+    // A Resume interrupted by a blur before audio is back still leaves Resume usable.
     await page.goto('/room.html?backend=webgl2');
     await page.locator('#start').click();
     await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');
+    await page.locator('#pause').click();
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'paused');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { roomPrototype: { snapshot(): { inFlight: boolean } } }).roomPrototype.snapshot().inFlight)).toBe(false);
+    const resumeStarted = await page.evaluate(() => {
+      const pause = document.querySelector<HTMLButtonElement>('#pause')!; pause.click();
+      const waiting = pause.disabled; window.dispatchEvent(new Event('blur')); return waiting;
+    });
+    expect(resumeStarted).toBe(true);
+    await expect(page.locator('#status')).toHaveText(strings.roomPaused);
+    await expect(page.locator('#pause')).toBeEnabled();
+    await page.locator('#pause').click();
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');
+
+    // A room without a next hall still completes; it used to show as paused.
     await page.keyboard.down('d'); await page.keyboard.down('Space');
     await expect.poll(playerX).toBeGreaterThan(5.9);
     await page.keyboard.up('d'); await page.keyboard.up('Space'); await page.keyboard.press('e');
@@ -176,6 +190,10 @@ test.describe('UI/UX upgrade: sanctuary presentation, state chrome, and responsi
     await expect(page.locator('#next-hall')).toBeHidden();
     await expect(page.locator('body')).toHaveAttribute('data-room-state', 'completed');
     await expect(page.locator('#inventory')).toHaveAttribute('data-kind', 'empty');
+    // Leaving the window afterwards keeps the completion message.
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(page.locator('#status')).toHaveText(strings.exitFoundStatus);
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'completed');
 
     // A lost graphics context stops the restarted room: the error state, not paused.
     await page.locator('#restart').click();
@@ -186,6 +204,17 @@ test.describe('UI/UX upgrade: sanctuary presentation, state chrome, and responsi
     });
     await expect(page.locator('#status')).toHaveText(strings.roomStopped);
     await expect(page.locator('body')).toHaveAttribute('data-room-state', 'error');
+    // A reopen that fails returns to the briefing, and the message names its visible way on.
+    await page.evaluate(() => {
+      if (navigator.gpu) Object.defineProperty(navigator.gpu, 'requestAdapter', { configurable: true, value: async () => null });
+      document.querySelector<HTMLSelectElement>('#backend')!.value = 'webgpu';
+    });
+    await page.locator('#restart').click();
+    await expect(page.locator('#status')).toHaveText(strings.roomStoppedBriefing);
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'error');
+    await expect(page.locator('#start')).toBeEnabled();
+    await page.locator('#backend').selectOption('webgl2'); await page.locator('#start').click();
+    await expect(page.locator('body')).toHaveAttribute('data-room-state', 'running');
 
     // The carried hand bell is its own item: badge, aiming while held, empty once placed.
     await page.goto('/room.html?handbell=1&backend=webgl2');

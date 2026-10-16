@@ -156,7 +156,8 @@ function roomPhase(): RoomPhase {
   return active ? 'running' : 'paused';
 }
 function publishPhase() { const phase = roomPhase(); if (document.body.dataset.roomPhase !== phase) document.body.dataset.roomPhase = phase; }
-/** Every status change goes through here, so the published phase never lags it. */
+/** Every status change goes through here and republishes the phase. While an
+ * open settles, the phase stays preparing until the open's finally. */
 function setStatus(text: string) { status.textContent = text; publishPhase(); }
 let framePromise: Promise<void> | undefined, entryCheckpoint: RoomCheckpoint | undefined;
 let failureAudio: ReturnType<FieldAudio['snapshot']> | undefined;
@@ -289,14 +290,19 @@ function draw() {
   document.querySelector('#diagnostics')!.textContent = `${monster ? 'Listener ' + monster.snapshot().state.mode + ' · ' : ''}${selected || 'Not started'} · tick ${state.step / 14} · completed sensor peak ${measuredPeak.toExponential(3)}\n${width} × ${height} authored cells at the common cell size; 840 acoustic updates/second of simulation time. No real-time performance claim.`;
   camera.update({ x: state.x, y: state.y }, cameraSnap); cameraSnap = false;
 }
+const completionStatus = () => chapterNumber === campaignChapters.at(-1) ? strings.openingEnd : strings.exitFoundStatus;
 function suspend() {
   lifecycleEpoch++;
   clearTimeout(respawnTimer);
   audio.pause();
   active = false; release(); ticks?.pause(); clearTimeout(frameId); pause.textContent = strings.resumeButton;
-  setStatus(failure ? (recoverable() ? strings.roomStoppedCheckpoint : strings.roomStopped) : respawnPending ? strings.caughtHeld : strings.roomPaused);
-  // A held respawn always keeps a path forward: Resume completes it.
+  // A finished room keeps its completion message through a later blur, hidden page or rotation.
+  setStatus(failure ? (recoverable() ? strings.roomStoppedCheckpoint : strings.roomStopped) : respawnPending ? strings.caughtHeld
+    : player.snapshot().completed ? completionStatus() : strings.roomPaused);
+  // A held respawn always keeps a path forward: Resume completes it. So does an
+  // ordinary pause, including one that interrupts a Resume still waiting for audio.
   if (respawnPending && !failure && !opening) pause.disabled = false;
+  else if (!failure && !opening && ticks && !player.snapshot().completed) pause.disabled = false;
   captions.reset(); drawCaptions();
 }
 /** Complete a pending capture respawn once the page is visible and focused
@@ -362,7 +368,7 @@ async function frame() {
     }
     else if (player.snapshot().completed && !opening) {
       saveProgress(true);
-      suspend(); setStatus(chapterNumber === campaignChapters.at(-1) ? strings.openingEnd : strings.exitFoundStatus); pause.disabled = true;
+      suspend(); pause.disabled = true;
       if (chapterNumber !== undefined && campaignChapters.some((n) => n === chapterNumber + 1)) {
         nextHall.href = `./room.html?chapter=${chapterNumber + 1}&backend=${selected === 'WebGL2' ? 'webgl2' : 'webgpu'}`;
         nextHall.textContent = strings.nextChapter; nextHall.hidden = false;
@@ -452,7 +458,9 @@ async function openRoom(origin?: ActiveCheckpoint<RoomCheckpoint>, automatic?: R
       pause.disabled = false; restart.disabled = !entryCheckpoint;
     } else {
       stopped(error); await audio.destroy(); solver?.destroy(); device?.destroy(); solver = undefined; device = undefined; ticks = undefined;
-      delete document.body.dataset.started; start.disabled = false; selector.disabled = false;
+      // A failed open returns to the briefing, where the graphics choice and Enter
+      // room (a full restart) are the way on; Resume and Restart are hidden there.
+      delete document.body.dataset.started; start.disabled = false; selector.disabled = false; setStatus(strings.roomStoppedBriefing);
     }
   } finally { opening = false; if (failure) pause.disabled = !recoverable(); publishPhase(); }
 }
