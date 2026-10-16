@@ -51,10 +51,12 @@ it('a physical stone opens the corridor while the same inputs without its throw 
 it('stones that land anywhere in the hall, its middle included, draw the creature off the corridor for a crossing', async () => {
   // Landings across the hall's open interior (x 69-97, y 27-49), aimed and landed
   // there, not clipped on an edge: the four inner corners and the middle, thrown
-  // from the middle of the tunnel mouth, plus the middle from its two ends.
+  // from the middle of the tunnel mouth, plus the middle from its two ends and
+  // from further in, inside the thicket at the corridor's west end.
   const throws: { aim: [number, number]; from: [number, number] }[] = [
     { aim: [84, 38], from: [62, 55] }, { aim: [72, 30], from: [62, 55] }, { aim: [96, 30], from: [62, 55] },
     { aim: [72, 46], from: [62, 55] }, { aim: [96, 46], from: [62, 55] }, { aim: [84, 38], from: [62, 52] }, { aim: [84, 38], from: [62, 58] },
+    { aim: [84, 38], from: [66, 55] },
   ];
   for (const { aim, from } of throws) {
     const r = await throwAndWatch(aim, from);

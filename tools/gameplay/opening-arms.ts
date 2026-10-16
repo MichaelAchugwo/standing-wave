@@ -111,10 +111,13 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('tools/gameplay/opening-arms.t
   const chapter = Number(option('chapter')), out = option('out'), only = option('arms')?.split(',');
   if (![2, 3].includes(chapter) || !out || (process.argv.includes('--lure') && chapter !== 3)) throw Error('Usage: opening-arms.ts --chapter=2|3 --out=unused.json [--arms=a,b] | --chapter=3 --lure --out=unused.json');
   if (process.argv.includes('--lure')) {
-    // A grid of landings across the hall's open interior, from three spots in the tunnel mouth.
+    // A grid of landings across the hall's open interior, from three spots in the tunnel mouth
+    // and from three depths along its row.
     const grid: [number, number][] = []; for (const y of [30, 35, 40, 46]) for (const x of [72, 78, 84, 90, 96]) grid.push([x, y]);
     const results = [];
     for (const from of [[62, 55], [62, 52], [62, 58]] as const) for (const aim of from[1] === 55 ? grid : grid.filter((_, i) => i % 2 === 0)) { const r = await throwAndWatch(aim, from); results.push(r); console.log(JSON.stringify(r)); }
+    // Thrown after walking further in, through the thicket at the corridor's west end.
+    for (const x of [63.4, 66, 68]) for (const aim of [[84, 38], [72, 30], [96, 46]] as const) { const r = await throwAndWatch(aim, [x, 55]); results.push(r); console.log(JSON.stringify(r)); }
     await writeFile(out, JSON.stringify({ chapter: 3, lure: results }, null, 2) + '\n', { flag: 'wx' });
   } else {
     const arms: Record<string, readonly Step[]> = chapter === 2 ? BARS_ARMS : STONES_ARMS, results = [];

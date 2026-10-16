@@ -110,6 +110,7 @@ test('ordinary controls complete all three opening chapters and the stone decoy'
   await expect.poll(async () => (await state()).player.impacts).toBe(1);
   // Into the hall above the bed: north of the corridor's top row, east of its west wall.
   const landed = (await state()).player.stone!;
+  await testInfo.attach('chapter-3-throw', { body: JSON.stringify({ throwing, landed, creature: (await state()).monster?.state }), contentType: 'application/json' });
   expect(landed.x).toBeGreaterThan(5.0); expect(landed.y).toBeLessThan(3.9);
   // Wait in the tunnel mouth until it has gone up into the hall, off the corridor.
   await expect.poll(async () => (await state()).monster!.state.pose.y, { timeout: 30000, intervals: [20] }).toBeLessThan(STONES.hall);

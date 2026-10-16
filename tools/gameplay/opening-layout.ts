@@ -163,8 +163,10 @@ function behindTheBars() {
  * - Starting alcove x 10-59, y 20-62 (moss floor), spawn (55, 55), two loose
  *   stones on its floor at (50, 58) and (46, 52) besides the one carried in.
  * - A low thicket tunnel (x 60-63, y 51-60, too low for the creature) leads
- *   into the exit corridor (x 64-117, y 50-61), whose first cells (x 64-67)
- *   are thicket too: a sneaking step at the tunnel mouth stays unheard. The creature sleeps
+ *   into the exit corridor (x 64-117, y 50-61), whose first cells (x 64-72)
+ *   are thicket too: a sneaking step anywhere from the tunnel mouth to x 68
+ *   stays unheard, so it cannot reach the creature just before the stone lands
+ *   and set where it thinks the sound came from. The creature sleeps
  *   across the corridor at (84, 55), facing east; the exit is (109, 55).
  * - A wide hall (x 64-102, y 22-49; open interior x 69-97, y 27-49 inside a
  *   five-cell moss lining) opens straight onto the corridor above the bed.
@@ -185,7 +187,7 @@ function fallenStones() {
   moss(rect(64, 22, 102, 26)); moss(rect(64, 22, 68, 49)); moss(rect(98, 22, 102, 49)); // the hall's lining
   moss(rect(64, 59, 117, 61)); moss(rect(103, 50, 117, 52)); moss(rect(115, 50, 117, 61)); // the corridor's
   // The tunnel and the corridor's west end are thicket: steps there die in the moss, so the throw is made unheard.
-  grid.paint(rect(60, 51, 67, 60), { material: MATERIAL.moss, floor: FLOOR.moss });
+  grid.paint(rect(60, 51, 72, 60), { material: MATERIAL.moss, floor: FLOOR.moss });
   return chapterContent(3, grid, { spawn: { x: 55, y: 55 }, exit: { x: 109, y: 55 }, carriedStone: true, monster: { home: { x: 84, y: 55 }, heading: 0, seed: 3917 },
     groundStones: [{ x: 50, y: 58 }, { x: 46, y: 52 }] });
 }
