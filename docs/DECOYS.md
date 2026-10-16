@@ -12,7 +12,7 @@ Two review findings against part 2 held up on the CPU:
 | Space | Cells | Notes |
 | --- | --- | --- |
 | Starting alcove, spawn (55, 55) | x 10–59, y 20–62 | moss floor; loose stones at (50, 58) and (46, 52), as before |
-| Low tunnel (too low for the creature) | x 60–63, y 51–60 | thicket, as are the corridor's first cells x 64–67 |
+| Low tunnel (too low for the creature) | x 60–63, y 51–60 | thicket, as are the corridor's first cells x 64–72 |
 | Exit corridor | x 64–117, y 50–61 | plain floor, moss along its far end and south wall |
 | Bed, creature facing east | (84, 55) | its body fills the corridor |
 | Hall above the bed | x 64–102, y 22–49 | moss floor, five-cell moss lining; open interior x 69–97, y 27–49 |
@@ -22,13 +22,15 @@ There is no diagonal opening, bay or grate any more. The throw is made from the 
 
 **Why it holds now.** The creature faces along the corridor, so its ears sit north and south of its head. A landing anywhere in the hall therefore arrives from the side: its bearing is unambiguous, and its belief, the mirror probe and the seeded probes all fall inside the hall. It searches there and leaves the corridor open for the whole search. Facing north (as in the previous fixer's candidate `c3c`), the front/back mirror pointed back into the corridor and the creature came down mid-search. The thicket tunnel matters too. With an air tunnel, a sneaking approach along the tunnel's top or bottom edge was heard (rows 52 and 58), and the throws that followed mostly failed. A narrower thicket tunnel (rows 52–58, corridor end left open) sent the creature east or west along the corridor after throws from rows 53.5 and 56.5 even though nothing was heard before them; that was not traced further and the variant was dropped.
 
-**Lure tolerance** (`node --import tsx tools/gameplay/opening-arms.ts --chapter=3 --lure --out=…`; report `artifacts/opening3/ch3-lure-20261015.json`, SHA-256 `d50fa0e3…7a8f`):
+**The throw must be preceded by silence.** A sound the creature hears in the 12 ticks before the stone lands opens the same sound episode, and the stone does not override its bearing. The first browser run found this on desktop: the player stopped 5 cm further east (x 62.6) before throwing, one sneaking step there was heard, and the creature searched east down the corridor. On the CPU, throws from x 62.63, 63 and 63.4 failed the same way while throws from x 61–62.3 worked (`artifacts/opening3/experiments/fix2/desk2.mts`). The corridor's thicket was then extended from x 67 to x 72. Throws from anywhere between the tunnel mouth and x 68 are now unheard beforehand and all lure. On a fresh build of the extended map the campaign browser spec passes on desktop and emulated phone, throwing from x 62.5 and 62.4 (`artifacts/gameplay/opening3-browser-c-20261015.json`; an 18:01 pass recorded during the fix served the older build and does not count, see CAMPAIGN.md).
 
-- 40 throws: a 5 × 4 grid over the hall's open interior (x 72–96, y 30–46) from the middle of the tunnel mouth (62, 55), and every other grid point from its two ends (62, 52) and (62, 58). None was heard before the throw and none caused a hunt.
-- 39 throws landed on their aim. Each drew the creature off the corridor (centre north of row 45) within 2.3–5.8 s and kept it there for 3.9–8.4 s at a stretch.
-- The 40th, (72, 30) from (62, 52), clipped the corner above the tunnel mouth at (63, 50.5). It still drew the creature up, but only after 8.7 s and for 2.4 s.
+**Lure tolerance** (`node --import tsx tools/gameplay/opening-arms.ts --chapter=3 --lure --out=…`; report `artifacts/opening3/ch3-lure-b-20261015.json`, SHA-256 `f2c43692…bdb6`; the first report, `ch3-lure-20261015.json`, is the 40-throw grid on the x 67 map):
 
-**Arms on the final map** (`opening-arms.ts --chapter=3`; report `artifacts/opening3/ch3-arms-20261015.json`, SHA-256 `5bca287b…3d99`):
+- 49 throws: a 5 × 4 grid over the hall's open interior (x 72–96, y 30–46) from the middle of the tunnel mouth (62, 55); every other grid point from its two ends (62, 52) and (62, 58); and the middle and two opposite corners from x 63.4, 66 and 68. None was heard before the throw and none caused a hunt.
+- 48 throws landed on their aim. Each drew the creature off the corridor (centre north of row 45) within 2.3–5.8 s and kept it there for 3.9–8.4 s at a stretch.
+- The 49th, (72, 30) from (62, 52), clipped the corner above the tunnel mouth at (63, 50.5). It still drew the creature up, but only after 8.7 s and for 2.4 s.
+
+**Arms on the final map** (`opening-arms.ts --chapter=3`; reports `artifacts/opening3/ch3-arms-20261015.json` and, on the final map, `ch3-arms-b-20261015.json`, identical outcomes, SHA-256 `5bca287b…3d99` for both):
 
 | Arm | Outcome |
 | --- | --- |
@@ -39,7 +41,7 @@ There is no diagonal opening, bay or grate any more. The throw is made from the 
 
 So the chapter teaches the decoy: without a stone the corridor is shut, with one landing anywhere in the hall it opens for 4–8 s. **Sneaking is not required here**, and the recorded solution walks. Making a walk across fail did not work in any candidate: the creature is deaf while it walks up into the hall, and while it searches, its own footsteps and calls raise its noise floor above an ordinary step. Five candidates that tried (an iron grate under the hall or along the whole corridor, and a version entered from the corridor's far end so the walk ran head-on toward the hall) are recorded in `artifacts/opening3/ch3-failed-candidates-20261015.txt` with their builders under `artifacts/opening3/experiments/`.
 
-**Solution and tests.** `chapter-3-solution.json`: 351 ticks, levelHash `6e4eee90…31f9`, final hash `f1bdbd70…b615`, identical in two fresh processes. `tests/unit/decoy.test.ts` replays it with and without its throw (`{ completed: false, impacts: 0, hunts: 0, inHall: false }` and `{ completed: true, impacts: 1, hunts: 0, inHall: true }`). It also throws at the hall's middle and its four inner corners from the tunnel mouth, plus the middle from both ends of the mouth. Each throw must land within a cell of its aim, be unheard beforehand, put the creature in the hall within 7 s and keep it there at least 3.5 s. `tests/unit/fair-contact.test.ts` moved its fixed position to (6.05, 4.61) m, legal corridor floor beside the new bed; its assertions are unchanged.
+**Solution and tests.** `chapter-3-solution.json`: 351 ticks, levelHash `3468e53d…cc34`, final hash `87f708de…74aa`, identical in two fresh processes. `tests/unit/decoy.test.ts` replays it with and without its throw (`{ completed: false, impacts: 0, hunts: 0, inHall: false }` and `{ completed: true, impacts: 1, hunts: 0, inHall: true }`). It also throws at the hall's middle and its four inner corners from the tunnel mouth, plus the middle from both ends of the mouth and from x 66 inside the thicket. Each throw must land within a cell of its aim, be unheard beforehand, put the creature in the hall within 7 s and keep it there at least 3.5 s. `tests/unit/fair-contact.test.ts` moved its fixed position to (6.05, 4.61) m, legal corridor floor beside the new bed; its assertions are unchanged.
 
 What this does not cover: no human, first-time-player or real-phone check; no GPU parity run of the new encounter; no 100-seed corpora.
 
