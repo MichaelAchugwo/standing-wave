@@ -29,7 +29,7 @@ Final verification at `05c4141`, run from a clean worktree:
 - **Draft replays:** unchanged.
 - **Chapter 2–3 corpora:** 100/100 caught in each chapter; frozen 8/8 safe.
 - **GPU parity:** 16/16.
-- **Browser:** 77 of 81 cases passed, with 1 known SwiftShader skip and 3 failures. Two are draft-7 routes: the glass broken by the creature's cry (fails in every full batch), and a capture provocation that passes on rerun; one is a missing ffmpeg binary.
+- **Browser:** 77 of 81 cases passed, with 1 known SwiftShader skip and 3 failures. Two are draft-7 routes: the glass broken by the creature's cry (fails in every full batch), and a capture provocation that passes on rerun; one was a missing ffmpeg binary. The owner allowed the download afterwards, and that spec now passes (1/1 at `4ea40d4`).
 
 The handoff lists the reports and their hashes. No real-phone, human or 60 fps evidence was produced.
 
