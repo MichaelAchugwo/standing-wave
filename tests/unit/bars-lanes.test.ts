@@ -28,7 +28,7 @@ async function arm(steps: readonly Step[]) {
   return { completed: run.completed, catches: run.catches, held, northmost: Math.min(...run.records.filter((r) => r.player.x > 44).map((r) => r.player.y)) };
 }
 
-describe('behind the bars: the short lane is closed, the long lane needs sneaking', () => {
+describe('behind the bars: the short lane is closed; walking the long lane past a settled creature is stopped', () => {
   it('replays the committed long-lane solution without a hunt, bound to the map', async () => {
     const replay = parseReplay(solution);
     assertReplayMatchesLevel(replay, c.roomData.id, await hashJson(c.content));

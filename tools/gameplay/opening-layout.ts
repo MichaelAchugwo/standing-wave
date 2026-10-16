@@ -115,10 +115,12 @@ function arrival() {
 /** 2 · Behind the bars, carved from solid rock. Thickets are walkable moss
  * (absorbing material with a moss floor): sound from a step inside one dies
  * before it reaches open air.
- * - Barred alcove x 9-43, y 9-49 (spawn (30, 36)), thicket on its north, west
- *   and south sides and in its 0.78 m way out (x 13-22, y 50-54), which the
+ * - Barred alcove x 9-43, y 9-49 (spawn (30, 36)), thicket on its west and
+ *   south sides and in its 0.78 m way out (x 13-22, y 50-54), which the
  *   creature cannot pass. Bars (two-cell rods, two-cell air gaps) only at
- *   x 44-45, y 9-20, opening onto the exit hall: a clap carries in there.
+ *   x 44-45, y 9-20, opening onto the exit hall: a clap carries in there, and
+ *   the bare north wall carries the creature's sounds in the hall back to the
+ *   spawn (with moss there they stayed just under what a listener there hears).
  * - Exit hall x 46-59, y 9-20, moss floor, exit (48, 15).
  * - The creature sleeps at (52, 38), facing west, in a bed of thicket
  *   (x 46-58, y 21-43) under the hall: about 1.3 m of moss between its ears and
@@ -132,15 +134,17 @@ function arrival() {
  * - LONG LANE: the thicket band (y 55-72, quiet) runs east to an echoing end
  *   (x 90-105, moss floor, open air), an echoing east corridor (x 106-118,
  *   y 21-72) and an echoing gallery (x 60-118, y 11-20, too low for the
- *   creature) back west into the hall. Its last 9 m carry a walking or running
- *   step to the bed; a sneaking one stays under the creature's hearing. */
+ *   creature) back west into the hall. Its last 9 m carry a walking step to a
+ *   settled, sleeping creature; a sneaking one stays under its hearing. Right
+ *   after a clap or after it lies down, or at a run, a player can still get
+ *   through without sneaking (docs/CAMPAIGN.md lists every arm). */
 function behindTheBars() {
   const grid = new LayoutGrid(128, 96, 8);
   grid.paint(grid.shell, { material: MATERIAL.stone, floor: FLOOR.plain });
   const open = (area: Rect, floor: number) => grid.paint(area, { material: MATERIAL.air, floor });
   const thicket = (area: Rect) => grid.paint(area, { material: MATERIAL.moss, floor: FLOOR.moss });
   open(rect(9, 9, 43, 49), FLOOR.plain); // barred alcove
-  thicket(rect(9, 9, 43, 10)); thicket(rect(9, 9, 10, 49));
+  thicket(rect(9, 9, 10, 49));
   thicket(rect(9, 40, 43, 49)); // moss along the alcove's south side
   thicket(rect(13, 50, 22, 54)); // overgrown 0.78 m way out
   // Two-cell rods with two-cell air gaps onto the exit hall: sound passes, neither body fits.
